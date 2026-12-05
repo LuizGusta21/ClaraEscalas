@@ -1,0 +1,206 @@
+import { useMemo } from "react";
+import {
+  CircleCheck,
+  Clock3,
+  HandCoins,
+  Info,
+  ShieldCheck,
+  TriangleAlert,
+} from "lucide-react";
+import type { AppData } from "../../domain/types";
+import { diagnoseCapacity } from "../../domain/capacity";
+import { adviseCoverageFor } from "../../domain/coveragePlan";
+import { costSettings } from "../../domain/overtime";
+import { shortDays, hours } from "../../components/format";
+import { capacityHeadline } from "./headline";
+import CoverageOptions from "./CoverageOptions";
+import "./capacity.css";
+
+const people = (count: number) =>
+  `${count} ${count === 1 ? "pessoa" : "pessoas"}`;
+
+/**
+ * Hiring diagnosis connected to the real roster: opening days, hours, minimums,
+ * work days per person and weekly limits. Costs are estimates for management.
+ */
+export default function CapacityPanel({
+  data,
+  monday,
+  onAskSalary,
+  onAdjustRules,
+  onSave,
+  onOpenTeam,
+  compact = false,
+}: {
+  data: AppData;
+  monday: string;
+  onAskSalary?: () => void;
+  onAdjustRules?: () => void;
+  /** Enables the actions (overtime plan, more work days, rest changes). */
+  onSave?: (next: AppData, message: string) => Promise<void>;
+  onOpenTeam?: () => void;
+  compact?: boolean;
+}) {
+  const diagnosis = useMemo(
+    () => diagnoseCapacity(data, monday),
+    [data, monday],
+  );
+  const advice = useMemo(() => adviseCoverageFor(data, monday), [data, monday]);
+  const headline = capacityHeadline(diagnosis);
+  const costs = costSettings(data.settings);
+  const hasSalary =
+    costs.defaultMonthlySalary !== undefined ||
+    Object.keys(costs.salaries ?? {}).length > 0;
+  const structural = diagnosis.structuralOvertime.filter(
+    (person) => person.averageWeeklyOvertime > 0,
+  );
+  return (
+    <section
+      className={`capacity-panel ${compact ? "compact" : ""}`}
+      aria-label="Sua equipe dá conta?"
+    >
+      <div className={`capacity-verdict ${headline.tone}`}>
+        <span className="capacity-verdict-icon" aria-hidden="true">
+          {headline.tone === "ok" ? (
+            <CircleCheck size={22} />
+          ) : (
+            <TriangleAlert size={22} />
+          )}
+        </span>
+        <div>
+          <span className="eyebrow">Sua equipe dá conta?</span>
+          <h3>{headline.title}</h3>
+          <p>{headline.detail}</p>
+        </div>
+      </div>
+      <div className="capacity-facts">
+        <div>
+          <span>Mínimo pela conta</span>
+          <strong>{people(diagnosis.mathMinimum)}</strong>
+          <small>
+            Maior mínimo diário ({diagnosis.peakMinimum}) e{" "}
+            {diagnosis.requiredPersonDays} dias de trabalho ÷{" "}
+            {diagnosis.workDays} dias por pessoa.
+          </small>
+        </div>
+        <div>
+          <span>Plano conferido</span>
+          <strong>
+            {diagnosis.verifiedPeople === null
+              ? "—"
+              : people(diagnosis.verifiedPeople)}
+          </strong>
+          <small>
+            Folgas distribuídas e conferidas dia a dia, sem hora extra
+            estrutural de cobertura.
+            {diagnosis.weekendTurn
+              ? diagnosis.weekendTurn.days.length === 2
+                ? " Conta o fim de semana livre que gira."
+                : " Conta o domingo livre que gira."
+              : ""}
+            {diagnosis.tightestDay?.reason === "unavailable"
+              ? " Conta quem não pode trabalhar em alguns dias."
+              : ""}
+          </small>
+        </div>
+        <div>
+          <span>Com reserva para férias e faltas</span>
+          <strong>{people(diagnosis.withReserve)}</strong>
+          <small>
+            +{diagnosis.reservePeople} de reserva (
+            {Math.round(diagnosis.reserveFraction * 100)}%). É folga de
+            capacidade, não garantia contra todas as faltas.
+          </small>
+        </div>
+      </div>
+      {!compact && (
+        <div
+          className="capacity-days"
+          role="list"
+          aria-label="Pessoas por dia na semana regular"
+        >
+          {diagnosis.days
+            .filter((day) => day.open)
+            .map((day) => {
+              const gap = day.minimum - day.scheduled;
+              return (
+                <div
+                  role="listitem"
+                  key={day.weekday}
+                  className={gap > 0 ? "short" : ""}
+                  title={`${shortDays[day.weekday]}: ${day.scheduled} trabalhando; mínimo ${day.minimum}`}
+                >
+                  <span>{shortDays[day.weekday]}</span>
+                  <strong>
+                    {day.scheduled}
+                    <small>/{day.minimum}</small>
+                  </strong>
+                  {gap > 0 && <em>falta {gap}</em>}
+                </div>
+              );
+            })}
+        </div>
+      )}
+      {structural.length > 0 && (
+        <div className="capacity-structural">
+          <Clock3 size={16} />
+          <p>
+            <strong>Horas acima do limite já no horário normal: </strong>
+            {structural
+              .slice(0, 4)
+              .map(
+                (person) =>
+                  `${person.name} +${hours(person.averageWeeklyOvertime)}/semana${person.limitMinutes ? ` (limite ${hours(person.limitMinutes)})` : ""}`,
+              )
+              .join(" · ")}
+            {structural.length > 4 ? ` · +${structural.length - 4}` : ""}.
+            Contratar não reduz isso; ajuste horários ou dias de trabalho.
+          </p>
+        </div>
+      )}
+      {advice.status !== "enough" && (
+        <CoverageOptions
+          data={data}
+          monday={monday}
+          advice={advice}
+          onSave={onSave}
+          onAskSalary={onAskSalary}
+          onOpenTeam={onOpenTeam}
+        />
+      )}
+      <p className="capacity-note">
+        <Info size={14} /> Estimativa gerencial de planejamento sobre horas
+        previstas.{" "}
+        {costs.chargesPercent
+          ? `Inclui encargos de ${costs.chargesPercent}%${costs.overtimeReflex ? " e o reflexo da hora extra no descanso semanal" : ""}; `
+          : "Sem encargos (INSS, FGTS) nem reflexos; "}
+        não inclui adicional noturno, ponto eletrônico nem regras da convenção.
+        Salários e custos aparecem só para a gestão, nunca no relatório da
+        equipe.
+      </p>
+      {(onAdjustRules || (!hasSalary && onAskSalary)) && (
+        <div className="capacity-actions">
+          {onAdjustRules && (
+            <button
+              type="button"
+              className="button secondary small"
+              onClick={onAdjustRules}
+            >
+              <ShieldCheck size={15} /> Ajustar horários, mínimos ou folgas
+            </button>
+          )}
+          {!hasSalary && onAskSalary && (
+            <button
+              type="button"
+              className="button secondary small"
+              onClick={onAskSalary}
+            >
+              <HandCoins size={15} /> Informar salário para estimar custo das
+              horas extras
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

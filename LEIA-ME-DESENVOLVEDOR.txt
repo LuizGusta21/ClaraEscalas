@@ -1,0 +1,54 @@
+CLARA 2.6.0 — pacote leve para desenvolvedor — 01/12/2026
+
+1. Extraia o ZIP por completo. Abra um terminal na pasta clara-escalas.
+2. Requisitos: Node.js 22.12+ e npm. Internet na instalação inicial.
+3. Execute:
+   npm ci
+   npm run dev
+4. Abra o endereço exibido pelo terminal. Não abra index.html diretamente.
+
+Validação:
+   npm run lint
+   npm run test
+   npm run build
+   npm run preview
+
+Testes de navegador (opcionais):
+   Instale Google Chrome (a configuração usa channel: "chrome").
+   npm run test:e2e
+   Alternativa: npx playwright install chromium e remova channel: "chrome"
+   em playwright.config.ts para usar o Chromium gerenciado pelo Playwright.
+   Com a porta padrão ocupada, no PowerShell:
+   $env:CLARA_E2E_PORT = '5180'
+   npm run test:e2e
+
+Offline/PWA: após npm run build, no PowerShell:
+   $env:CLARA_E2E_PREVIEW = '1'
+   $env:CLARA_E2E_PORT = '4180'
+   npm run test:e2e
+   $env:CLARA_E2E_PREVIEW = $null
+   $env:CLARA_E2E_PORT = $null
+
+Windows: Iniciar CLARA.cmd é um atalho opcional que instala dependências
+se faltarem e cria o build se não existir. Depois de editar, rode npm run build.
+Para instalação reproduzível, prefira npm ci antes de usar o atalho.
+
+Não exige conta, API, .env ou banco externo. Os dados ficam no IndexedDB
+do navegador, separados por endereço/porta/perfil. Use dados fictícios no teste.
+Nenhum backup pessoal ou dado do navegador foi incluído.
+
+Leitura: CONTEXTO_PROJETO.md (referência central), README.md e VALIDACAO.md.
+O pacote contém o código atual da versão 2.6.0 inclusive arquivos ainda não
+commitados. É uma aplicação React/TypeScript/Vite; não é uma exportação nativa
+do Bubble.
+
+Para manter leve: sem node_modules, dist, .git, .openai, caches, relatórios,
+capturas, PDF do livro, arquivos .env ou histórico de artefatos. As referências
+antigas a artifacts/ e PromptMestre nos documentos não estão neste pacote. Os
+testes atuais em src/tests e e2e estão incluídos; scripts históricos de
+equivalência não estão incluídos. npm ci recria as dependências; npm run build
+recria dist.
+
+Nesta entrega foram conferidos conteúdo, busca de credenciais e integridade do
+pacote. A suíte da aplicação não foi repetida nesta empacotagem. VALIDACAO.md
+descreve as execuções da versão 2.6.0.

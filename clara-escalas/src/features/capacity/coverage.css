@@ -1,0 +1,245 @@
+/* CLARA 2.5 — ways to reach the minimum every day (colors from identity.css). */
+.coverage-options {
+  display: grid;
+  gap: 12px;
+}
+.cov-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cov-head h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--ink);
+}
+.plan-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--pine-line);
+  border-radius: 999px;
+  background: var(--pine-soft);
+  color: var(--pine-strong);
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.cov-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cov-days > div {
+  display: grid;
+  justify-items: center;
+  min-width: 52px;
+  padding: 6px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-small);
+  background: var(--sheet);
+}
+.cov-days > div span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cov-days > div strong {
+  font-family: var(--font-display);
+  font-size: 17px;
+  color: var(--ink);
+}
+.cov-days > div small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cov-days > div.short {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}
+.cov-days > div.short strong {
+  color: var(--warn);
+}
+.cov-card {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+.cov-card.chosen {
+  border-color: var(--pine-line);
+  background: var(--pine-soft);
+}
+.cov-card h5 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink);
+}
+.cov-card h5 svg {
+  color: var(--pine);
+}
+.cov-card > p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.cov-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--pine);
+  color: var(--sheet);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.cov-tag {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.cov-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+}
+.cov-facts > div {
+  display: grid;
+  gap: 1px;
+  min-width: 110px;
+}
+.cov-facts dt {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cov-facts dd {
+  display: grid;
+  margin: 0;
+  font-weight: 650;
+  color: var(--ink);
+}
+.cov-facts dd small {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cov-caution-line {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--warn);
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.cov-card .button {
+  justify-self: start;
+}
+.cov-others > .text-button svg {
+  transition: transform 160ms ease;
+}
+.cov-others > .text-button svg.open {
+  transform: rotate(180deg);
+}
+.cov-others ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cov-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-small);
+  background: var(--sheet);
+}
+.cov-confirm p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.cov-confirm .cov-soft {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.cov-confirm .field {
+  max-width: 260px;
+}
+.cov-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cov-list {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--sheet-soft);
+}
+.cov-list.cautions {
+  background: var(--warn-soft);
+}
+.cov-list strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.cov-list.cautions strong svg {
+  color: var(--warn);
+}
+.cov-list.tips strong svg {
+  color: var(--pine);
+}
+.cov-list ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.cov-error {
+  margin: 0;
+  color: var(--bad);
+  font-weight: 600;
+}
+.coverage-options.compact .cov-card {
+  padding: 12px;
+}
+@media (max-width: 520px) {
+  .cov-pick,
+  .cov-tag {
+    margin-left: 0;
+  }
+  .cov-facts > div {
+    min-width: 0;
+    flex: 1 1 40%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cov-others > .text-button svg {
+    transition: none;
+  }
+}

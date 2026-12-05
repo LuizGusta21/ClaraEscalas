@@ -1,0 +1,185 @@
+.experience-picker {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.experience-picker legend {
+  font-size: 16px;
+  font-weight: 650;
+  padding: 0;
+  color: var(--ink);
+}
+.experience-picker > p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 7px 0 14px;
+}
+.experience-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.experience-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 10px;
+  background: var(--surface, #fff);
+  cursor: pointer;
+}
+.experience-option.selected {
+  border-color: var(--purple);
+  background: var(--surface-violet, #eff6f3);
+}
+.experience-option input {
+  width: 15px;
+  height: 15px;
+  margin: 3px 0 0;
+  flex: 0 0 15px;
+  accent-color: var(--purple);
+}
+.experience-option-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+.experience-option-content strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.experience-option-content > span {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.experience-step {
+  font-size: 10px;
+  color: var(--purple);
+}
+.experience-picker > small {
+  display: block;
+  margin-top: 11px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.experience-picker:disabled label {
+  cursor: wait;
+}
+.experience-controls {
+  margin: 14px 18px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.experience-mode-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--surface, #fff);
+}
+.experience-tools-toggle {
+  color: var(--muted);
+  text-align: left;
+  font-size: 11px;
+  padding: 3px 1px;
+  background: none;
+  border: 0;
+}
+.experience-mode-button:hover,
+.experience-tools-toggle:hover {
+  color: var(--purple);
+}
+.experience-insights-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+  font-size: 13px;
+}
+.experience-insights-toggle input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--purple);
+}
+.daily-insight {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  background: var(--surface, #fff);
+  margin: 22px 0 0;
+}
+.daily-insight > svg {
+  color: var(--purple);
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.daily-insight > div {
+  flex: 1;
+  min-width: 0;
+}
+.daily-insight small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.daily-insight strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+.daily-insight p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 7px 0 9px;
+}
+.daily-insight div button {
+  color: var(--purple);
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.daily-insight > button {
+  flex: 0 0 auto;
+}
+@media (max-width: 540px) {
+  .experience-options {
+    grid-template-columns: 1fr;
+  }
+  .experience-option {
+    padding: 12px;
+  }
+  .experience-option-content {
+    gap: 4px;
+  }
+  .daily-insight {
+    padding: 14px;
+    gap: 9px;
+  }
+}
+@media print {
+  .daily-insight,
+  .experience-controls {
+    display: none;
+  }
+}

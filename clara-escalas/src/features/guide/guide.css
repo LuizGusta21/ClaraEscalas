@@ -1,0 +1,344 @@
+/*
+ * CLARA 2.4 · quick guide
+ *
+ * Each step pairs a few lines with a small drawing of the real screen, made
+ * of the same paper, ink and pine as the app (no stock illustrations).
+ */
+.guide {
+  display: grid;
+  gap: 18px;
+}
+.gd-dots {
+  display: flex;
+  gap: 6px;
+}
+.gd-dots button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+}
+.gd-dots button::before {
+  content: "";
+  position: absolute;
+  inset: 11px 3px;
+  border-radius: 999px;
+  background: var(--rule-strong);
+}
+.gd-dots button.done::before {
+  background: var(--pine-line);
+}
+.gd-dots button.current::before {
+  background: var(--pine);
+}
+.gd-step {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 26px;
+  align-items: center;
+  min-height: 220px;
+  animation: gd-in 180ms ease;
+}
+@keyframes gd-in {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gd-step {
+    animation: none;
+  }
+}
+.gd-visual {
+  display: grid;
+  place-items: center;
+  min-height: 190px;
+  padding: 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  background: var(--sheet-soft);
+}
+.gd-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.gd-text h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 10px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.gd-text h3 svg {
+  color: var(--pine);
+}
+.gd-text p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+.gd-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-weight: 650;
+  min-height: 36px;
+}
+.gd-actions {
+  margin-top: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.gd-faq h3 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.gd-faq details {
+  border-bottom: 1px solid var(--rule);
+  padding: 10px 2px;
+}
+.gd-faq summary {
+  cursor: pointer;
+  font-weight: 650;
+  min-height: 28px;
+}
+.gd-faq p {
+  margin: 8px 0 2px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+/* Drawings ---------------------------------------------------------------- */
+.gd-art {
+  width: 100%;
+  max-width: 220px;
+}
+.gd-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.gd-week span {
+  display: grid;
+  gap: 4px;
+  padding: 6px 3px;
+  border-radius: 7px;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+}
+.gd-week b {
+  font-family: var(--font-display);
+  font-size: 12px;
+  text-align: center;
+  color: var(--ink);
+}
+.gd-week span.is-sunday b {
+  color: var(--sunday);
+}
+.gd-week span.today b {
+  background: linear-gradient(transparent 50%, var(--mark) 50%);
+}
+.gd-week i {
+  display: block;
+  height: 9px;
+  border-radius: 4px;
+  background: var(--pine-line);
+}
+.gd-week i.rest {
+  background: transparent;
+  border: 1px dashed var(--rule-strong);
+}
+.gd-tap {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.gd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--pine);
+  background: var(--sheet);
+  font-size: 13px;
+  font-weight: 650;
+}
+.gd-chip i {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--pine-soft);
+  color: var(--pine);
+  font-style: normal;
+  font-size: 11px;
+}
+.gd-pointer {
+  position: absolute;
+  left: 58px;
+  top: 14px;
+  color: var(--ink);
+}
+.gd-menu {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  box-shadow: 0 6px 18px #1d211f14;
+}
+.gd-menu span {
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.gd-menu span:first-child {
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+.gd-send {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.gd-sheet {
+  display: grid;
+  gap: 5px;
+  width: 78px;
+  padding: 10px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+}
+.gd-sheet b {
+  height: 12px;
+  border-radius: 4px;
+  background: var(--pine);
+}
+.gd-sheet i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--rule-strong);
+}
+.gd-sheet i.short {
+  width: 60%;
+}
+.gd-arrow {
+  color: var(--pine);
+}
+.gd-bubble {
+  max-width: 90px;
+  padding: 8px 10px;
+  border-radius: 12px 12px 12px 3px;
+  background: var(--ok-soft);
+  border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.gd-movement {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  align-items: end;
+  gap: 6px;
+  height: 130px;
+}
+.gd-movement span {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  height: 100%;
+}
+.gd-movement i {
+  display: block;
+  border-radius: 6px 6px 3px 3px;
+}
+.gd-movement .h1 i {
+  height: 26%;
+  background: var(--sheet);
+  border: 1.5px dashed var(--rule-strong);
+}
+.gd-movement .h2 i {
+  height: 50%;
+  background: var(--pine-line);
+}
+.gd-movement .h3 i {
+  height: 82%;
+  background: var(--pine);
+}
+.gd-movement b {
+  font-family: var(--font-display);
+  font-size: 11px;
+  text-align: center;
+  color: var(--muted);
+}
+.gd-agenda {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.gd-agenda i {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+}
+.gd-agenda i.saturday {
+  background: var(--pine-soft);
+  border-color: var(--pine-line);
+}
+.gd-agenda i.is-sunday {
+  background: var(--sunday-soft);
+  border-color: var(--sunday-line);
+}
+.gd-data {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.gd-data span {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  color: var(--pine);
+  text-align: center;
+}
+.gd-data small {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+@media (max-width: 640px) {
+  .gd-step {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .gd-visual {
+    min-height: 150px;
+  }
+}

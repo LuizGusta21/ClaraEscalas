@@ -1,0 +1,267 @@
+.staffing-planner {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.staffing-intro {
+  padding: 25px 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface-violet, #ebf4ef);
+}
+.staffing-intro h2 {
+  margin: 8px 0 10px;
+  font-size: 24px;
+  letter-spacing: -0.65px;
+}
+.staffing-intro p {
+  max-width: 790px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.staffing-examples,
+.staffing-actions,
+.staffing-day-actions,
+.staffing-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.staffing-examples .button {
+  font-size: 12px;
+}
+.staffing-title-row {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.staffing-title-row h2,
+.staffing-title-row h3 {
+  margin: 0;
+}
+.staffing-days {
+  margin: 18px 0;
+}
+.staffing-period {
+  padding: 15px;
+  background: var(--surface-neutral, #f7f5ef);
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.staffing-period-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr auto;
+  align-items: end;
+  gap: 12px;
+}
+.staffing-period-fields .field {
+  margin: 0;
+  min-width: 0;
+}
+.staffing-period-fields .field > span {
+  font-size: 12px;
+}
+.staffing-period-fields input,
+.staffing-period-fields select {
+  width: 100%;
+  min-width: 0;
+}
+.staffing-period p {
+  margin: 7px 0 0;
+  font-size: 12px;
+}
+.staffing-custom-day {
+  border-bottom: 1px solid var(--border);
+  padding: 15px 0;
+}
+.staffing-custom-day summary {
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.staffing-custom-day summary span {
+  color: var(--muted);
+  text-align: right;
+  max-width: 65%;
+}
+.staffing-custom-day[open] summary {
+  margin-bottom: 15px;
+}
+.staffing-constraints {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.staffing-constraints .field {
+  margin: 0;
+}
+.staffing-limits-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.staffing-limits-summary span {
+  padding: 7px 10px;
+  background: var(--surface-neutral, #f6f5f1);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.staffing-actions {
+  margin-top: 20px;
+}
+.staffing-actions .button {
+  white-space: normal;
+}
+.staffing-pending {
+  border: 1px dashed var(--border);
+  border-radius: 16px;
+  padding: 24px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.staffing-result {
+  scroll-margin-top: 100px;
+}
+.staffing-recommendation {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: center;
+  padding: 22px;
+  margin: 20px 0;
+  border: 1px solid var(--line-green, #c9e8db);
+  border-radius: 16px;
+  background: var(--surface-green, #effaf4);
+}
+.staffing-recommendation > strong {
+  font-size: 64px;
+  color: var(--green, #218267);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -2px;
+}
+.staffing-recommendation h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.staffing-recommendation p {
+  margin: 0;
+  font-size: 13px;
+}
+.staffing-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.staffing-summary > div {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 15px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.staffing-summary strong {
+  display: block;
+  font-size: 22px;
+  color: var(--ink);
+  margin: 0 0 5px;
+}
+.staffing-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 16px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.staffing-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+.staffing-table th,
+.staffing-table td {
+  padding: 13px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.staffing-table thead th {
+  background: var(--surface-neutral, #f6f3ec);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.staffing-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.staffing-table small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.staffing-roster {
+  min-width: 1050px;
+}
+.staffing-roster .staffing-shift {
+  display: block;
+  min-width: 110px;
+}
+.staffing-roster th:first-child {
+  min-width: 100px;
+}
+.staffing-free {
+  color: var(--green, #218267);
+}
+.staffing-result .notice {
+  margin: 12px 0;
+}
+.staffing-result li {
+  margin-bottom: 8px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+@media (max-width: 700px) {
+  .staffing-intro {
+    padding: 22px 18px;
+    border-radius: 15px;
+  }
+  .staffing-intro h2 {
+    font-size: 21px;
+  }
+  .staffing-constraints,
+  .staffing-summary {
+    grid-template-columns: 1fr;
+  }
+  .staffing-period-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .staffing-period-fields .icon-button {
+    justify-self: end;
+  }
+  .staffing-recommendation {
+    padding: 18px 15px;
+    gap: 15px;
+  }
+  .staffing-recommendation > strong {
+    font-size: 52px;
+  }
+  .staffing-recommendation h3 {
+    font-size: 16px;
+  }
+  .staffing-actions .button {
+    flex: 1 1 100%;
+  }
+  .staffing-title-row {
+    align-items: flex-start;
+  }
+  .staffing-coverage {
+    min-width: 480px;
+  }
+}

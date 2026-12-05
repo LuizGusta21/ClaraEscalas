@@ -1,0 +1,1212 @@
+/*
+ * CLARA 2.3 · identity
+ *
+ * The visual idea is the schedule pinned on the wall: warm paper, ink, a pen
+ * for what you act on (pine green), calendar red for Sundays and holidays (as
+ * on Brazilian wall calendars, "folhinhas") and a highlighter for today.
+ * Headings and numbers use Archivo, a sturdy grotesque; body text stays Inter.
+ *
+ * This layer loads last. It sets tokens, typography and the shell, and
+ * restyles the screens people see every day (week, Sunday, onboarding).
+ * Older layers keep layout; colours there were already moved to this palette.
+ */
+:root {
+  --font-display: "Archivo Variable", "Inter Variable", Inter, system-ui,
+    sans-serif;
+  --paper: #f6f3ec;
+  --shell: #efebe2;
+  --sheet: #fffefa;
+  --sheet-soft: #f8f5ee;
+  --rule: #e3ddd1;
+  --rule-strong: #cfc7b7;
+  --ink: #1d211f;
+  --ink-soft: #3b403c;
+  --muted: #595d56;
+  --pine: #1f5f4f;
+  --pine-strong: #174a3d;
+  --pine-soft: #e3eee8;
+  --pine-line: #b8d2c6;
+  --sunday: #b13b2b;
+  --sunday-soft: #fbebe6;
+  --sunday-line: #efc3b8;
+  --mark: #f4d55c;
+  --mark-soft: #fff3c4;
+  --ok: #2e7a3f;
+  --ok-soft: #e6f2e7;
+  --warn: #8a5a00;
+  --warn-soft: #fff1d1;
+  --bad: #a3283a;
+  --bad-soft: #fbe8eb;
+  --purple: var(--pine);
+  --border: var(--rule);
+  --radius: 12px;
+  --radius-small: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+:root[data-theme="dark"] {
+  --paper: #131614;
+  --shell: #101311;
+  --sheet: #1b1f1c;
+  --sheet-soft: #202521;
+  --rule: #2f3632;
+  --rule-strong: #46504a;
+  --ink: #ebe8e0;
+  --ink-soft: #d4d1c8;
+  --muted: #b4b7ae;
+  --pine: #8fd0bb;
+  --pine-strong: #a9dece;
+  --pine-soft: #1f3029;
+  --pine-line: #36574b;
+  --sunday: #ff9a85;
+  --sunday-soft: #3a2420;
+  --sunday-line: #6b3a31;
+  --mark: #e8c94f;
+  --mark-soft: #3b3417;
+  --ok: #8fd39a;
+  --ok-soft: #1f3324;
+  --warn: #efcd94;
+  --warn-soft: #3c3324;
+  --bad: #ffb5bf;
+  --bad-soft: #422d37;
+  --purple: var(--pine);
+  --border: var(--rule);
+  background: var(--paper);
+}
+body,
+.main-shell,
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .main-shell {
+  background: var(--paper);
+  color: var(--ink);
+}
+::selection {
+  background: var(--mark);
+  color: #1d211f;
+}
+
+/* Typography ------------------------------------------------------------ */
+h1,
+h2,
+h3,
+h4,
+.brand,
+.week-label h2,
+.day-date,
+.status-tile strong,
+.team-hours-person strong {
+  font-family: var(--font-display);
+}
+:where(h1, h2, h3) {
+  color: var(--ink);
+  text-wrap: balance;
+}
+.page-heading {
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+.page-heading h1 {
+  font-size: clamp(28px, 2.4vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  margin-bottom: 10px;
+}
+.page-heading p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+  max-width: 62ch;
+}
+/* Section labels: sentence case, never shouting. */
+.eyebrow,
+.micro-label,
+.nav-label,
+.mini-label {
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.mini-label {
+  font-weight: 500;
+  margin-left: 6px;
+}
+p,
+small,
+.footnote {
+  text-wrap: pretty;
+}
+
+/* Brand ----------------------------------------------------------------- */
+.brand {
+  gap: 10px;
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+.brand-mark {
+  flex: none;
+  display: block;
+}
+.brand-period {
+  color: var(--sunday);
+}
+.brand small {
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+/* Shell: light sidebar, hairlines, readable sizes ----------------------- */
+.sidebar,
+:root[data-theme="dark"] .sidebar {
+  background: var(--shell);
+  color: var(--ink);
+  border-right: 1px solid var(--rule);
+  scrollbar-color: var(--rule-strong) transparent;
+}
+.sidebar .brand {
+  color: var(--ink);
+}
+.unit-switch,
+:root[data-theme="dark"] .unit-switch {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.unit-switch strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+.unit-switch small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.unit-icon,
+:root[data-theme="dark"] .unit-icon {
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+.nav-label {
+  padding-left: 14px;
+  margin-bottom: 8px;
+}
+.sidebar nav {
+  gap: 2px;
+}
+.nav-item,
+:root[data-theme="dark"] .nav-item {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 42px;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.nav-item svg {
+  color: var(--muted);
+}
+.nav-item:hover,
+:root[data-theme="dark"] .nav-item:hover {
+  background: var(--sheet-soft);
+  color: var(--ink);
+}
+.nav-item.active,
+:root[data-theme="dark"] .nav-item.active {
+  background: var(--sheet);
+  color: var(--pine);
+  font-weight: 650;
+  box-shadow:
+    inset 3px 0 var(--pine),
+    0 0 0 1px var(--rule);
+}
+.nav-item.active svg {
+  color: var(--pine);
+}
+.local-status strong,
+:root[data-theme="dark"] .local-status strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+.local-status small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.local-status,
+.help-button {
+  color: var(--muted);
+}
+.help-button {
+  font-size: 13px;
+}
+.status-dot {
+  background: var(--ok);
+}
+.experience-mode-button,
+:root[data-theme="dark"] .experience-mode-button {
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  font-size: 13px;
+}
+.experience-tools-toggle {
+  color: var(--muted);
+  font-size: 12px;
+}
+.topbar,
+:root[data-theme="dark"] .topbar {
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  border-bottom: 1px solid var(--rule);
+  backdrop-filter: blur(8px);
+}
+.breadcrumb,
+.breadcrumb strong {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.saved-label {
+  color: var(--muted);
+}
+.profile {
+  background: var(--pine-soft);
+  color: var(--pine);
+  border: 1px solid var(--pine-line);
+  font-family: var(--font-display);
+}
+.mobile-nav,
+:root[data-theme="dark"] .mobile-nav {
+  background: color-mix(in srgb, var(--sheet) 94%, transparent);
+  border-top: 1px solid var(--rule);
+}
+.mobile-nav button {
+  color: var(--muted);
+  font-size: 12px;
+}
+.mobile-nav button.active {
+  color: var(--pine);
+  font-weight: 650;
+}
+.app-footer {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Controls -------------------------------------------------------------- */
+.button {
+  border-radius: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.button.primary,
+:root[data-theme="dark"] .button.primary {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fff;
+  box-shadow: none;
+}
+:root[data-theme="dark"] .button.primary {
+  color: #10241e;
+}
+.button.primary:hover:not(:disabled),
+:root[data-theme="dark"] .button.primary:hover:not(:disabled) {
+  background: var(--pine-strong);
+  border-color: var(--pine-strong);
+}
+.button.secondary,
+:root[data-theme="dark"] .button.secondary {
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  color: var(--ink);
+  box-shadow: none;
+}
+.button.secondary:hover:not(:disabled) {
+  border-color: var(--pine);
+  color: var(--pine);
+}
+.text-button,
+a {
+  color: var(--pine);
+}
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--pine-line);
+  outline-offset: 2px;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--pine-line);
+  border-color: var(--pine);
+}
+.field input,
+.field select,
+.field textarea,
+:root[data-theme="dark"] .field input,
+:root[data-theme="dark"] .field select,
+:root[data-theme="dark"] .field textarea {
+  background: var(--sheet);
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+.field > span {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.segmented,
+:root[data-theme="dark"] .segmented {
+  background: var(--shell);
+  border: 1px solid var(--rule);
+}
+.segmented button.active,
+:root[data-theme="dark"] .segmented button.active {
+  background: var(--sheet);
+  color: var(--pine);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.theme-toggle,
+:root[data-theme="dark"] .theme-toggle {
+  background: var(--sheet);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+
+/* Surfaces -------------------------------------------------------------- */
+.panel,
+.week-toolbar,
+.day-card,
+.team-summary,
+.cycle-teaser,
+.dialog,
+:root[data-theme="dark"] .panel,
+:root[data-theme="dark"] .week-toolbar,
+:root[data-theme="dark"] .day-card,
+:root[data-theme="dark"] .team-summary,
+:root[data-theme="dark"] .cycle-teaser,
+:root[data-theme="dark"] .dialog {
+  background: var(--sheet);
+  border-color: var(--rule);
+  box-shadow: none;
+}
+.panel,
+.week-toolbar,
+.day-card,
+.team-summary,
+.cycle-teaser {
+  border-radius: var(--radius);
+}
+.dialog {
+  border-radius: 16px;
+}
+.dialog-head h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Week header ------------------------------------------------------------ */
+.week-toolbar {
+  padding: 18px 22px;
+}
+.calendar-tile,
+:root[data-theme="dark"] .calendar-tile {
+  background: var(--pine-soft);
+  color: var(--pine);
+  border-radius: 10px;
+}
+.week-label h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.week-label h2 .year {
+  color: var(--muted);
+  font-weight: 500;
+}
+.week-label > div > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Week status: one ruled strip, not four loud cards ---------------------- */
+.week-status {
+  gap: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  overflow: hidden;
+}
+.status-tile,
+:root[data-theme="dark"] .status-tile {
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--rule);
+  border-radius: 0;
+  box-shadow: none;
+}
+.status-tile:first-child {
+  border-left: 0;
+}
+.status-tile.ok,
+.status-tile.bad,
+.status-tile.warn,
+.status-tile.neutral {
+  border-left-color: var(--rule);
+  box-shadow: none;
+}
+button.status-tile:hover {
+  background: var(--sheet-soft);
+}
+.status-tile span:first-child:not(.status-icon) {
+  color: var(--muted);
+}
+.status-tile div > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.status-tile strong {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.status-tile small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.status-icon,
+.status-icon.violet {
+  background: var(--sheet-soft);
+  color: var(--muted);
+}
+.status-tile.ok .status-icon {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.status-tile.warn .status-icon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.status-tile.bad .status-icon {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.status-tile.bad strong {
+  color: var(--bad);
+}
+@media (max-width: 900px) {
+  .status-tile {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .status-tile:first-child {
+    border-top: 0;
+  }
+}
+
+/* Day cards: a wall calendar page per day -------------------------------- */
+.section-toolbar h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.rhythm-line {
+  color: var(--muted);
+  font-size: 13px;
+}
+.day-card {
+  position: relative;
+}
+.day-card header h3,
+.day-title h3 {
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+.day-time {
+  color: var(--muted);
+  font-size: 13px;
+}
+.day-date,
+:root[data-theme="dark"] .day-date {
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+  min-width: 46px;
+  padding: 2px 2px 0;
+  text-align: right;
+  position: relative;
+}
+.day-date small {
+  display: block;
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: lowercase;
+  color: var(--muted);
+  margin-top: 4px;
+}
+/* Sundays and holidays in calendar red, as on wall calendars. */
+.sunday-card .day-date,
+.holiday-card .day-date,
+.sunday-card .day-title h3,
+.holiday-card:not(.closed) .day-title h3 {
+  color: var(--sunday);
+}
+.sunday-card:not(.closed) {
+  border-color: var(--sunday-line);
+}
+.sunday-card:not(.closed) header {
+  background: linear-gradient(var(--sunday-soft), transparent);
+}
+.saturday:not(.closed) {
+  border-color: var(--rule);
+}
+.saturday .day-title h3 {
+  color: var(--ink);
+}
+/* Today: a highlighter stroke under the date. */
+.day-card.today {
+  border-color: var(--rule-strong);
+  box-shadow: 0 0 0 1px var(--rule-strong);
+}
+.day-card.today .day-date {
+  background: linear-gradient(transparent 52%, var(--mark) 52%, var(--mark) 88%, transparent 88%);
+}
+:root[data-theme="dark"] .day-card.today .day-date {
+  background: linear-gradient(transparent 52%, #6d5d1e 52%, #6d5d1e 88%, transparent 88%);
+}
+.today-tag {
+  position: absolute;
+  top: -16px;
+  right: 0;
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--ink);
+  background: var(--mark);
+  border-radius: 4px;
+  padding: 1px 6px;
+  line-height: 1.4;
+}
+:root[data-theme="dark"] .today-tag {
+  color: #1d211f;
+}
+/* Closed days look crossed out, like a struck-through calendar day. */
+.day-card.closed,
+:root[data-theme="dark"] .day-card.closed {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 9px,
+      color-mix(in srgb, var(--rule) 55%, transparent) 9px 10px
+    ),
+    var(--sheet-soft);
+}
+.closed-message {
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.micro-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.micro-label > span {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+.day-edit {
+  color: var(--muted);
+}
+.day-edit:hover {
+  color: var(--pine);
+  background: var(--pine-soft);
+}
+.day-card footer {
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 12px;
+}
+.coverage-status {
+  color: var(--ok);
+  font-weight: 650;
+}
+.coverage-status.action {
+  color: var(--bad);
+}
+.coverage-dot {
+  background: var(--ok);
+}
+.coverage-dot.bad {
+  background: var(--bad);
+}
+.holiday-label {
+  background: var(--sunday-soft);
+  color: var(--sunday);
+  border: 1px solid var(--sunday-line);
+}
+
+/* People chips and initials ---------------------------------------------- */
+.person,
+:root[data-theme="dark"] .person {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  border-radius: 999px;
+  font-weight: 550;
+}
+.person-button:hover {
+  border-color: var(--pine);
+  color: var(--pine);
+}
+.rest-person,
+:root[data-theme="dark"] .rest-person {
+  background: var(--sheet-soft);
+  border-style: dashed;
+  border-color: var(--rule-strong);
+  color: var(--ink-soft);
+}
+.no-rest {
+  color: var(--muted);
+}
+.avatar {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.avatar.color-0 {
+  background: #e2eee7;
+  color: #1f5f4f;
+}
+.avatar.color-1 {
+  background: #f4e6cf;
+  color: #74480c;
+}
+.avatar.color-2 {
+  background: #f7e0da;
+  color: #8f3424;
+}
+.avatar.color-3 {
+  background: #e0e8ef;
+  color: #2c4c68;
+}
+.avatar.color-4 {
+  background: #ebe2ee;
+  color: #5a3d64;
+}
+:root[data-theme="dark"] .avatar.color-0 {
+  background: #22392f;
+  color: #a6dcc9;
+}
+:root[data-theme="dark"] .avatar.color-1 {
+  background: #3b301d;
+  color: #f0cf96;
+}
+:root[data-theme="dark"] .avatar.color-2 {
+  background: #3e2723;
+  color: #ffb4a3;
+}
+:root[data-theme="dark"] .avatar.color-3 {
+  background: #22303b;
+  color: #b2cde3;
+}
+:root[data-theme="dark"] .avatar.color-4 {
+  background: #33283a;
+  color: #dcc2e6;
+}
+
+/* Hours and teaser ------------------------------------------------------- */
+.team-hours-person strong {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.section-title h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.section-title span,
+.week-caption {
+  color: var(--muted);
+  font-size: 12px;
+}
+.teaser-icon,
+:root[data-theme="dark"] .teaser-icon {
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+
+/* Closed Sunday strip ---------------------------------------------------- */
+.sunday,
+:root[data-theme="dark"] .sunday {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 9px,
+      color-mix(in srgb, var(--rule) 55%, transparent) 9px 10px
+    ),
+    var(--sheet-soft);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.sunday strong {
+  color: var(--sunday);
+}
+
+/* Sunday panel ----------------------------------------------------------- */
+.sunday-panel {
+  margin-top: 18px;
+  border: 1px solid var(--sunday-line);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  padding: 18px 20px 20px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+.sunday-panel > header {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.sunday-panel h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--sunday);
+  letter-spacing: -0.01em;
+}
+.sunday-panel header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sunday-panel-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--sunday-soft);
+  color: var(--sunday);
+}
+.sunday-panel-alert,
+.sunday-panel-soon {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sunday-panel-alert {
+  background: var(--bad-soft);
+  color: var(--bad);
+  border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent);
+  font-weight: 550;
+}
+.sunday-panel-soon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.sunday-panel-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+.sunday-person {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  color: var(--ink);
+}
+.sunday-person strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+.sunday-person small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.sunday-person.ok {
+  background: var(--sheet-soft);
+  border-style: dashed;
+}
+.sunday-person.attention {
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+  background: var(--bad-soft);
+}
+.sunday-person.attention small {
+  color: var(--bad);
+  font-weight: 600;
+}
+.sunday-person:hover {
+  border-color: var(--pine);
+}
+
+/* Sunday rule inside the rest editor ------------------------------------ */
+.sunday-rest {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  background: var(--sheet-soft);
+}
+.sunday-rest.attention {
+  border-color: var(--sunday-line);
+  background: var(--sunday-soft);
+}
+.sunday-rest-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.sunday-rest-head > svg {
+  color: var(--sunday);
+  margin-top: 2px;
+  flex: none;
+}
+.sunday-rest-head strong {
+  display: block;
+  font-size: 14px;
+}
+.sunday-rest-head p,
+.sunday-rest-rule {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.sunday-rest .footnote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sunday-rest .button {
+  justify-self: start;
+}
+.suggested-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--mark-soft);
+  color: var(--ink);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 650;
+  vertical-align: 1px;
+}
+:root[data-theme="dark"] .suggested-tag {
+  background: #4a4018;
+}
+.rest-option.selected,
+:root[data-theme="dark"] .rest-option.selected {
+  border-color: var(--pine);
+  background: var(--pine-soft);
+}
+.run-alert {
+  color: var(--bad);
+  font-weight: 600;
+}
+.regime-note,
+.setup-regime-note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--mark-soft);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+:root[data-theme="dark"] .regime-note,
+:root[data-theme="dark"] .setup-regime-note {
+  background: #3b3417;
+}
+.setup-regime-hint {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  grid-column: 1 / -1;
+}
+
+/* Notices and badges keep their meaning, on paper ----------------------- */
+.notice.neutral,
+:root[data-theme="dark"] .notice.neutral {
+  background: var(--sheet-soft);
+  border-color: var(--rule);
+  color: var(--ink-soft);
+}
+.badge.violet,
+:root[data-theme="dark"] .badge.violet {
+  background: var(--pine-soft);
+  color: var(--pine);
+  border-color: var(--pine-line);
+}
+
+@media (max-width: 700px) {
+  .page-heading h1 {
+    font-size: 28px;
+  }
+  .week-label h2 {
+    font-size: 20px;
+  }
+  .sunday-panel {
+    padding: 16px;
+  }
+  .sunday-panel-list {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .sunday-panel {
+    content-visibility: visible;
+    break-inside: avoid;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sunday-person,
+  .person-button {
+    transition: none;
+  }
+}
+.rest-option strong .suggested-tag {
+  display: table;
+  margin: 4px 0 2px;
+}
+.sunday-every {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sunday-every.run-alert {
+  color: var(--bad);
+}
+
+/* Saturday is a regular day; Sunday and holidays carry the colour. */
+.saturday:before {
+  display: none;
+}
+.saturday .day-date,
+:root[data-theme="dark"] .saturday .day-date {
+  background: transparent;
+  color: var(--ink);
+}
+.saturday footer {
+  background: transparent;
+}
+.day-card.today.saturday .day-date {
+  background: linear-gradient(transparent 52%, var(--mark) 52%, var(--mark) 88%, transparent 88%);
+}
+/* Sidebar sizes that fit 240px without wrapping. */
+.nav-item,
+:root[data-theme="dark"] .nav-item {
+  font-size: 13.5px;
+  gap: 10px;
+}
+.local-status strong {
+  font-size: 12.5px;
+}
+.local-status small {
+  font-size: 11.5px;
+}
+.daily-insight small {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Sunday in calendar red in every grid ---------------------------------- */
+.matrix-sunday,
+.matrix-sunday strong,
+.week-matrix th.matrix-sunday {
+  color: var(--sunday);
+}
+.matrix-saturday,
+.matrix-saturday strong {
+  color: inherit;
+}
+.rest-chip.sun,
+:root[data-theme="dark"] .rest-chip.sun {
+  background: var(--sunday-soft);
+  color: var(--sunday);
+  border-color: var(--sunday-line);
+}
+.rest-chip.sat,
+:root[data-theme="dark"] .rest-chip.sat {
+  background: var(--sheet-soft);
+  color: var(--ink-soft);
+  border-color: var(--rule);
+}
+.unit-switch small {
+  white-space: nowrap;
+}
+
+/* 2.6: absent people can be tapped to undo the absence ------------------- */
+.unavailable .person-list {
+  margin-top: 4px;
+}
+.person-button.absent-person,
+:root[data-theme="dark"] .person-button.absent-person {
+  background: transparent;
+  border: 1px dashed var(--tone-red, #9c4257);
+  color: var(--tone-red, #9c4257);
+  min-height: 24px;
+  padding: 3px 9px;
+}
+.person-button.absent-person .avatar {
+  display: none;
+}
+.quick-undo {
+  margin-top: 10px;
+}
+.pre-start {
+  font-size: 12px;
+}
+
+/* 2.6: text contrast (WCAG AA, 4.5:1) where older fallback colours were too
+   light: amber notices and badges, holiday names, Saturday marks, pending
+   holiday buttons, back links and the active settings tab. Light theme only
+   where the dark theme already defines its own light tones. */
+:root:not([data-theme="dark"]) .notice:not(.red):not(.neutral):not(.green),
+:root:not([data-theme="dark"]) .badge.amber,
+:root:not([data-theme="dark"]) .agenda-holiday-name,
+:root:not([data-theme="dark"]) .operation-button.pending,
+:root:not([data-theme="dark"]) .management-detail-table .management-value-different,
+:root:not([data-theme="dark"]) .management-verdict.attention {
+  color: #7a5a14;
+}
+:root:not([data-theme="dark"]) .badge.green {
+  color: #1d6b53;
+}
+:root:not([data-theme="dark"]) .slot-dots > .sat,
+:root:not([data-theme="dark"]) .model-sequence > .sat {
+  color: #3f6b5f;
+}
+:root:not([data-theme="dark"]) .agenda-absence-count {
+  color: #85503f;
+}
+.back-link,
+.settings-tabs .active {
+  color: var(--pine);
+}
+.settings-tabs .active {
+  border-bottom-color: var(--pine);
+}
+.management-verdict .management-kicker {
+  opacity: 1;
+}
+.button.ghost {
+  background: var(--sheet-soft);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+.notice.green {
+  background: #eef7f2;
+  border-color: #cfe7db;
+  color: #1d6b53;
+}
+:root[data-theme="dark"] .notice.green {
+  background: #17261f;
+  border-color: #2c4a3d;
+  color: #a9dcc8;
+}
+:root:not([data-theme="dark"]) .management-day.deficit {
+  color: #93404b;
+}
+:root:not([data-theme="dark"]) .management-day.covered {
+  color: #2f6552;
+}
+:root:not([data-theme="dark"]) .management-day.closed {
+  color: #5f6158;
+}
+.management-day > small {
+  opacity: 1;
+}
+/* The rest rhythm wraps next to its icon on narrow screens. */
+.rhythm-line {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.rhythm-line > svg {
+  flex: none;
+  margin-top: 3px;
+}
+/* 2.6: a week below the minimum can be sent with a recorded reason. */
+.publish-exception {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--rule);
+}
+.publish-exception p,
+.publish-section .publish-exception p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.publish-exception textarea {
+  width: 100%;
+  min-height: 70px;
+  box-sizing: border-box;
+}
+.publish-exception .button {
+  white-space: normal;
+  text-align: center;
+}
+/* 2.6: the weekday under each holiday date, readable in both themes. */
+.holiday-date > span {
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+/* 2.6: impact previews (undo, adjustments) at AA in the light theme. */
+:root:not([data-theme="dark"]) .preview-box h3 {
+  color: var(--pine);
+}
+:root:not([data-theme="dark"]) .success-line {
+  color: #1d6b53;
+}

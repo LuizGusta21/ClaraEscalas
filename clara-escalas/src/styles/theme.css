@@ -1,0 +1,291 @@
+/* Light colors use the existing component fallbacks. Dark uses shared surfaces. */
+:root {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #ebe8e0;
+  --muted: #b4b7ae;
+  --purple: #8fd0bb;
+  --green: #81d6b8;
+  --border: #343c37;
+  --surface: #1b1f1c;
+  --surface-soft: #232925;
+  --surface-neutral: #232925;
+  --surface-violet: #1f3029;
+  --surface-blue: #202a28;
+  --surface-green: #1c3736;
+  --surface-amber: #3c3324;
+  --surface-red: #422d37;
+  --tone-neutral: #e0ddd4;
+  --tone-violet: #a6dcc9;
+  --tone-blue: #b5cdc5;
+  --tone-green: #95dfc4;
+  --tone-amber: #efcd94;
+  --tone-red: #ffb5bf;
+  --line-neutral: #343c37;
+  --line-violet: #36574b;
+  --line-blue: #3b524c;
+  --line-green: #356157;
+  --line-amber: #695638;
+  --line-red: #764451;
+  background: #131614;
+  color: var(--ink);
+}
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .main-shell {
+  background: #131614;
+}
+:root[data-theme="dark"] .topbar {
+  background: #131614ed;
+}
+:root[data-theme="dark"] .mobile-nav {
+  background: #1b1f1cf5;
+}
+:root[data-theme="dark"] .day-card footer {
+  border-top-color: var(--border);
+}
+:root[data-theme="dark"] .button.primary {
+  background: #2e7562;
+  color: #fff;
+  border-color: #4a9a83;
+}
+:root[data-theme="dark"] .button.primary:hover:not(:disabled) {
+  background: #368570;
+}
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+  color: #90958b;
+}
+:root[data-theme="dark"] .setup-shell {
+  background: #131614;
+}
+:root[data-theme="dark"] .sidebar,
+:root[data-theme="dark"] .setup-aside {
+  background: #101311;
+}
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  background: var(--surface, #fff);
+  color: var(--ink);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.theme-toggle:hover {
+  border-color: var(--purple);
+}
+.setup-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+.model-sequence {
+  flex-wrap: wrap;
+}
+@media (max-width: 700px) {
+  .theme-toggle {
+    min-width: 38px;
+    padding: 8px;
+  }
+  .topbar .theme-toggle span {
+    display: none;
+  }
+  .setup-topbar-actions {
+    gap: 10px;
+  }
+}
+@media print {
+  .theme-toggle {
+    display: none;
+  }
+}
+
+:root[data-theme="dark"] .management-verdict-icon {
+  background: #ffffff0d;
+}
+:root[data-theme="dark"] .setup-progress > .current > span {
+  box-shadow: 0 0 0 4px #1f3029;
+}
+.weekly-hours-fields {
+  margin-block: 1.5rem;
+}
+.matrix-total small {
+  display: block;
+  margin-top: 0.35rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.matrix-total small.hours-over-limit {
+  color: var(--tone-red, #b42318);
+}
+.hours-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: -0.2rem 0 1rem;
+}
+.hours-presets .selected {
+  border-color: var(--purple);
+  color: var(--purple);
+}
+.individual-hours {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem;
+}
+.individual-hours summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.individual-hours p {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.individual-hours .field {
+  margin-top: 1rem;
+}
+.shift-overnight {
+  color: var(--purple);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 0.75rem 0 0;
+}
+.weekly-limit-report {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.weekly-limit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.weekly-limit-heading h3 {
+  margin: 0;
+}
+.weekly-limit-heading p {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Weekly patterns: touch-friendly controls that share the app theme. */
+.pattern-fields {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  margin: 1rem 0;
+  background: var(--surface, #fff);
+}
+.pattern-fields h3 {
+  margin: 0 0 0.4rem;
+}
+.pattern-fields p {
+  margin: 0;
+  line-height: 1.6;
+}
+.pattern-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.pattern-days button {
+  min-height: 46px;
+  padding: 0.5rem 0.1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pattern-days button.selected {
+  background: var(--primary, #1c5547);
+  border-color: var(--primary, #1c5547);
+  color: white;
+}
+.pattern-days button:focus-visible {
+  outline: 3px solid var(--primary, #1c5547);
+  outline-offset: 3px;
+}
+.weekly-model-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+.weekly-model-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+.weekly-model-card h2,
+.weekly-model-card p,
+.weekly-model-card button {
+  width: 100%;
+  margin: 0;
+}
+.weekly-model-card h2 {
+  font-size: 1.8rem;
+  letter-spacing: -0.05em;
+}
+.weekly-model-card p {
+  min-height: 5rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.weekly-model-card > svg {
+  color: var(--purple);
+}
+.weekly-model-preview {
+  margin-top: 1.5rem;
+}
+.slot-dots span {
+  min-width: 38px;
+  width: auto;
+  padding: 0.35rem;
+  height: auto;
+}
+@media (max-width: 1100px) {
+  .weekly-model-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .weekly-model-grid {
+    grid-template-columns: 1fr;
+  }
+  .weekly-model-card p {
+    min-height: 0;
+  }
+  .pattern-fields {
+    padding: 1rem;
+  }
+  .pattern-days {
+    gap: 0.25rem;
+  }
+  .pattern-days button {
+    font-size: 0.875rem;
+  }
+}

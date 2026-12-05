@@ -1,0 +1,868 @@
+.management-page {
+  min-width: 0;
+}
+.management-export-actions,
+.management-controls,
+.management-date-control {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.management-controls {
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+.management-date-control label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted, #787972);
+}
+.management-date-control input {
+  border: 1px solid var(--border, #e8e4d9);
+  background: var(--surface, white);
+  color: var(--muted, #5f6157);
+  border-radius: 8px;
+  padding: 9px;
+  font-size: 12px;
+}
+.management-date-control .ghost {
+  padding-inline: 8px;
+  font-size: 11px;
+}
+.management-document {
+  border: 1px solid var(--border, #ebe7dd);
+  background: var(--surface, white);
+  border-radius: 17px;
+  overflow: hidden;
+}
+.management-document-head {
+  padding: 29px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--border, #edeae1);
+}
+.management-kicker {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  font-weight: 650;
+  color: var(--muted, #798783);
+  margin-bottom: 8px;
+}
+.management-document-head h2 {
+  font-size: 21px;
+  font-weight: 620;
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+}
+.management-document-head p {
+  color: var(--muted, #7e8176);
+  margin-top: 7px;
+  font-size: 12px;
+}
+.management-verdict {
+  margin: 26px 30px;
+  border-radius: 13px;
+  padding: 23px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: var(--tone-green, #326e5a);
+  background: var(--surface-green, #edf7f2);
+}
+.management-verdict.attention {
+  background: var(--surface-amber, #fbf5e9);
+  color: var(--tone-amber, #946e2a);
+}
+.management-verdict-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #ffffff99;
+  flex: 0 0 48px;
+}
+.management-verdict .management-kicker {
+  color: inherit;
+  opacity: 0.8;
+}
+.management-verdict h3 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  margin-bottom: 6px;
+}
+.management-verdict p {
+  font-size: 12px;
+  line-height: 1.8;
+  max-width: 690px;
+}
+.management-verdict-number {
+  margin-left: auto;
+  padding-left: 16px;
+  font-size: 36px;
+  letter-spacing: -1.5px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.management-verdict-number small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0;
+  font-weight: 450;
+  line-height: 1.5;
+  margin-top: 5px;
+}
+.management-metrics {
+  padding: 0 30px 26px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.management-metrics > div {
+  border-right: 1px solid var(--border, #e9e5db);
+  padding-right: 15px;
+}
+.management-metrics > div:last-child {
+  border: 0;
+}
+.management-metrics > div > span {
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted, #7b7c74);
+}
+.management-metrics strong {
+  display: block;
+  font-weight: 600;
+  font-size: 27px;
+  letter-spacing: -0.8px;
+  margin-top: 10px;
+}
+.management-metrics strong small {
+  font-size: 11px;
+  color: var(--muted, #7c7e74);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.management-metrics .management-metric-word {
+  font-size: 23px;
+}
+.management-metrics p {
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--muted, #7e8077);
+  line-height: 1.7;
+}
+.management-section {
+  border-top: 1px solid var(--border, #efece4);
+  padding: 28px 30px;
+}
+.management-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 19px;
+}
+.management-section-title h3 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+.management-section-title p {
+  font-size: 12px;
+  color: var(--muted, #7f8177);
+  line-height: 1.8;
+  margin-top: 6px;
+}
+.management-section-total {
+  font-size: 11px;
+  color: var(--muted, #73756c);
+  white-space: nowrap;
+}
+.management-section-total > span {
+  color: var(--muted, #8e8f86);
+}
+.management-coverage-legend,
+.management-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 10px;
+  color: var(--muted, #808278);
+  margin-bottom: 14px;
+}
+.management-coverage-legend span,
+.management-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.management-coverage-legend i,
+.management-chart-legend i {
+  height: 8px;
+  width: 8px;
+  border-radius: 3px;
+  background: #b4d7c6;
+}
+.management-coverage-legend .deficit {
+  background: var(--surface-red, #e7a7ad);
+}
+.management-coverage-legend .pending {
+  background: #e6c991;
+}
+.management-coverage-legend .closed {
+  background: var(--surface-blue, #d8d9d3);
+}
+.management-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.management-coverage-table,
+.management-detail-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  min-width: 710px;
+}
+.management-coverage-table { table-layout: fixed; }
+.management-coverage-table th:first-child { width: 130px; }
+.management-detail-table tbody td,.management-detail-table tbody th { font-size: 12px; }
+.management-detail-table small { font-size: 10px; }
+.management-table-note,.management-document-footer p { color: var(--muted, #74756c); }
+.management-coverage-table th {
+  padding: 8px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--muted, #83857c);
+  font-weight: 500;
+}
+.management-coverage-table th:first-child {
+  text-align: left;
+  min-width: 125px;
+}
+.management-coverage-table td {
+  padding: 4px;
+  vertical-align: top;
+}
+.management-coverage-table tbody th small {
+  display: block;
+  font-size: 9px;
+  line-height: 1.6;
+  color: var(--muted, #8e9087);
+}
+.management-week-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  color: var(--tone-violet, #4c625b);
+  padding: 7px 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.management-day {
+  padding: 10px 5px;
+  border: 1px solid transparent;
+  min-height: 67px;
+  border-radius: 8px;
+  text-align: center;
+}
+.management-day.covered {
+  background: var(--surface-green, #edf6f1);
+  color: var(--tone-green, #467965);
+}
+.management-day.closed {
+  background: var(--surface, #f6f4f0);
+  color: var(--muted, #999b92);
+}
+.management-day.deficit {
+  background: var(--surface-red, #fcedee);
+  color: var(--tone-red, #ad5963);
+}
+.management-day.pending {
+  border-color: #dcb66c;
+}
+.management-day > small {
+  display: block;
+  font-size: 9px;
+  opacity: 0.85;
+  margin-bottom: 3px;
+}
+.management-day > strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.management-day strong > span {
+  font-size: 10px;
+  font-weight: 400;
+}
+.management-day.closed > strong {
+  font-size: 10px;
+  font-weight: 500;
+}
+.management-day-note {
+  display: block;
+  font-size: 8px;
+  margin-top: 4px;
+}
+.management-day.outside {
+  color: #c1c2bc;
+}
+.management-inline-note {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+  margin-top: 15px;
+  color: var(--tone-amber, #916746);
+}
+.management-hours-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 34px;
+  margin-bottom: 25px;
+}
+.management-hours-chart {
+  min-width: 0;
+}
+.management-chart-legend i {
+  background: #639a8a;
+}
+.management-chart-legend .base {
+  background: var(--surface-violet, #dfe7e3);
+}
+.management-person-bar {
+  margin-top: 17px;
+}
+.management-person-bar > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.management-person-bar > div > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.management-person-bar strong {
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.management-person-bar strong small {
+  font-weight: 400;
+  font-size: 9px;
+  color: var(--muted, #86887e);
+  margin-left: 4px;
+}
+.management-bar-track {
+  position: relative;
+  height: 13px;
+  background: var(--surface, #f6f8f7);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.management-bar-track > span {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: var(--surface-violet, #d8e2dd);
+  border-radius: 4px;
+}
+.management-bar-track .actual {
+  height: 7px;
+  top: 3px;
+  background: #749e92;
+}
+.management-hours-explanation {
+  background: var(--surface, #f4f7f6);
+  border-radius: 13px;
+  padding: 22px;
+  color: var(--muted, #667671);
+}
+.management-hours-explanation h4 {
+  font-size: 13px;
+  color: var(--muted, #505e59);
+  margin: 10px 0;
+}
+.management-hours-explanation p {
+  font-size: 11px;
+  line-height: 1.85;
+  margin-top: 10px;
+}
+.management-hours-explanation > div {
+  border-top: 1px solid var(--border, #dce4e0);
+  margin-top: 15px;
+  padding-top: 14px;
+}
+.management-hours-explanation strong {
+  font-size: 11px;
+}
+.management-detail-table th,
+.management-detail-table td {
+  text-align: left;
+  padding: 13px 11px;
+  border-bottom: 1px solid var(--border, #ece8df);
+  font-size: 11px;
+}
+.management-detail-table thead th {
+  font-weight: 500;
+  font-size: 10px;
+  color: var(--muted, #82847a);
+  background: var(--surface, #faf9f6);
+  white-space: nowrap;
+}
+.management-detail-table tbody th {
+  font-weight: 550;
+  color: var(--ink, #505249);
+}
+.management-detail-table td {
+  color: var(--muted, #73756b);
+}
+.management-detail-table small {
+  display: block;
+  color: var(--muted, #92948b);
+  font-size: 9px;
+  margin-top: 3px;
+}
+.management-detail-table .management-value-different {
+  color: var(--tone-amber, #9b713a);
+}
+.management-saturday-count {
+  display: inline-grid;
+  place-items: center;
+  background: var(--surface-violet, #e5efea);
+  color: var(--tone-violet, #546e66);
+  height: 25px;
+  min-width: 25px;
+  border-radius: 6px;
+}
+.management-table-note {
+  margin-top: 12px;
+  font-size: 10px;
+  line-height: 1.8;
+  color: var(--muted, #87897f);
+}
+.management-equity-note {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 20px;
+  padding: 15px 18px;
+  border: 1px solid var(--border, #dbe5e0);
+  background: var(--surface, #f6faf8);
+  color: var(--muted, #677772);
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1.8;
+}
+.management-equity-note.balanced {
+  color: var(--muted, #587b6d);
+  background: var(--surface-green, #f1f8f5);
+  border-color: var(--border, #deeee6);
+}
+.management-issue-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.management-issue-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 0;
+  border-top: 1px solid var(--border, #edeae1);
+}
+.management-issue-icon {
+  display: grid;
+  place-items: center;
+  height: 33px;
+  width: 33px;
+  border-radius: 10px;
+  color: var(--tone-amber, #af8b4d);
+  background: var(--surface-amber, #fbf4e6);
+  flex: 0 0 33px;
+}
+.management-issue-icon.error {
+  color: var(--tone-red, #b4676f);
+  background: var(--surface-red, #faeded);
+}
+.management-issue-list strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.7;
+  color: var(--muted, #5f6158);
+}
+.management-issue-list small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted, #90928a);
+  margin-top: 4px;
+}
+.management-issue-list .icon-button {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.management-checked {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 17px;
+  background: var(--surface-green, #f0f8f4);
+  color: var(--muted, #4e806a);
+  border-radius: 10px;
+  font-size: 12px;
+}
+.management-compensations {
+  margin-top: 22px;
+  border: 1px solid var(--border, #e0e7e3);
+  border-radius: 12px;
+  padding: 19px;
+}
+.management-compensations h4 {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.management-compensations > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border, #e5ebe8);
+}
+.management-compensations strong {
+  font-size: 12px;
+}
+.management-compensations p {
+  font-size: 11px;
+  color: var(--muted, #80827a);
+  margin-top: 5px;
+}
+.management-document-footer {
+  border-top: 1px solid var(--border, #e9e5db);
+  background: var(--surface, #fbf9f4);
+  padding: 25px 30px;
+  display: flex;
+  justify-content: space-between;
+  gap: 25px;
+}
+.management-document-footer > strong {
+  font-size: 23px;
+  letter-spacing: -0.8px;
+  color: var(--muted, #606e69);
+  white-space: nowrap;
+}
+.management-document-footer > strong > span {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+  margin-top: 3px;
+}
+.management-document-footer p {
+  max-width: 630px;
+  font-size: 10px;
+  color: var(--muted, #8e9086);
+  line-height: 1.8;
+}
+.management-error {
+  padding: 15px;
+  background: var(--surface-red, #fbeeee);
+  color: var(--tone-red, #a94c5f);
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+@media (max-width: 1100px) {
+  .management-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+  }
+  .management-metrics > div:nth-child(2) {
+    border: 0;
+  }
+  .management-hours-grid {
+    gap: 20px;
+  }
+  .management-section-title {
+    flex-wrap: wrap;
+  }
+  .management-verdict-number {
+    font-size: 29px;
+  }
+}
+@media (max-width: 640px) {
+  .management-controls {
+    gap: 13px;
+  }
+  .management-export-actions {
+    width: 100%;
+  }
+  .management-export-actions .button {
+    flex: 1;
+    font-size: 12px;
+    padding: 11px;
+  }
+  .management-controls .segmented {
+    width: 100%;
+    display: flex;
+  }
+  .management-controls .segmented button {
+    flex: 1;
+    padding: 8px;
+    font-size: 11px;
+  }
+  .management-date-control {
+    gap: 4px;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .management-date-control label > svg {
+    display: none;
+  }
+  .management-date-control input {
+    width: 124px;
+    font-size: 11px;
+  }
+  .management-date-control .ghost {
+    width: 100%;
+  }
+  .management-document-head {
+    padding: 21px 17px;
+    align-items: flex-start;
+  }
+  .management-document-head h2 {
+    font-size: 17px;
+  }
+  .management-document-head .badge {
+    font-size: 9px;
+    white-space: nowrap;
+  }
+  .management-document-head .badge svg {
+    display: none;
+  }
+  .management-kicker {
+    font-size: 8px;
+  }
+  .management-verdict {
+    margin: 16px;
+    padding: 17px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .management-verdict-icon {
+    display: none;
+  }
+  .management-verdict h3 {
+    font-size: 18px;
+  }
+  .management-verdict p {
+    font-size: 11px;
+  }
+  .management-verdict-number {
+    margin: 0;
+    padding: 12px 0 0;
+    font-size: 30px;
+    text-align: left;
+    display: flex;
+    gap: 13px;
+    align-items: center;
+    width: 100%;
+    border-top: 1px solid #a38b6326;
+  }
+  .management-verdict-number small {
+    font-size: 10px;
+    margin: 0;
+  }
+  .management-metrics {
+    padding: 5px 17px 22px;
+    gap: 19px 13px;
+  }
+  .management-metrics strong {
+    font-size: 25px;
+  }
+  .management-metrics .management-metric-word {
+    font-size: 20px;
+  }
+  .management-metrics > div {
+    padding-right: 7px;
+  }
+  .management-metrics > div > span {
+    font-size: 10px;
+    gap: 4px;
+  }
+  .management-metrics > div > span svg {
+    width: 13px;
+  }
+  .management-metrics p {
+    font-size: 10px;
+  }
+  .management-section {
+    padding: 23px 16px;
+  }
+  .management-section-title h3 {
+    font-size: 18px;
+  }
+  .management-section-title p {
+    font-size: 11px;
+  }
+  .management-coverage-legend {
+    gap: 10px;
+    font-size: 9px;
+  }
+  .management-hours-grid {
+    grid-template-columns: 1fr;
+  }
+  .management-person-bar strong small {
+    display: block;
+    text-align: right;
+  }
+  .management-document-footer {
+    flex-direction: column;
+    padding: 22px 17px;
+    gap: 13px;
+  }
+  .management-compensations {
+    padding: 15px;
+  }
+  .management-compensations > div {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+@media print {
+  .management-section:nth-of-type(3), .management-section:nth-of-type(4) { break-before: page; }
+  .management-document {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+    font-size: 11px;
+  }
+  .management-document * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .management-document-head {
+    padding: 12px 0 18px;
+  }
+  .management-verdict {
+    margin: 18px 0;
+    padding: 18px;
+    break-inside: avoid;
+  }
+  .management-verdict h3 {
+    font-size: 18px;
+  }
+  .management-metrics {
+    padding: 0 0 20px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    break-inside: avoid;
+  }
+  .management-section {
+    padding: 20px 0;
+  }
+  .management-section-title {
+    break-after: avoid;
+    break-inside: avoid;
+  }
+  .management-table-scroll {
+    overflow: visible;
+  }
+  .management-coverage-table,
+  .management-detail-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .management-coverage-table th:first-child {
+    min-width: 0;
+    width: 105px;
+  }
+  .management-coverage-table thead,
+  .management-detail-table thead {
+    display: table-header-group;
+  }
+  .management-coverage-table tr,
+  .management-detail-table tr,
+  .management-issue-list li {
+    break-inside: avoid;
+  }
+  .management-day {
+    min-height: 56px;
+    padding: 7px 3px;
+  }
+  .management-detail-table th,
+  .management-detail-table td {
+    padding: 9px 7px;
+    overflow-wrap: anywhere;
+    font-size: 10px;
+  }
+  .management-hours-grid {
+    grid-template-columns: 1.4fr 1fr;
+    break-inside: avoid;
+    gap: 25px;
+  }
+  .management-person-bar {
+    margin-top: 12px;
+  }
+  .management-hours-explanation {
+    padding: 16px;
+  }
+  .management-issue-list li {
+    padding: 9px 0;
+  }
+  .management-screen-only {
+    display: none !important;
+  }
+  .management-week-link {
+    color: var(--ink, #3e4b47);
+  }
+  .management-week-link svg {
+    display: none;
+  }
+  .management-document-footer {
+    padding: 18px 0;
+    break-inside: avoid;
+  }
+  .management-equity-note,
+  .management-compensations {
+    break-inside: avoid;
+  }
+  .management-document h3 {
+    break-after: avoid;
+  }
+  .management-detail-table thead th { white-space: normal; font-size: 9px; }
+  .management-document-head h2 { font-size: 19px; }
+  .management-document-head { padding-top: 0; }
+  .management-verdict h3 { font-size: 17px; }
+  .management-verdict p { font-size: 10px; }
+  .management-verdict-number { font-size: 29px; padding-left: 0; }
+  .management-metrics strong { font-size: 23px; }
+  .management-metrics .management-metric-word { font-size: 19px; }
+  .management-metrics > div > span { font-size: 10px; }
+  .management-metrics p { font-size: 9px; }
+  .management-day { min-height: 52px; }
+  .management-hours-explanation p { font-size: 10px; }
+}
+.management-sunday-over,
+.management-sunday-over small {
+  color: var(--bad, #a3283a);
+  font-weight: 600;
+}

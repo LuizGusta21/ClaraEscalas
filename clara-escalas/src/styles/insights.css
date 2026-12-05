@@ -1,0 +1,248 @@
+/*
+ * CLARA 2.4 · movement on the week screen
+ *
+ * Small marks that tell the kind of day (calm, busy, peak) by the movement
+ * profile, the single suggestion of the week and the first steps after
+ * setup. Same paper, ink and pine as identity.css; red stays for Sundays and
+ * holidays only.
+ */
+
+/* Four rising bars: calm 1 … peak 4 */
+.kind-meter {
+  flex: none;
+  display: inline-block;
+  vertical-align: -1px;
+}
+.kind-meter rect {
+  fill: currentColor;
+}
+.kind-meter rect.off {
+  opacity: 0.22;
+}
+
+/* Kind of day on day cards ------------------------------------------------ */
+.day-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.day-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 1px 8px 1px 6px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 18px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.day-kind.calm {
+  color: var(--muted);
+  background: var(--sheet-soft);
+  border-color: var(--rule-strong);
+  border-style: dashed;
+}
+.day-kind.busy {
+  color: var(--pine);
+  background: var(--pine-soft);
+  border-color: var(--pine-line);
+}
+.day-kind.peak {
+  color: #fff;
+  background: var(--pine);
+  border-color: var(--pine);
+}
+:root[data-theme="dark"] .day-kind.peak {
+  color: #10241e;
+}
+
+/* The week's suggestion -------------------------------------------------- */
+.week-insight {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px 16px;
+  margin: 18px 0;
+  padding: 14px 52px 14px 16px;
+  border: 1px solid var(--pine-line);
+  border-left: 4px solid var(--pine);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+.week-insight-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+.week-insight-icon .kind-meter {
+  width: 18px;
+  height: 16px;
+}
+.week-insight-text strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.week-insight-text p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.week-insight-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.week-insight-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.week-insight-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+@media (max-width: 760px) {
+  .week-insight {
+    grid-template-columns: auto 1fr;
+    padding-right: 44px;
+  }
+  .week-insight-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+/* First steps ------------------------------------------------------------ */
+.first-steps {
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(90deg, var(--mark-soft), transparent 46%), var(--sheet);
+}
+.first-steps-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.first-steps-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.first-steps-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.first-steps-head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.first-steps-count {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--pine);
+  color: var(--pine);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  background: var(--sheet);
+}
+.first-steps-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.first-steps-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--sheet);
+}
+.first-steps-list li.done {
+  border-style: dashed;
+  background: transparent;
+}
+.first-steps-check {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--rule-strong);
+  color: #fff;
+}
+.first-steps-list li.done .first-steps-check {
+  background: var(--pine);
+  border-color: var(--pine);
+}
+:root[data-theme="dark"] .first-steps-list li.done .first-steps-check {
+  color: #10241e;
+}
+.first-steps-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.first-steps-list li.done .first-steps-label {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--rule-strong);
+}
+.first-steps-list .button.small {
+  flex: none;
+  white-space: nowrap;
+}
+/* Side by side on wide screens: the action sits under its label. */
+@media (min-width: 761px) {
+  .first-steps-list li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    column-gap: 10px;
+    row-gap: 8px;
+    padding: 12px;
+  }
+  .first-steps-list .button.small {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

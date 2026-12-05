@@ -1,0 +1,361 @@
+.report-sheet {
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  background: #fff;
+  color: #1d211f;
+  font-family: "Inter Variable", Inter, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  border: 1px solid #ece7dd;
+  border-radius: 14px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.report-sheet *,
+.report-sheet *::before,
+.report-sheet *::after {
+  box-sizing: border-box;
+}
+.report-sheet h2,
+.report-sheet h3,
+.report-sheet p {
+  margin: 0;
+}
+/* The sheet is paper in both themes: headings take the sheet's ink, not the
+   app theme's (in the dark theme that ink is light and vanished on white). */
+.report-sheet h2,
+.report-sheet h3 {
+  color: inherit;
+}
+.report-sheet__header {
+  padding: 24px 28px 22px;
+  background: #1f5f4f;
+  color: #fff;
+}
+.report-sheet__brand-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 23px;
+}
+.report-sheet__brand {
+  display: inline-flex;
+  align-items: center;
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -1px;
+  line-height: 1;
+}
+.report-sheet__spark {
+  display: inline-flex;
+  margin-right: 10px;
+}
+.report-sheet__spark .brand-mark {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1.5px #fffdf633;
+}
+.report-sheet__brand {
+  font-family: "Archivo Variable", "Inter Variable", Inter, Arial, sans-serif;
+}
+.report-sheet__header h2 {
+  font-family: "Archivo Variable", "Inter Variable", Inter, Arial, sans-serif;
+  color: #fff;
+}
+.report-sheet__brand-dot {
+  color: #ff9d88;
+}
+.report-sheet__version {
+  color: #d6e9e0;
+  border: 1px solid #62645b;
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.report-sheet__eyebrow {
+  color: #cccdc6;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 1.5px;
+}
+.report-sheet__header h2 {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1.35;
+  margin: 5px 0;
+}
+.report-sheet__header h2 > span {
+  color: #d4d6cd;
+  font-size: 21px;
+  font-weight: 400;
+  margin: 0 5px;
+}
+.report-sheet__header h2 > small {
+  font-size: 13px;
+  letter-spacing: 0;
+  font-weight: 400;
+  color: #dcded6;
+  margin-left: 13px;
+}
+.report-sheet__company {
+  color: #f6f3ed;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.report-sheet__model {
+  font-size: 10px;
+  color: #bfe0d5;
+  margin-top: 12px;
+}
+.report-sheet__revision {
+  background: #e6f2ec;
+  color: #164237;
+  padding: 9px 20px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+}
+.report-sheet__days {
+  padding: 7px 24px 0;
+}
+.report-sheet__day {
+  padding: 14px 3px 13px;
+  border-bottom: 1px solid #ede9e1;
+  break-inside: avoid;
+}
+.report-sheet__day-heading {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.report-sheet__day-heading > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.report-sheet__day-heading h3 {
+  font-size: 16px;
+  font-weight: 720;
+  letter-spacing: -0.3px;
+}
+.report-sheet__date {
+  color: #5a5c54;
+  font-size: 12px;
+}
+.report-sheet__time {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  flex-shrink: 0;
+}
+.report-sheet__time > small {
+  display: block;
+  color: #5a5c54;
+  font-size: 9px;
+  font-weight: 400;
+}
+.report-sheet__people {
+  display: grid;
+  grid-template-columns: 83px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 4px;
+}
+.report-sheet__label {
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+  color: #44605a;
+}
+.report-sheet__people > p {
+  font-size: 14px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.report-sheet__people--off > p {
+  color: #45695e;
+  font-weight: 550;
+}
+.report-sheet__people--off .report-sheet__label {
+  color: #45695e;
+}
+.report-sheet__people--unavailable > p,
+.report-sheet__people--unavailable .report-sheet__label {
+  color: #8b4d2b;
+}
+.report-sheet__holiday {
+  font-size: 11px;
+  color: #9a6512;
+  margin-bottom: 8px !important;
+  font-weight: 550;
+}
+/* Saturday reads like any other day; Sunday and holidays carry calendar red. */
+.report-sheet__day--closed {
+  background: #f9f8f5;
+}
+/* Sunday and holidays stand out for the team; colours keep AA contrast on white. */
+.report-sheet__day--sunday:not(.report-sheet__day--closed) {
+  margin: 4px -10px 0;
+  padding: 13px;
+  border: 0;
+  border-radius: 9px;
+  background: #fbebe6;
+}
+.report-sheet__day--sunday h3,
+.report-sheet__day--holiday h3 {
+  color: #a8352a;
+}
+.report-sheet__day--holiday:not(.report-sheet__day--closed) {
+  box-shadow: inset 3px 0 0 #b13b2b;
+}
+.report-sheet__different {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e9f6ef;
+  color: #135c37;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.report-sheet__personal {
+  grid-column: 2;
+  color: #55574f;
+  font-size: 10px;
+}
+.report-sheet__version--updated {
+  background: #fff1c2;
+  color: #5a3b00;
+  border-color: #f2c94c;
+}
+.report-sheet__model span {
+  color: #d6e9e0;
+}
+.report-sheet__closed-note {
+  color: #5a5c54;
+  font-size: 12px;
+  margin-top: 5px !important;
+}
+.report-sheet__sunday {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 15px 28px;
+  font-size: 12px;
+  color: #5a5c54;
+}
+.report-sheet__sunday strong {
+  font-weight: 500;
+}
+.report-sheet__footer {
+  padding: 17px 28px 21px;
+  background: #f8f7f4;
+  color: #5a5c54;
+  font-size: 10px;
+}
+.report-sheet__note {
+  color: #42443a;
+  font-size: 12px;
+  margin-bottom: 9px !important;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.report-sheet__footer > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 8px;
+  margin-top: 15px;
+}
+.report-sheet__footer strong {
+  color: #55574f;
+  font-weight: 600;
+}
+@media (max-width: 440px) {
+  .report-sheet__header {
+    padding: 20px;
+  }
+  .report-sheet__days {
+    padding-right: 17px;
+    padding-left: 17px;
+  }
+  .report-sheet__header h2 {
+    font-size: 29px;
+  }
+  .report-sheet__header h2 > small {
+    margin-left: 8px;
+  }
+  .report-sheet__day-heading > div {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .report-sheet__day-heading h3 {
+    font-size: 14px;
+  }
+  .report-sheet__time {
+    font-size: 11px;
+  }
+  .report-sheet__people {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .report-sheet__people > p {
+    font-size: 13px;
+  }
+  .report-sheet__sunday,
+  .report-sheet__footer {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+}
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+  body:has(.report-sheet) {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+  /* Remove other UI from print layout, rather than retaining its invisible height. */
+  body:has(.report-sheet)
+    *:not(.report-sheet):not(.report-sheet *):not(:has(.report-sheet)) {
+    display: none !important;
+  }
+  body:has(.report-sheet) *:has(.report-sheet) {
+    display: contents !important;
+  }
+  body:has(.report-sheet) .report-sheet {
+    display: block !important;
+    position: static !important;
+    width: 190mm;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: 12px;
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .report-sheet__header {
+    padding-top: 16px;
+    padding-bottom: 14px;
+  }
+  .report-sheet__brand-row {
+    margin-bottom: 12px;
+  }
+  .report-sheet__day {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+}

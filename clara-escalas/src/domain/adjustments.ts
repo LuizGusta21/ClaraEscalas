@@ -1,0 +1,388 @@
+import { addDays, formatDate, isCivilDate, mondayOf } from "./dates";
+import {
+  getLiveWeek,
+  latestPublication,
+  sameShift,
+  shiftOfPerson,
+} from "./engine";
+import { liquidMinutes, shiftLabel } from "./hours";
+import { employeesForWeek } from "./rotation";
+import { weekOvertime } from "./overtime";
+import {
+  cloneData,
+  audit,
+  authorizeCoverage,
+  newId,
+  now,
+  previewSource,
+  samePreviewSource,
+} from "./shared";
+import type { AppData, Issue, PreviewSource, Shift, Week } from "./types";
+
+export interface ShiftChangeInput {
+  date: string;
+  /** Omit to change the hours of everyone working on the date. */
+  employeeId?: string;
+  shift: Shift;
+  reason?: string;
+}
+export interface ExtraDutyInput {
+  date: string;
+  employeeId: string;
+}
+export interface PersonImpact {
+  employeeId: string;
+  name: string;
+  before: string;
+  after: string;
+  beforeMinutes: number;
+  afterMinutes: number;
+  beforeOvertime: number;
+  afterOvertime: number;
+}
+export interface DayChangePreview {
+  kind: "shift" | "extra";
+  monday: string;
+  before: Week;
+  after: Week;
+  people: PersonImpact[];
+  /** Rest or consecutive-day warnings created by this change. */
+  newWarnings: Issue[];
+  issues: Issue[];
+  blocked: boolean;
+  source: PreviewSource;
+  shiftInput?: ShiftChangeInput;
+  extraInputs?: ExtraDutyInput[];
+}
+
+function publishedIssue(data: AppData, monday: string): Issue[] {
+  return latestPublication(data, monday) && !data.revisions.includes(monday)
+    ? [
+        {
+          code: "published",
+          severity: "error",
+          date: monday,
+          message: `A semana de ${formatDate(monday)} já foi enviada à equipe. Abra uma revisão para mudar; a versão enviada fica guardada.`,
+        },
+      ]
+    : [];
+}
+function dayLabel(week: Week, weekday: number, employeeId: string): string {
+  const day = week.days[weekday];
+  if (day.closed) return "Unidade fechada";
+  if (day.unavailable.includes(employeeId)) return "Ausente";
+  if (!day.working.includes(employeeId)) return "Folga";
+  return `${shiftLabel(shiftOfPerson(day, employeeId))}${day.extra?.includes(employeeId) ? " · chamada extra" : ""}`;
+}
+function restWarnings(week: Week, ids: string[]): Issue[] {
+  return week.issues.filter(
+    (issue) =>
+      ids.includes(issue.employeeId ?? "") &&
+      ["rest_interval", "consecutive_days", "contract_hours"].includes(
+        issue.code,
+      ),
+  );
+}
+const issueKey = (issue: Issue) =>
+  `${issue.code}|${issue.employeeId ?? ""}|${issue.date ?? ""}`;
+
+function impacts(
+  data: AppData,
+  before: Week,
+  after: Week,
+  weekdays: number[],
+  ids: string[],
+): PersonImpact[] {
+  const overtimeBefore = weekOvertime(before, data.settings);
+  const overtimeAfter = weekOvertime(after, data.settings);
+  return ids.map((id) => ({
+    employeeId: id,
+    name: before.employees.find((e) => e.id === id)?.name ?? id,
+    before: weekdays.map((d) => dayLabel(before, d, id)).join(" · "),
+    after: weekdays.map((d) => dayLabel(after, d, id)).join(" · "),
+    beforeMinutes: before.minutes[id] ?? 0,
+    afterMinutes: after.minutes[id] ?? 0,
+    beforeOvertime: overtimeBefore[id]?.overtimeMinutes ?? 0,
+    afterOvertime: overtimeAfter[id]?.overtimeMinutes ?? 0,
+  }));
+}
+function newWarningsOf(
+  data: AppData,
+  simulated: AppData,
+  monday: string,
+  ids: string[],
+  before: Week,
+  after: Week,
+): Issue[] {
+  const next = addDays(monday, 7);
+  const known = new Set([
+    ...restWarnings(before, ids).map(issueKey),
+    ...restWarnings(getLiveWeek(data, next), ids).map(issueKey),
+  ]);
+  return [
+    ...restWarnings(after, ids),
+    ...restWarnings(getLiveWeek(simulated, next), ids).filter(
+      (issue) => issue.date === next && issue.code === "rest_interval",
+    ),
+  ].filter((issue) => !known.has(issueKey(issue)));
+}
+
+/** Preview one-off hours for a date or for one person on that date. */
+export function previewShiftChange(
+  data: AppData,
+  input: ShiftChangeInput,
+): DayChangePreview {
+  if (!isCivilDate(input.date)) throw new Error("Escolha uma data válida.");
+  liquidMinutes(input.shift);
+  const monday = mondayOf(input.date);
+  const weekday = Math.round(
+    (Date.parse(`${input.date}T12:00:00Z`) -
+      Date.parse(`${monday}T12:00:00Z`)) /
+      86_400_000,
+  );
+  const before = getLiveWeek(data, monday);
+  const day = before.days[weekday];
+  const issues: Issue[] = [...publishedIssue(data, monday)];
+  if (
+    input.employeeId &&
+    !employeesForWeek(data, monday).some((e) => e.id === input.employeeId)
+  )
+    throw new Error("Selecione uma pessoa da equipe desta semana.");
+  if (day.closed)
+    issues.push({
+      code: "closed_day",
+      severity: "error",
+      date: input.date,
+      message:
+        "A unidade está fechada neste dia. Para abrir, revise o funcionamento ou o feriado.",
+    });
+  else if (input.employeeId && !day.working.includes(input.employeeId))
+    issues.push({
+      code: "not_working",
+      severity: "error",
+      date: input.date,
+      message:
+        "Esta pessoa não trabalha neste dia. Para chamá-la, use “Chamar para trabalhar”.",
+    });
+  const current = input.employeeId
+    ? shiftOfPerson(day, input.employeeId)
+    : day.shift;
+  if (sameShift(current, input.shift))
+    issues.push({
+      code: "same_shift",
+      severity: "error",
+      date: input.date,
+      message: "O horário escolhido é igual ao atual.",
+    });
+  const simulated: AppData = {
+    ...data,
+    events: [
+      ...data.events,
+      {
+        id: "preview-shift",
+        kind: "shift",
+        date: input.date,
+        ...(input.employeeId ? { employeeId: input.employeeId } : {}),
+        shift: { ...input.shift },
+        createdAt: "",
+        reason: "",
+      },
+    ],
+  };
+  const after = getLiveWeek(simulated, monday);
+  const ids = input.employeeId ? [input.employeeId] : day.working;
+  const newWarnings = newWarningsOf(
+    data,
+    simulated,
+    monday,
+    ids,
+    before,
+    after,
+  );
+  return {
+    kind: "shift",
+    monday,
+    before,
+    after,
+    people: impacts(data, before, after, [weekday], ids),
+    newWarnings,
+    issues: [...issues, ...newWarnings],
+    blocked: issues.some((issue) => issue.severity === "error"),
+    source: previewSource(data, input),
+    shiftInput: input,
+  };
+}
+
+export function applyShiftChange(
+  data: AppData,
+  preview: DayChangePreview,
+): AppData {
+  const input = preview.shiftInput;
+  if (!input) throw new Error("Prévia inválida.");
+  const fresh = previewShiftChange(data, input);
+  if (!samePreviewSource(preview.source, data, input))
+    throw new Error("A escala mudou desde a prévia. Confira novamente.");
+  if (fresh.blocked)
+    throw new Error(
+      fresh.issues.find((issue) => issue.severity === "error")?.message ??
+        "Não foi possível mudar o horário.",
+    );
+  const next = cloneData(data);
+  next.events.push({
+    id: newId(),
+    kind: "shift",
+    date: input.date,
+    ...(input.employeeId ? { employeeId: input.employeeId } : {}),
+    shift: { ...input.shift },
+    createdAt: now(),
+    reason: input.reason?.trim() || "Horário ajustado pelo gestor",
+  });
+  const who = input.employeeId
+    ? data.employees.find((e) => e.id === input.employeeId)?.name
+    : "toda a equipe";
+  audit(
+    next,
+    "shift_change",
+    `Horário de ${who} em ${formatDate(input.date)}: ${shiftLabel(input.shift)}, intervalo ${input.shift.breakMinutes} min.`,
+    undefined,
+    { date: input.date, employeeId: input.employeeId, shift: input.shift },
+  );
+  return next;
+}
+
+/** Preview calling people on rest days. All inputs must belong to the same week. */
+export function previewExtraDuties(
+  data: AppData,
+  inputs: ExtraDutyInput[],
+): DayChangePreview {
+  if (!inputs.length) throw new Error("Escolha quem vai cobrir.");
+  for (const input of inputs)
+    if (!isCivilDate(input.date)) throw new Error("Escolha uma data válida.");
+  const monday = mondayOf(inputs[0].date);
+  if (inputs.some((input) => mondayOf(input.date) !== monday))
+    throw new Error("Planeje as chamadas de uma semana por vez.");
+  const keys = inputs.map((input) => `${input.date}|${input.employeeId}`);
+  if (new Set(keys).size !== keys.length)
+    throw new Error("A mesma pessoa foi escolhida duas vezes no mesmo dia.");
+  const before = getLiveWeek(data, monday);
+  const issues: Issue[] = [...publishedIssue(data, monday)];
+  const weekdays = new Set<number>();
+  for (const input of inputs) {
+    const weekday = before.days.findIndex((day) => day.date === input.date);
+    const day = before.days[weekday];
+    weekdays.add(weekday);
+    if (!before.employees.some((e) => e.id === input.employeeId))
+      throw new Error("Selecione uma pessoa da equipe desta semana.");
+    if (day.closed)
+      issues.push({
+        code: "closed_day",
+        severity: "error",
+        date: input.date,
+        message: `${day.label}: a unidade está fechada.`,
+      });
+    else if (day.unavailable.includes(input.employeeId))
+      issues.push({
+        code: "absence_conflict",
+        severity: "error",
+        date: input.date,
+        message: "Esta pessoa está ausente nesta data e não pode ser chamada.",
+      });
+    else if (!day.off.includes(input.employeeId))
+      issues.push({
+        code: "already_working",
+        severity: "error",
+        date: input.date,
+        message: "Esta pessoa já trabalha neste dia.",
+      });
+  }
+  const simulated: AppData = {
+    ...data,
+    events: [
+      ...data.events,
+      ...inputs.map((input, index) => ({
+        id: `preview-extra-${index}`,
+        kind: "extra" as const,
+        date: input.date,
+        employeeId: input.employeeId,
+        createdAt: "",
+        reason: "",
+      })),
+    ],
+  };
+  const after = getLiveWeek(simulated, monday);
+  const ids = [...new Set(inputs.map((input) => input.employeeId))];
+  const newWarnings = newWarningsOf(
+    data,
+    simulated,
+    monday,
+    ids,
+    before,
+    after,
+  );
+  return {
+    kind: "extra",
+    monday,
+    before,
+    after,
+    people: impacts(data, before, after, [...weekdays].sort(), ids),
+    newWarnings,
+    issues: [
+      ...issues,
+      ...newWarnings,
+      ...after.issues.filter((i) => i.code === "coverage"),
+    ],
+    blocked: issues.some((issue) => issue.severity === "error"),
+    source: previewSource(data, inputs),
+    extraInputs: inputs,
+  };
+}
+
+export function applyExtraDuties(
+  data: AppData,
+  preview: DayChangePreview,
+  options: { acknowledgeWarnings?: boolean; overrideReason?: string } = {},
+): AppData {
+  const inputs = preview.extraInputs;
+  if (!inputs) throw new Error("Prévia inválida.");
+  const fresh = previewExtraDuties(data, inputs);
+  if (!samePreviewSource(preview.source, data, inputs))
+    throw new Error("A escala mudou desde a prévia. Confira novamente.");
+  if (fresh.blocked)
+    throw new Error(
+      fresh.issues.find((issue) => issue.severity === "error")?.message ??
+        "Não foi possível registrar a chamada.",
+    );
+  if (fresh.newWarnings.length && !options.acknowledgeWarnings)
+    throw new Error(
+      "Confirme que você viu os alertas de descanso e horas antes de chamar.",
+    );
+  const next = cloneData(data);
+  for (const input of inputs)
+    next.events.push({
+      id: newId(),
+      kind: "extra",
+      date: input.date,
+      employeeId: input.employeeId,
+      createdAt: now(),
+      reason: "Chamada para cobrir a escala (hora extra planejada)",
+    });
+  authorizeCoverage(
+    next,
+    [getLiveWeek(next, fresh.monday)],
+    options.overrideReason,
+  );
+  const names = inputs
+    .map(
+      (input) =>
+        `${data.employees.find((e) => e.id === input.employeeId)?.name} em ${formatDate(input.date)}`,
+    )
+    .join("; ");
+  audit(
+    next,
+    "extra_duty",
+    `Chamada extra registrada: ${names}.`,
+    undefined,
+    inputs,
+  );
+  return next;
+}

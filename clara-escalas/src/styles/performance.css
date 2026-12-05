@@ -1,0 +1,35 @@
+/*
+ * Rendering work on long pages (measured on a phone-speed CPU with 30 people
+ * and one year of history). Blocks outside the screen skip style, layout and
+ * paint until they get close to it; `auto` keeps them in the accessibility
+ * tree, in find-in-page and in keyboard navigation. The remembered size
+ * (`auto`) avoids jumps after a block has been shown once.
+ */
+.day-grid > .day-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+.week-bottom {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+.management-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}
+.audit-list > article {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+.history-more {
+  margin-top: 14px;
+}
+/* Printing and the printable copy of the management report render everything. */
+@media print {
+  .day-grid > .day-card,
+  .week-bottom,
+  .management-section,
+  .audit-list > article {
+    content-visibility: visible;
+  }
+}
