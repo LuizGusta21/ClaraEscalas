@@ -90,6 +90,11 @@ const restPlanSchema = z.object({
   everyWeeks: z.number().int().min(1).max(4),
   slots: z.array(z.number().int().min(0).max(127)).min(MIN_TEAM).max(MAX_TEAM),
   weekendDays: z.array(z.number().int().min(5).max(6)).min(1).max(2).optional(),
+  turnSlots: z
+    .array(z.number().int().min(0).max(127))
+    .min(MIN_TEAM)
+    .max(MAX_TEAM)
+    .optional(),
 });
 const weekRestInfo = z.object({
   rhythm: z.enum(["fixed", "rotating", "hybrid"]),

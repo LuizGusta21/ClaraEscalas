@@ -115,6 +115,30 @@ export function validateRestPlan(plan: RestPlan, count: number): RestPlan {
         "Na folga híbrida, a folga fixa fica em dia útil; o fim de semana entra no revezamento.",
       );
   }
+  if (plan.turnSlots !== undefined) {
+    const turns = plan.turnSlots;
+    const valid =
+      plan.rhythm === "hybrid" &&
+      Array.isArray(turns) &&
+      turns.length === count &&
+      turns.every((mask, position) => {
+        const slot = plan.slots[position];
+        const extra = slot | weekendMask;
+        const required = closed | weekendMask;
+        const size = daysOfMask(mask).length;
+        return (
+          Number.isInteger(mask) &&
+          (mask & required) === required &&
+          (mask & ~extra) === 0 &&
+          (size === daysOfMask(slot).length ||
+            size === daysOfMask(extra).length)
+        );
+      });
+    if (!valid)
+      throw new Error(
+        "Confira as folgas da semana do fim de semana livre na escala.",
+      );
+  }
   return {
     openDays,
     workDays: plan.workDays,
@@ -122,6 +146,7 @@ export function validateRestPlan(plan: RestPlan, count: number): RestPlan {
     everyWeeks: plan.everyWeeks,
     slots: [...plan.slots],
     ...(weekendDays ? { weekendDays } : {}),
+    ...(plan.turnSlots ? { turnSlots: [...plan.turnSlots] } : {}),
   };
 }
 
@@ -132,6 +157,135 @@ export function hybridTurn(
   weekIndex: number,
 ): boolean {
   return positiveModulo(weekIndex - position, plan.everyWeeks) === 0;
+}
+
+/** Days a person cannot (or would rather not) work, for the rest swap. */
+export interface RestAvoid {
+  unavailableDays: readonly number[];
+  preferredOffDays: readonly number[];
+}
+
+export interface KeptLoadRow {
+  position: number;
+  swapped: boolean;
+  /** Weekdays worked on the turn that were rest days before. */
+  gainedDays: number[];
+  /** Why the extra rest stays: runs over six, or only unavailable days left. */
+  reason?: "run" | "unavailable";
+}
+
+function combinations(days: readonly number[], size: number): number[][] {
+  if (size === 0) return [[]];
+  return days.flatMap((day, index) =>
+    combinations(days.slice(index + 1), size - 1).map((rest) => [day, ...rest]),
+  );
+}
+
+/** Longest run of work days of one position: a turn week among regular ones. */
+function turnRun(slot: number, turn: number, everyWeeks: number): number {
+  const cycle = [turn, ...Array<number>(everyWeeks - 1).fill(slot)];
+  let run = 0;
+  let longest = 0;
+  for (const mask of [...cycle, ...cycle, ...cycle])
+    for (let day = 0; day < 7; day++) {
+      run = mask & (1 << day) ? 0 : run + 1;
+      longest = Math.max(longest, run);
+    }
+  return longest;
+}
+
+function swapTurn(
+  plan: RestPlan,
+  slot: number,
+  avoid?: RestAvoid,
+): { mask: number; gainedDays: number[]; reason?: "run" | "unavailable" } {
+  const weekend = maskOf(plan.weekendDays ?? []);
+  const extra = slot | weekend;
+  const weekdayRests = daysOfMask(
+    slot & ~closedMaskOf(plan.openDays) & ~weekend,
+  );
+  const size = (plan.weekendDays ?? []).length;
+  const fits =
+    weekdayRests.length < size
+      ? []
+      : combinations(weekdayRests, size)
+          .map((gainedDays) => {
+            const mask = extra & ~maskOf(gainedDays);
+            return {
+              mask,
+              gainedDays,
+              run: turnRun(slot, mask, plan.everyWeeks),
+            };
+          })
+          .filter((option) => option.run <= 6);
+  const allowed = fits.filter(
+    (option) =>
+      !option.gainedDays.some((day) => avoid?.unavailableDays.includes(day)),
+  );
+  const disliked = (days: number[]) =>
+    days.filter((day) => avoid?.preferredOffDays.includes(day)).length;
+  const kept = (mask: number) => daysOfMask(mask & ~weekend).join("");
+  const best = allowed.sort(
+    (a, b) =>
+      disliked(a.gainedDays) - disliked(b.gainedDays) ||
+      a.run - b.run ||
+      kept(a.mask).localeCompare(kept(b.mask)),
+  )[0];
+  return best
+    ? { mask: best.mask, gainedDays: best.gainedDays }
+    : {
+        mask: extra,
+        gainedDays: [],
+        reason: fits.length ? "unavailable" : "run",
+      };
+}
+
+/** What "keep full load" does for each position of a hybrid plan. */
+export function keptLoadReport(
+  plan: RestPlan,
+  avoid: readonly (RestAvoid | undefined)[] = [],
+): KeptLoadRow[] {
+  if (plan.rhythm !== "hybrid") return [];
+  return plan.slots.map((slot, position) => {
+    const { gainedDays, reason } = swapTurn(plan, slot, avoid[position]);
+    return {
+      position,
+      swapped: !reason,
+      gainedDays,
+      ...(reason ? { reason } : {}),
+    };
+  });
+}
+
+/**
+ * The plan with "keep full load" on: on the weekend turn the same number of
+ * weekday rests becomes work, only while runs stay within six days.
+ */
+export function withKeptLoad(
+  plan: RestPlan,
+  avoid: readonly (RestAvoid | undefined)[] = [],
+): RestPlan {
+  const { turnSlots: _previous, ...base } = plan;
+  if (plan.rhythm !== "hybrid") return base;
+  return {
+    ...base,
+    turnSlots: plan.slots.map(
+      (slot, position) => swapTurn(plan, slot, avoid[position]).mask,
+    ),
+  };
+}
+
+/** People per weekday who work in this week thanks to "keep full load". */
+export function weekdayGains(plan: RestPlan, weekIndex: number): number[] {
+  const gains = Array<number>(7).fill(0);
+  if (plan.rhythm !== "hybrid" || !plan.turnSlots) return gains;
+  plan.slots.forEach((slot, position) => {
+    if (!hybridTurn(plan, position, weekIndex)) return;
+    const extra = slot | maskOf(plan.weekendDays ?? []);
+    for (const day of daysOfMask(extra & ~plan.turnSlots![position]))
+      gains[day]++;
+  });
+  return gains;
 }
 
 /**
@@ -229,9 +383,10 @@ export function planRestMask(
     const block = Math.floor(weekIndex / plan.everyWeeks);
     return plan.slots[positiveModulo(position + block, count)];
   }
-  const base = plan.slots[positiveModulo(position, count)];
+  const slot = positiveModulo(position, count);
+  const base = plan.slots[slot];
   return plan.rhythm === "hybrid" && hybridTurn(plan, position, weekIndex)
-    ? hybridTurnMask(plan, base)
+    ? (plan.turnSlots?.[slot] ?? hybridTurnMask(plan, base))
     : base;
 }
 
@@ -391,6 +546,8 @@ export interface RestPlanDraft {
   rhythm: RestRhythm;
   everyWeeks: number;
   weekendDays?: number[];
+  /** hybrid: swap weekday rests on the weekend turn instead of adding rest. */
+  keepLoad?: boolean;
 }
 
 /**
@@ -404,6 +561,7 @@ export function buildRestPlan(
   minimums: readonly number[] = [],
   agreed: readonly (readonly number[] | null | undefined)[] = [],
   priority: readonly number[] = [],
+  avoid: readonly (RestAvoid | undefined)[] = [],
 ): RestPlan {
   const openDays = [...new Set(draft.openDays)].sort((a, b) => a - b);
   const rest = openDays.length - draft.workDays;
@@ -426,7 +584,7 @@ export function buildRestPlan(
   );
   const closed = closedMaskOf(openDays);
   const slots = rows.map((row) => closed | maskOf(row));
-  return validateRestPlan(
+  const plan = validateRestPlan(
     {
       openDays,
       workDays: draft.workDays,
@@ -438,6 +596,7 @@ export function buildRestPlan(
     },
     count,
   );
+  return draft.keepLoad ? withKeptLoad(plan, avoid) : plan;
 }
 
 /** First week after `weekIndex` in which the position's rest days change. */

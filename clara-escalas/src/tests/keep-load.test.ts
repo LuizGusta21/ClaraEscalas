@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildRestPlan,
+  keptLoadReport,
+  maskOf,
+  planLongestRun,
+  planRestMask,
+  validateRestPlan,
+  weekdayGains,
+  withKeptLoad,
+} from "../domain/restPlan";
+import { createWorkspace } from "../domain/setup";
+import { validateData } from "../data/schema";
+import type { RestPlan } from "../domain/types";
+
+const week = [0, 1, 2, 3, 4, 5, 6];
+const plan = (slots: number[][], extra: Partial<RestPlan> = {}): RestPlan => ({
+  openDays: week,
+  workDays: 5,
+  rhythm: "hybrid",
+  everyWeeks: 3,
+  weekendDays: [6],
+  slots: slots.map(maskOf),
+  ...extra,
+});
+const ana = () =>
+  plan([
+    [0, 3],
+    [1, 4],
+  ]);
+const avoid = (unavailableDays: number[], preferredOffDays: number[] = []) => [
+  { unavailableDays, preferredOffDays },
+];
+
+function combos(days: number[], size: number): number[][] {
+  if (size === 0) return [[]];
+  return days.flatMap((day, index) =>
+    combos(days.slice(index + 1), size - 1).map((rest) => [day, ...rest]),
+  );
+}
+
+/** Every fixed weekday rest of a regime, two people sharing it. */
+function everyPlan(workDays: number, weekendDays: number[], openDays = week) {
+  const rest = openDays.length - workDays;
+  const weekdays = openDays.filter((day) => !weekendDays.includes(day));
+  const closed = week.filter((day) => !openDays.includes(day));
+  return [2, 3, 4].flatMap((everyWeeks) =>
+    combos(weekdays, rest).map((days) =>
+      plan(
+        [
+          [...closed, ...days],
+          [...closed, ...days],
+        ],
+        { openDays, workDays, weekendDays, everyWeeks },
+      ),
+    ),
+  );
+}
+
+describe("Manter carga cheia: núcleo", () => {
+  it("troca a folga de quinta pelo domingo e mantém segunda", () => {
+    const kept = withKeptLoad(ana());
+    expect(kept.turnSlots![0]).toBe(maskOf([0, 6]));
+    expect(planRestMask(kept, 0, 0)).toBe(maskOf([0, 6]));
+    expect(planRestMask(kept, 0, 1)).toBe(maskOf([0, 3]));
+    expect(planLongestRun(kept)).toBeLessThanOrEqual(6);
+  });
+
+  it("não devolve dia de indisponibilidade", () => {
+    expect(withKeptLoad(ana(), avoid([3])).turnSlots![0]).toBe(maskOf([3, 6]));
+  });
+
+  it("evita dia de preferência quando há outra troca que cabe", () => {
+    expect(withKeptLoad(ana(), avoid([], [3])).turnSlots![0]).toBe(
+      maskOf([3, 6]),
+    );
+  });
+
+  it("mantém a folga extra quando só sobra dia indisponível", () => {
+    expect(withKeptLoad(ana(), avoid([0, 3])).turnSlots![0]).toBe(
+      maskOf([0, 3, 6]),
+    );
+    expect(keptLoadReport(ana(), avoid([0, 3]))[0]).toMatchObject({
+      swapped: false,
+      reason: "unavailable",
+    });
+  });
+
+  it.each([
+    ["5×2 domingo", 5, [6]],
+    ["4×3 domingo", 4, [6]],
+    ["4×3 fim de semana", 4, [5, 6]],
+  ])("%s: toda folga fixa troca em até 6 dias seguidos", (_, work, weekend) => {
+    for (const base of everyPlan(work, weekend)) {
+      expect(keptLoadReport(base).every((row) => row.swapped)).toBe(true);
+      expect(planLongestRun(withKeptLoad(base))).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it.each([
+    ["5×2 fim de semana", 5, [5, 6]],
+    ["6×1 domingo", 6, [6]],
+  ])("%s: não cabe e mantém a folga extra", (_, work, weekend) => {
+    for (const base of everyPlan(work, weekend)) {
+      const kept = withKeptLoad(base);
+      expect(keptLoadReport(base).map((row) => row.reason)).toEqual([
+        "run",
+        "run",
+      ]);
+      for (let w = 0; w < base.everyWeeks; w++)
+        expect(planRestMask(kept, 0, w)).toBe(planRestMask(base, 0, w));
+    }
+  });
+
+  it("dia fechado continua folga na semana da vez", () => {
+    for (const base of everyPlan(5, [6], [1, 2, 3, 4, 5, 6])) {
+      const kept = withKeptLoad(base);
+      expect(kept.turnSlots!.every((mask) => (mask & 1) === 1)).toBe(true);
+    }
+  });
+
+  it("é idempotente e some fora do ritmo híbrido", () => {
+    const kept = withKeptLoad(ana());
+    expect(withKeptLoad(kept)).toEqual(kept);
+    for (const rhythm of ["fixed", "rotating"] as const) {
+      const other = { ...kept, rhythm, everyWeeks: 1 };
+      delete other.weekendDays;
+      expect(withKeptLoad(other).turnSlots).toBeUndefined();
+    }
+  });
+
+  it("conta quem volta a trabalhar em cada dia", () => {
+    expect(weekdayGains(withKeptLoad(ana()), 0)).toEqual([
+      0, 0, 0, 1, 0, 0, 0,
+    ]);
+    expect(weekdayGains(ana(), 0)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("buildRestPlan só troca quando o rascunho pede", () => {
+    const draft = {
+      openDays: week,
+      workDays: 5,
+      rhythm: "hybrid" as const,
+      everyWeeks: 3,
+      weekendDays: [6],
+    };
+    expect(buildRestPlan(draft, 5).turnSlots).toBeUndefined();
+    expect(buildRestPlan({ ...draft, keepLoad: true }, 5).turnSlots).toHaveLength(
+      5,
+    );
+  });
+});
+
+const invalid: [string, (p: RestPlan) => void][] = [
+  ["tamanho diferente", (p) => p.turnSlots!.pop()],
+  ["sem o fim de semana", (p) => (p.turnSlots![0] = maskOf([0, 3]))],
+  ["folga fora do previsto", (p) => (p.turnSlots![0] = maskOf([2, 6]))],
+  ["menos folgas que a semana normal", (p) => (p.turnSlots![0] = maskOf([6]))],
+  [
+    "plano não híbrido",
+    (p) => {
+      p.rhythm = "fixed";
+      p.everyWeeks = 1;
+      delete p.weekendDays;
+    },
+  ],
+];
+
+describe("Manter carga cheia: validação", () => {
+  it.each(invalid)("recusa turnSlots: %s", (_, break_) => {
+    const bad = structuredClone(withKeptLoad(ana()));
+    break_(bad);
+    expect(() => validateRestPlan(bad, 2)).toThrow();
+  });
+
+  it("recusa turnSlots sem o dia fechado", () => {
+    const bad = structuredClone(
+      withKeptLoad(everyPlan(5, [6], [1, 2, 3, 4, 5, 6])[0]),
+    );
+    bad.turnSlots![0] &= ~1;
+    expect(() => validateRestPlan(bad, 2)).toThrow();
+  });
+
+  it("backup aceita o campo válido e recusa o adulterado", () => {
+    const shift = { start: "08:00", end: "17:00", breakMinutes: 60 };
+    const data = createWorkspace({
+      companyName: "Loja",
+      names: ["A", "B"],
+      slotEmployees: [0, 1],
+      mode: "5X2",
+      startDate: "2027-01-04",
+      weekdayShift: shift,
+      saturdayShift: shift,
+      dayShifts: Array.from({ length: 7 }, () => ({ ...shift })),
+      openDays: week,
+      rest: {
+        rhythm: "hybrid",
+        everyWeeks: 3,
+        weekendDays: [6],
+        workDays: 5,
+      },
+      holidayScope: "vitoria-da-conquista",
+    });
+    const version = data.modelVersions[0];
+    version.restPlan = withKeptLoad(version.restPlan!);
+    const copy = JSON.parse(JSON.stringify(data));
+    expect(validateData(copy).modelVersions[0].restPlan!.turnSlots).toEqual(
+      version.restPlan.turnSlots,
+    );
+    copy.modelVersions[0].restPlan.turnSlots = [0, 0];
+    expect(() => validateData(copy)).toThrow();
+  });
+});

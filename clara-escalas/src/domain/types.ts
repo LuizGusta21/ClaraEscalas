@@ -40,6 +40,12 @@ export interface RestPlan {
   slots: number[];
   /** hybrid: weekend days granted on the person's turn (5 = Saturday, 6 = Sunday). */
   weekendDays?: number[];
+  /**
+   * hybrid, "keep full load": rest bitmask of each position on its weekend turn,
+   * where weekday rests are swapped for the weekend when runs stay within six.
+   * Absent: the turn adds the weekend on top of the weekday rest.
+   */
+  turnSlots?: number[];
 }
 export interface ModelVersion {
   id: string;
