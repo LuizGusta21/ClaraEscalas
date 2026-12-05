@@ -32,6 +32,7 @@ import { diagnoseCapacity } from "../domain/capacity";
 import { Avatar, Badge, Notice, PageHeading } from "../components/ui";
 import { fmt, hours, modelNames, restingOnly } from "../components/format";
 import WeekMatrix from "./WeekMatrix";
+import KeepLoadNotice from "./KeepLoadNotice";
 import SundayPanel from "./SundayPanel";
 import FirstSteps, { type FirstStep } from "./FirstSteps";
 import WeekInsight from "./WeekInsight";
@@ -57,6 +58,8 @@ interface Props {
   onOpenRules: () => void;
   /** Opens the movement questionnaire. */
   onProfile: () => void;
+  /** Opens the rules with "Manter carga cheia" on, to preview it. */
+  onKeepLoad: () => void;
   /** Checklist shown for a few weeks after the first setup. */
   firstSteps?: { steps: FirstStep[]; onHide: () => void };
 }
@@ -251,6 +254,7 @@ export default function WeekView({
   onCapacity,
   onOpenRules,
   onProfile,
+  onKeepLoad,
   firstSteps,
 }: Props) {
   const [view, setView] = useState<"days" | "people">("days");
@@ -418,6 +422,7 @@ export default function WeekView({
       {firstSteps && (
         <FirstSteps steps={firstSteps.steps} onHide={firstSteps.onHide} />
       )}
+      <KeepLoadNotice data={data} onPreview={onKeepLoad} />
       <section className="week-toolbar" aria-label="Navegação de semanas">
         <div className="week-label">
           <span className="calendar-tile">

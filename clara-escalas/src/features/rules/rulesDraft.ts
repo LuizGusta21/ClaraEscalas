@@ -82,7 +82,8 @@ export function draftFromVersion(
           rhythm: plan.rhythm,
           everyWeeks: plan.everyWeeks,
           weekendDays: plan.weekendDays ?? [6],
-          keepLoad: Boolean(plan.turnSlots),
+          // Saved hybrid rules keep their setting; a new hybrid starts on.
+          keepLoad: plan.rhythm !== "hybrid" || Boolean(plan.turnSlots),
         }
       : DEFAULT_REST_CHOICE,
     agreements,

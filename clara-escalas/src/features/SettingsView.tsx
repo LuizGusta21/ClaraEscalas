@@ -87,7 +87,11 @@ export default function SettingsView({
   onRestart,
   initialTab,
 }: Props) {
-  const [tab, setTab] = useState(initialTab ?? "team");
+  // "keep-load" opens the rules with "Manter carga cheia" already on.
+  const keepLoadAsked = initialTab === "keep-load";
+  const [tab, setTab] = useState(
+    keepLoadAsked ? "rules" : (initialTab ?? "team"),
+  );
   const [settings, setSettings] = useState<AppSettings>(data.settings);
   const [names, setNames] = useState<Record<string, string>>(
     Object.fromEntries(data.employees.map((e) => [e.id, e.name])),
@@ -112,9 +116,12 @@ export default function SettingsView({
   const [teamDate, setTeamDate] = useState(teamMinimum);
   const rule = modelForWeek(data, lastRule);
   const ruleEmployees = employeesForWeek(data, lastRule);
-  const [draft, setDraft] = useState<RulesDraft>(() =>
-    draftFromVersion(rule, ruleEmployees),
-  );
+  const [draft, setDraft] = useState<RulesDraft>(() => {
+    const saved = draftFromVersion(rule, ruleEmployees);
+    return keepLoadAsked
+      ? { ...saved, rest: { ...saved.rest, keepLoad: true } }
+      : saved;
+  });
   const [chargeChoice, setChargeChoice] = useState<ChargePreset["id"]>(() =>
     chargePresetOf(data.settings.costs?.chargesPercent),
   );
@@ -133,6 +140,10 @@ export default function SettingsView({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const ruleAvoid = useMemo(
+    () => restAvoidAt(data, effective, rule.startingPositions),
+    [data, effective, rule],
+  );
   // The rules preview shows the same week in three places: computed once.
   const previewWeek = useMemo(
     () => (preview && tab === "rules" ? getLiveWeek(preview, effective) : null),
@@ -473,6 +484,7 @@ export default function SettingsView({
               employees={ruleEmployees}
               positions={rule.startingPositions}
               startMonday={effective}
+              avoid={ruleAvoid}
               sundayRule={settings.sundayRestWeeks ?? DEFAULT_SUNDAY_REST_WEEKS}
               onSundayRule={(weeks) => {
                 setSettings({ ...settings, sundayRestWeeks: weeks });

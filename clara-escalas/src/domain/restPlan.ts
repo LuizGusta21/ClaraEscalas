@@ -265,7 +265,8 @@ export function withKeptLoad(
   plan: RestPlan,
   avoid: readonly (RestAvoid | undefined)[] = [],
 ): RestPlan {
-  const { turnSlots: _previous, ...base } = plan;
+  const base: RestPlan = { ...plan };
+  delete base.turnSlots;
   if (plan.rhythm !== "hybrid") return base;
   return {
     ...base,

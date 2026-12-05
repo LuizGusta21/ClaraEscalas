@@ -1112,3 +1112,46 @@ button.matrix-cell:hover {
   padding-inline: 0;
   text-align: left;
 }
+
+.keep-load-toggle {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.keep-load-toggle span {
+  display: grid;
+}
+.keep-load-preview h4 {
+  margin: 6px 0 8px;
+  font-size: 14px;
+}
+.keep-load-preview ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.keep-load-preview li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.keep-load-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+}
+.keep-load-notice p {
+  display: grid;
+  flex: 1 1 240px;
+  margin: 0;
+}

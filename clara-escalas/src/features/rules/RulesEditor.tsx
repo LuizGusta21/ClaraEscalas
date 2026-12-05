@@ -1,3 +1,6 @@
+import KeepLoadPreview from "./KeepLoadPreview";
+import type { RestAvoid } from "../../domain/restPlan";
+import { liquidMinutes } from "../../domain/hours";
 import { useMemo, useState } from "react";
 import { Handshake } from "lucide-react";
 import type { Employee, Model } from "../../domain/types";
@@ -39,6 +42,7 @@ export default function RulesEditor({
   allowModeChange = true,
   sundayRule = 3,
   onSundayRule,
+  avoid,
 }: {
   draft: RulesDraft;
   onChange: (draft: RulesDraft) => void;
@@ -51,6 +55,8 @@ export default function RulesEditor({
   /** Weeks within which each person needs a Sunday off (0: not followed). */
   sundayRule?: number;
   onSundayRule?: (weeks: number) => void;
+  /** Unavailable and preferred days off by position, on the start Monday. */
+  avoid?: (RestAvoid | undefined)[];
 }) {
   const [regimeNote, setRegimeNote] = useState("");
   const weekly = isWeeklyModel(draft.mode);
@@ -72,17 +78,21 @@ export default function RulesEditor({
           error: "",
         };
       }
-      const plan = planForDraft(draft, positions)!;
+      const plan = planForDraft(draft, positions, avoid)!;
       return {
         restFor: (position: number, week: number) =>
           128 + planRestMask(plan, position, week),
         error: "",
         longestRun: planLongestRun(plan),
+        kept: plan.turnSlots ? plan : null,
+        shiftMinutes: draft.schedule.dayShifts.map((shift, day) =>
+          draft.schedule.openDays.includes(day) ? liquidMinutes(shift) : 0,
+        ),
       };
     } catch (cause) {
       return { restFor: null, error: (cause as Error).message };
     }
-  }, [draft, positions, weekly]);
+  }, [draft, positions, weekly, avoid]);
   const suggestion = useMemo(
     () =>
       weekly
@@ -310,6 +320,14 @@ export default function RulesEditor({
             );
           })}
         </details>
+      )}
+      {"kept" in preview && preview.kept && (
+        <KeepLoadPreview
+          plan={preview.kept}
+          names={ordered.map((employee) => employee.name)}
+          avoid={avoid ?? []}
+          shiftMinutes={preview.shiftMinutes!}
+        />
       )}
       {preview.error ? (
         <p className="notice red" role="alert">

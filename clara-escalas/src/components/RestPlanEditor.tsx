@@ -4,6 +4,7 @@ import { addDays } from "../domain/dates";
 import {
   buildRestPlan,
   daysOfMask,
+  keptLoadReport,
   planLongestRun,
   planRestMask,
   restOnOpenDays,
@@ -17,6 +18,7 @@ import {
 } from "../domain/sundays";
 import type { RestPlan, RestRhythm } from "../domain/types";
 import { fmt, shortDays } from "./format";
+import { keepLoadReason } from "./keepLoadText";
 import {
   choiceLabel,
   evaluateRestChoice,
@@ -42,6 +44,33 @@ const hybridOptions = [
  * ("1 domingo livre a cada 3 semanas"). When the rhythm breaks the rule, the
  * suggestion is one tap away; nothing changes without that tap.
  */
+/** Warns when some positions cannot swap and keep the extra rest. */
+function keptLoadSummary(
+  openDays: number[],
+  workDays: number,
+  teamSize: number,
+  choice: RestChoice,
+): string | null {
+  try {
+    const rows = keptLoadReport(
+      buildRestPlan(
+        {
+          openDays,
+          workDays,
+          rhythm: "hybrid",
+          everyWeeks: choice.everyWeeks,
+          weekendDays: choice.weekendDays,
+        },
+        teamSize,
+      ),
+    ).filter((row) => !row.swapped);
+    if (!rows.length) return null;
+    return `${rows.length} de ${teamSize} continuam com um dia a menos nessa semana: ${keepLoadReason(rows[0].reason)}.`;
+  } catch {
+    return null;
+  }
+}
+
 function SundayRest({
   openDays,
   workDays,
@@ -321,9 +350,27 @@ export default function RestPlanEditor({
               ))}
             </select>
           </label>
+          <label className="keep-load-toggle">
+            <input
+              type="checkbox"
+              checked={value.keepLoad}
+              onChange={(event) =>
+                onChange({ ...value, keepLoad: event.target.checked })
+              }
+            />
+            <span>
+              <strong>Manter carga cheia</strong>
+              <small>
+                Na semana do fim de semana livre, a pessoa troca uma folga em
+                vez de ganhar mais uma.
+              </small>
+            </span>
+          </label>
           <p className="footnote">
-            Na semana do domingo livre, a pessoa mantém a folga do dia útil e
-            ganha o domingo: ninguém emenda mais de 6 dias de trabalho.
+            {value.keepLoad
+              ? (keptLoadSummary(openDays, workDays, teamSize, value) ??
+                "Todos completam os dias de trabalho, sem passar de 6 dias seguidos.")
+              : "Na semana do domingo livre, a pessoa mantém a folga do dia útil e ganha o domingo: ninguém emenda mais de 6 dias de trabalho."}
           </p>
         </div>
       )}

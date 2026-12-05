@@ -117,6 +117,7 @@ export default function WeeklyModels({
             employees={employees}
             positions={current.startingPositions}
             startMonday={date}
+            avoid={restAvoidAt(data, date, current.startingPositions)}
             allowModeChange={draft.mode === "CUSTOM"}
             sundayRule={data.settings.sundayRestWeeks ?? 3}
           />

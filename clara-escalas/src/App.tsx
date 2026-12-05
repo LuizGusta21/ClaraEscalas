@@ -676,6 +676,10 @@ function AppContent() {
                   navigate("equipe");
                 }}
                 onProfile={() => setModal("profile")}
+                onKeepLoad={() => {
+                  setSettingsTab("keep-load");
+                  navigate("equipe");
+                }}
                 firstSteps={
                   showFirstSteps
                     ? {
