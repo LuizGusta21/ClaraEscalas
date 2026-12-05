@@ -33,6 +33,7 @@ import { Avatar, Badge, Notice, PageHeading } from "../components/ui";
 import { fmt, hours, modelNames, restingOnly } from "../components/format";
 import WeekMatrix from "./WeekMatrix";
 import KeepLoadNotice from "./KeepLoadNotice";
+import HoursPanel, { type HoursPeriod } from "./hours/HoursPanel";
 import SundayPanel from "./SundayPanel";
 import FirstSteps, { type FirstStep } from "./FirstSteps";
 import WeekInsight from "./WeekInsight";
@@ -258,6 +259,7 @@ export default function WeekView({
   firstSteps,
 }: Props) {
   const [view, setView] = useState<"days" | "people">("days");
+  const [period, setPeriod] = useState<HoursPeriod>("week");
   const [hidden, setHidden] = useState(hiddenInsight);
   const profile = data.settings.demandProfile;
   const eves = useMemo(
@@ -423,535 +425,563 @@ export default function WeekView({
         <FirstSteps steps={firstSteps.steps} onHide={firstSteps.onHide} />
       )}
       <KeepLoadNotice data={data} onPreview={onKeepLoad} />
-      <section className="week-toolbar" aria-label="Navegação de semanas">
-        <div className="week-label">
-          <span className="calendar-tile">
-            <CalendarDays size={23} />
-          </span>
-          <div>
-            <h2>
-              {fmt(
-                week.monday,
-                week.monday.slice(0, 7) !== addDays(week.monday, 6).slice(0, 7)
-                  ? { day: "numeric", month: "short" }
-                  : { day: "numeric" },
-              )}{" "}
-              a{" "}
-              {fmt(addDays(week.monday, 6), { day: "numeric", month: "long" })}
-              <span className="year"> {week.monday.slice(0, 4)}</span>
-            </h2>
-            <span>
-              {isWeeklyModel(week.model)
-                ? week.restRhythm && week.restRhythm.cycleLength > 1
-                  ? `Semana ${week.cycleWeek} de ${week.restRhythm.cycleLength}`
-                  : "Padrão semanal"
-                : `Semana ${week.cycleWeek} de ${week.employees.length}`}{" "}
-              <span className="dot-separator" aria-hidden="true">
-                ·
-              </span>{" "}
-              Modelo {modelNames[week.model]}
-            </span>
-          </div>
-        </div>
-        <div className="week-controls">
-          <label className="date-jump" title="Ir para uma data">
-            <CalendarDays size={17} />
-            <input
-              aria-label="Ir para data"
-              type="date"
-              value={week.monday}
-              onChange={(e) =>
-                e.target.value && onWeek(mondayOf(e.target.value))
-              }
-            />
-          </label>
-          <button
-            className="button small subtle"
-            onClick={() => onWeek(mondayOf(todayCivil()))}
-          >
-            Hoje
-          </button>
-          <div className="arrow-controls">
-            <button
-              aria-label="Semana anterior"
-              className="icon-button"
-              onClick={() => onWeek(addDays(week.monday, -7))}
-            >
-              <ChevronLeft size={19} />
-            </button>
-            <button
-              aria-label="Próxima semana"
-              className="icon-button"
-              onClick={() => onWeek(addDays(week.monday, 7))}
-            >
-              <ChevronRight size={19} />
-            </button>
-          </div>
-        </div>
-      </section>
-      {beforeStart && (
-        <div className="publication-strip review pre-start" role="status">
-          <CalendarDays size={17} />
-          <span>
-            A escala começa em {fmt(firstMonday)}. Esta semana vem antes do
-            início: é só uma projeção do rodízio, para consulta.
-          </span>
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => onWeek(firstMonday)}
-          >
-            Ir para a primeira semana
-          </button>
-        </div>
-      )}
-      <WeekStatus
+      <HoursPanel
         data={data}
         week={week}
-        overtime={overtime}
-        onNavigate={onNavigate}
-        onQuickEdit={onQuickEdit}
+        period={period}
+        onPeriod={setPeriod}
+        onWeek={onWeek}
+        onTeam={() => onNavigate("equipe")}
       />
-      {(headline?.tone !== "ok" || shortDays.length > 0) &&
-        diagnosis &&
-        headline && (
-          <section
-            className={`diagnosis-card ${headline.tone === "ok" ? "warn" : headline.tone}`}
-          >
-            <span className="diagnosis-icon" aria-hidden="true">
-              {headline.tone === "bad" ? (
-                <UserRoundX size={22} />
-              ) : (
-                <Scale size={22} />
-              )}
-            </span>
-            <div>
-              {headline.tone !== "ok" ? (
-                <>
-                  <strong>{headline.title}</strong>
-                  <p>{headline.detail}</p>
-                  {suggested && (
-                    <p className="diagnosis-suggestion">
-                      <b>Sugestão:</b> {suggested}.
-                    </p>
-                  )}
-                </>
-              ) : (
-                <>
-                  <strong>Falta gente nesta semana</strong>
-                  <p>
-                    {shortDays
-                      .map(
-                        (day) =>
-                          `${day.label}: ${day.working.length} de ${day.minimum}`,
-                      )
-                      .join(" · ")}
-                    . A equipe dá conta numa semana normal: veja quem pode
-                    cobrir.
-                  </p>
-                </>
-              )}
+      {period === "week" && (
+        <>
+          <section className="week-toolbar" aria-label="Navegação de semanas">
+            <div className="week-label">
+              <span className="calendar-tile">
+                <CalendarDays size={23} />
+              </span>
+              <div>
+                <h2>
+                  {fmt(
+                    week.monday,
+                    week.monday.slice(0, 7) !==
+                      addDays(week.monday, 6).slice(0, 7)
+                      ? { day: "numeric", month: "short" }
+                      : { day: "numeric" },
+                  )}{" "}
+                  a{" "}
+                  {fmt(addDays(week.monday, 6), {
+                    day: "numeric",
+                    month: "long",
+                  })}
+                  <span className="year"> {week.monday.slice(0, 4)}</span>
+                </h2>
+                <span>
+                  {isWeeklyModel(week.model)
+                    ? week.restRhythm && week.restRhythm.cycleLength > 1
+                      ? `Semana ${week.cycleWeek} de ${week.restRhythm.cycleLength}`
+                      : "Padrão semanal"
+                    : `Semana ${week.cycleWeek} de ${week.employees.length}`}{" "}
+                  <span className="dot-separator" aria-hidden="true">
+                    ·
+                  </span>{" "}
+                  Modelo {modelNames[week.model]}
+                </span>
+              </div>
             </div>
-            <div className="diagnosis-actions">
-              {shortDays.length > 0 && (
-                <button
-                  type="button"
-                  className="button primary small"
-                  onClick={() => edit(shortDays[0].date)}
-                >
-                  Resolver {shortDays[0].label.split("-")[0].toLowerCase()}
-                </button>
-              )}
+            <div className="week-controls">
+              <label className="date-jump" title="Ir para uma data">
+                <CalendarDays size={17} />
+                <input
+                  aria-label="Ir para data"
+                  type="date"
+                  value={week.monday}
+                  onChange={(e) =>
+                    e.target.value && onWeek(mondayOf(e.target.value))
+                  }
+                />
+              </label>
               <button
-                type="button"
-                className="button secondary small"
-                onClick={onCapacity}
+                className="button small subtle"
+                onClick={() => onWeek(mondayOf(todayCivil()))}
               >
-                Comparar contratar × hora extra
+                Hoje
               </button>
+              <div className="arrow-controls">
+                <button
+                  aria-label="Semana anterior"
+                  className="icon-button"
+                  onClick={() => onWeek(addDays(week.monday, -7))}
+                >
+                  <ChevronLeft size={19} />
+                </button>
+                <button
+                  aria-label="Próxima semana"
+                  className="icon-button"
+                  onClick={() => onWeek(addDays(week.monday, 7))}
+                >
+                  <ChevronRight size={19} />
+                </button>
+              </div>
             </div>
           </section>
-        )}
-      {holidayIssues.length > 0 && (
-        <div className="holiday-banner">
-          <span className="holiday-banner-icon">
-            <CalendarDays size={20} />
-          </span>
-          <div>
-            <strong>Um feriado pede sua atenção</strong>
-            <span>
-              {week.days
-                .filter(
-                  (d) =>
-                    d.holiday &&
-                    (d.holiday.operation === "needs_review" ||
-                      d.holiday.verification !== "confirmed"),
-                )
-                .map((d) => `${fmt(d.date)} · ${d.holiday!.title}`)
-                .join(" · ")}
-              . Confirme o funcionamento da unidade.
-            </span>
-          </div>
-          <button onClick={() => onNavigate("feriados")}>
-            Revisar feriado <ArrowRight size={16} />
-          </button>
-        </div>
-      )}
-      {otherIssues.length > 0 && (
-        <div className="issue-list">
-          {serious.map((issue, i) => (
-            <Notice key={`e${i}`} tone="red">
-              {issue.message}
-              {issue.authorized && " · Exceção autorizada"}
-            </Notice>
-          ))}
-          {warnings.length > 0 &&
-            (showWarnings ? (
-              warnings.map((issue, i) => (
-                <Notice key={`w${i}`} tone="amber">
+          {beforeStart && (
+            <div className="publication-strip review pre-start" role="status">
+              <CalendarDays size={17} />
+              <span>
+                A escala começa em {fmt(firstMonday)}. Esta semana vem antes do
+                início: é só uma projeção do rodízio, para consulta.
+              </span>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => onWeek(firstMonday)}
+              >
+                Ir para a primeira semana
+              </button>
+            </div>
+          )}
+          <WeekStatus
+            data={data}
+            week={week}
+            overtime={overtime}
+            onNavigate={onNavigate}
+            onQuickEdit={onQuickEdit}
+          />
+          {(headline?.tone !== "ok" || shortDays.length > 0) &&
+            diagnosis &&
+            headline && (
+              <section
+                className={`diagnosis-card ${headline.tone === "ok" ? "warn" : headline.tone}`}
+              >
+                <span className="diagnosis-icon" aria-hidden="true">
+                  {headline.tone === "bad" ? (
+                    <UserRoundX size={22} />
+                  ) : (
+                    <Scale size={22} />
+                  )}
+                </span>
+                <div>
+                  {headline.tone !== "ok" ? (
+                    <>
+                      <strong>{headline.title}</strong>
+                      <p>{headline.detail}</p>
+                      {suggested && (
+                        <p className="diagnosis-suggestion">
+                          <b>Sugestão:</b> {suggested}.
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <strong>Falta gente nesta semana</strong>
+                      <p>
+                        {shortDays
+                          .map(
+                            (day) =>
+                              `${day.label}: ${day.working.length} de ${day.minimum}`,
+                          )
+                          .join(" · ")}
+                        . A equipe dá conta numa semana normal: veja quem pode
+                        cobrir.
+                      </p>
+                    </>
+                  )}
+                </div>
+                <div className="diagnosis-actions">
+                  {shortDays.length > 0 && (
+                    <button
+                      type="button"
+                      className="button primary small"
+                      onClick={() => edit(shortDays[0].date)}
+                    >
+                      Resolver {shortDays[0].label.split("-")[0].toLowerCase()}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="button secondary small"
+                    onClick={onCapacity}
+                  >
+                    Comparar contratar × hora extra
+                  </button>
+                </div>
+              </section>
+            )}
+          {holidayIssues.length > 0 && (
+            <div className="holiday-banner">
+              <span className="holiday-banner-icon">
+                <CalendarDays size={20} />
+              </span>
+              <div>
+                <strong>Um feriado pede sua atenção</strong>
+                <span>
+                  {week.days
+                    .filter(
+                      (d) =>
+                        d.holiday &&
+                        (d.holiday.operation === "needs_review" ||
+                          d.holiday.verification !== "confirmed"),
+                    )
+                    .map((d) => `${fmt(d.date)} · ${d.holiday!.title}`)
+                    .join(" · ")}
+                  . Confirme o funcionamento da unidade.
+                </span>
+              </div>
+              <button onClick={() => onNavigate("feriados")}>
+                Revisar feriado <ArrowRight size={16} />
+              </button>
+            </div>
+          )}
+          {otherIssues.length > 0 && (
+            <div className="issue-list">
+              {serious.map((issue, i) => (
+                <Notice key={`e${i}`} tone="red">
                   {issue.message}
                   {issue.authorized && " · Exceção autorizada"}
                 </Notice>
-              ))
-            ) : (
-              <button
-                type="button"
-                className="warnings-toggle"
-                onClick={() => setShowWarnings(true)}
-              >
-                <CircleAlert size={16} /> {warnings.length}{" "}
-                {warnings.length === 1
-                  ? "aviso de horas ou descanso"
-                  : "avisos de horas ou descanso"}{" "}
-                · ver detalhes
-              </button>
-            ))}
-        </div>
-      )}
-      {latest && (
-        <div className={`publication-strip ${revising ? "review" : ""}`}>
-          <LockKeyhole size={17} />
-          <span>
-            {revising
-              ? `Alterações pendentes. A versão ${latest.version} continua preservada no histórico.`
-              : `Esta escala foi publicada pelo gestor. A versão ${latest.version} está protegida.`}
-          </span>
-          {!revising && (
-            <button className="text-button" onClick={onRevision}>
-              Criar revisão
-            </button>
+              ))}
+              {warnings.length > 0 &&
+                (showWarnings ? (
+                  warnings.map((issue, i) => (
+                    <Notice key={`w${i}`} tone="amber">
+                      {issue.message}
+                      {issue.authorized && " · Exceção autorizada"}
+                    </Notice>
+                  ))
+                ) : (
+                  <button
+                    type="button"
+                    className="warnings-toggle"
+                    onClick={() => setShowWarnings(true)}
+                  >
+                    <CircleAlert size={16} /> {warnings.length}{" "}
+                    {warnings.length === 1
+                      ? "aviso de horas ou descanso"
+                      : "avisos de horas ou descanso"}{" "}
+                    · ver detalhes
+                  </button>
+                ))}
+            </div>
           )}
-        </div>
-      )}
-      {showInsight && insight && (
-        <WeekInsight
-          choice={insight}
-          onProfile={onProfile}
-          onSuggestions={() => onNavigate("sugestoes")}
-          onCall={(date) => edit(date)}
-          onHide={() => {
-            try {
-              sessionStorage.setItem(HIDDEN_INSIGHT, insight.id);
-            } catch {
-              /* the choice lasts while this screen is open */
-            }
-            setHidden(insight.id);
-          }}
-        />
-      )}
-      <div className="section-toolbar">
-        <div>
-          <h2>
-            Quem trabalha e quem folga{" "}
-            <span className="mini-label">
-              {week.days[6].closed ? "seg a sáb" : "seg a dom"}
-            </span>
-          </h2>
-          <p className="rhythm-line">
-            <ArrowLeftRight size={14} /> {rhythm}
-            {turnover !== null &&
-              ` · próxima virada em ${fmt(addDays(week.monday, turnover * 7))}`}
-          </p>
-        </div>
-        <div className="actions-inline">
-          <button className="button secondary small" onClick={onSwap}>
-            <ArrowLeftRight size={16} /> Trocar folga
-          </button>
-          <button className="button secondary small" onClick={onAbsence}>
-            <UserRoundX size={16} /> Faltou alguém
-          </button>
-        </div>
-      </div>
-      <div className="week-viewbar">
-        <div
-          className="segmented"
-          role="group"
-          aria-label="Visualização da semana"
-        >
-          <button
-            className={view === "days" ? "active" : ""}
-            aria-pressed={view === "days"}
-            onClick={() => setView("days")}
-          >
-            <LayoutGrid size={15} /> Por dia
-          </button>
-          <button
-            className={view === "people" ? "active" : ""}
-            aria-pressed={view === "people"}
-            onClick={() => setView("people")}
-          >
-            <Rows3 size={15} /> Por pessoa
-          </button>
-        </div>
-        {!essential && (
-          <button className="text-button" onClick={() => onNavigate("gestao")}>
-            Analisar o período <ArrowRight size={15} />
-          </button>
-        )}
-      </div>
-      {view === "people" ? (
-        <WeekMatrix
-          week={week}
-          onCell={(date, employeeId) => edit(date, employeeId)}
-        />
-      ) : (
-        <div className="day-grid">
-          {week.days
-            .filter((d) => d.weekday < 6 || isWeeklyModel(week.model))
-            .map((day) => (
-              <article
-                className={`day-card ${day.weekday === 5 ? "saturday" : ""} ${day.weekday === 6 ? "sunday-card" : ""} ${day.holiday ? "holiday-card" : ""} ${day.closed ? "closed" : ""} ${day.date === today ? "today" : ""}`}
-                key={day.date}
-                data-testid={`day-${day.weekday}`}
+          {latest && (
+            <div className={`publication-strip ${revising ? "review" : ""}`}>
+              <LockKeyhole size={17} />
+              <span>
+                {revising
+                  ? `Alterações pendentes. A versão ${latest.version} continua preservada no histórico.`
+                  : `Esta escala foi publicada pelo gestor. A versão ${latest.version} está protegida.`}
+              </span>
+              {!revising && (
+                <button className="text-button" onClick={onRevision}>
+                  Criar revisão
+                </button>
+              )}
+            </div>
+          )}
+          {showInsight && insight && (
+            <WeekInsight
+              choice={insight}
+              onProfile={onProfile}
+              onSuggestions={() => onNavigate("sugestoes")}
+              onCall={(date) => edit(date)}
+              onHide={() => {
+                try {
+                  sessionStorage.setItem(HIDDEN_INSIGHT, insight.id);
+                } catch {
+                  /* the choice lasts while this screen is open */
+                }
+                setHidden(insight.id);
+              }}
+            />
+          )}
+          <div className="section-toolbar">
+            <div>
+              <h2>
+                Quem trabalha e quem folga{" "}
+                <span className="mini-label">
+                  {week.days[6].closed ? "seg a sáb" : "seg a dom"}
+                </span>
+              </h2>
+              <p className="rhythm-line">
+                <ArrowLeftRight size={14} /> {rhythm}
+                {turnover !== null &&
+                  ` · próxima virada em ${fmt(addDays(week.monday, turnover * 7))}`}
+              </p>
+            </div>
+            <div className="actions-inline">
+              <button className="button secondary small" onClick={onSwap}>
+                <ArrowLeftRight size={16} /> Trocar folga
+              </button>
+              <button className="button secondary small" onClick={onAbsence}>
+                <UserRoundX size={16} /> Faltou alguém
+              </button>
+            </div>
+          </div>
+          <div className="week-viewbar">
+            <div
+              className="segmented"
+              role="group"
+              aria-label="Visualização da semana"
+            >
+              <button
+                className={view === "days" ? "active" : ""}
+                aria-pressed={view === "days"}
+                onClick={() => setView("days")}
               >
-                <header>
-                  <div>
-                    <div className="day-title">
-                      <h3>{day.label}</h3>
-                      {!day.closed && needOf.get(day.date) && (
-                        <DayKindTag
-                          kind={needOf.get(day.date)!.kind}
-                          need={needOf.get(day.date)!.need}
-                        />
+                <LayoutGrid size={15} /> Por dia
+              </button>
+              <button
+                className={view === "people" ? "active" : ""}
+                aria-pressed={view === "people"}
+                onClick={() => setView("people")}
+              >
+                <Rows3 size={15} /> Por pessoa
+              </button>
+            </div>
+            {!essential && (
+              <button
+                className="text-button"
+                onClick={() => onNavigate("gestao")}
+              >
+                Analisar o período <ArrowRight size={15} />
+              </button>
+            )}
+          </div>
+          {view === "people" ? (
+            <WeekMatrix
+              week={week}
+              onCell={(date, employeeId) => edit(date, employeeId)}
+            />
+          ) : (
+            <div className="day-grid">
+              {week.days
+                .filter((d) => d.weekday < 6 || isWeeklyModel(week.model))
+                .map((day) => (
+                  <article
+                    className={`day-card ${day.weekday === 5 ? "saturday" : ""} ${day.weekday === 6 ? "sunday-card" : ""} ${day.holiday ? "holiday-card" : ""} ${day.closed ? "closed" : ""} ${day.date === today ? "today" : ""}`}
+                    key={day.date}
+                    data-testid={`day-${day.weekday}`}
+                  >
+                    <header>
+                      <div>
+                        <div className="day-title">
+                          <h3>{day.label}</h3>
+                          {!day.closed && needOf.get(day.date) && (
+                            <DayKindTag
+                              kind={needOf.get(day.date)!.kind}
+                              need={needOf.get(day.date)!.need}
+                            />
+                          )}
+                        </div>
+                        <div className="day-time">
+                          <Clock3 size={13} />
+                          {day.closed
+                            ? "Unidade fechada"
+                            : `${day.shift.start} – ${shiftEnd(day.shift)}`}{" "}
+                          {!day.closed && (
+                            <span>· {day.shift.breakMinutes}min intervalo</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="day-head-side">
+                        <span className="day-date">
+                          {day.date === today && (
+                            <em className="today-tag">hoje</em>
+                          )}
+                          {fmt(day.date, { day: "2-digit" })}
+                          <small>
+                            {fmt(day.date, { month: "short" }).replace(".", "")}
+                          </small>
+                        </span>
+                        {!day.closed && (
+                          <button
+                            type="button"
+                            className="icon-button day-edit"
+                            aria-label={`Editar ${day.label}, ${fmt(day.date)}`}
+                            title="Mudar horário, cobrir falta ou chamar alguém"
+                            onClick={() => edit(day.date)}
+                          >
+                            <Pencil size={16} />
+                          </button>
+                        )}
+                      </div>
+                    </header>
+                    {day.holiday && (
+                      <div
+                        className={`holiday-label ${day.holiday.operation === "needs_review" ? "pending" : ""}`}
+                      >
+                        <CalendarDays size={12} />
+                        {day.holiday.title}
+                        {day.holiday.operation === "needs_review" && (
+                          <span>Revisar</span>
+                        )}
+                      </div>
+                    )}
+                    <div className="day-people">
+                      <span className="micro-label">
+                        {day.closed ? "Funcionamento" : "Trabalham"}{" "}
+                        <span>
+                          {day.working.length ? day.working.length : ""}
+                        </span>
+                      </span>
+                      {day.closed ? (
+                        <p className="closed-message">
+                          Descanso para toda a equipe.
+                          {day.weekday === 6 && !day.holiday && (
+                            <button
+                              type="button"
+                              className="text-button"
+                              onClick={onOpenRules}
+                            >
+                              Abrir aos domingos
+                            </button>
+                          )}
+                        </p>
+                      ) : (
+                        <div className="person-list">
+                          {day.working.map((id) => (
+                            <PersonChip
+                              key={id}
+                              employee={find(id)}
+                              note={
+                                day.extra?.includes(id)
+                                  ? "chamada extra"
+                                  : day.personShifts?.[id]
+                                    ? shiftLabel(day.personShifts[id])
+                                    : undefined
+                              }
+                              onClick={() => edit(day.date, id)}
+                            />
+                          ))}
+                        </div>
+                      )}
+                      <div className="rest-area">
+                        <span className="micro-label">
+                          <Coffee size={13} /> Folgam
+                        </span>
+                        <div className="person-list">
+                          {restingOnly(day).length ? (
+                            restingOnly(day).map((id) => (
+                              <PersonChip
+                                key={id}
+                                employee={find(id)}
+                                rest
+                                onClick={() => edit(day.date, id)}
+                              />
+                            ))
+                          ) : (
+                            <span className="no-rest">Ninguém de folga</span>
+                          )}
+                        </div>
+                      </div>
+                      {day.unavailable.length > 0 && (
+                        <div className="unavailable">
+                          <span className="micro-label">Ausentes</span>
+                          <div className="person-list">
+                            {day.unavailable.map((id) => (
+                              <PersonChip
+                                key={id}
+                                employee={find(id)}
+                                absent
+                                onClick={() => edit(day.date, id)}
+                              />
+                            ))}
+                          </div>
+                        </div>
                       )}
                     </div>
-                    <div className="day-time">
-                      <Clock3 size={13} />
+                    <footer>
+                      <span
+                        className={`coverage-dot ${day.issues.some((i) => i.severity === "error") ? "bad" : ""}`}
+                      />
                       {day.closed
                         ? "Unidade fechada"
-                        : `${day.shift.start} – ${shiftEnd(day.shift)}`}{" "}
-                      {!day.closed && (
-                        <span>· {day.shift.breakMinutes}min intervalo</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="day-head-side">
-                    <span className="day-date">
-                      {day.date === today && (
-                        <em className="today-tag">hoje</em>
-                      )}
-                      {fmt(day.date, { day: "2-digit" })}
-                      <small>
-                        {fmt(day.date, { month: "short" }).replace(".", "")}
-                      </small>
-                    </span>
-                    {!day.closed && (
-                      <button
-                        type="button"
-                        className="icon-button day-edit"
-                        aria-label={`Editar ${day.label}, ${fmt(day.date)}`}
-                        title="Mudar horário, cobrir falta ou chamar alguém"
-                        onClick={() => edit(day.date)}
-                      >
-                        <Pencil size={16} />
-                      </button>
-                    )}
-                  </div>
-                </header>
-                {day.holiday && (
-                  <div
-                    className={`holiday-label ${day.holiday.operation === "needs_review" ? "pending" : ""}`}
-                  >
-                    <CalendarDays size={12} />
-                    {day.holiday.title}
-                    {day.holiday.operation === "needs_review" && (
-                      <span>Revisar</span>
-                    )}
-                  </div>
-                )}
-                <div className="day-people">
-                  <span className="micro-label">
-                    {day.closed ? "Funcionamento" : "Trabalham"}{" "}
-                    <span>{day.working.length ? day.working.length : ""}</span>
-                  </span>
-                  {day.closed ? (
-                    <p className="closed-message">
-                      Descanso para toda a equipe.
-                      {day.weekday === 6 && !day.holiday && (
+                        : `${day.working.length} em serviço · mínimo de ${day.minimum}`}
+                      {!day.closed && day.working.length < day.minimum ? (
                         <button
                           type="button"
-                          className="text-button"
-                          onClick={onOpenRules}
+                          className="coverage-status action"
+                          onClick={() => edit(day.date)}
                         >
-                          Abrir aos domingos
+                          Atenção · resolver
                         </button>
-                      )}
-                    </p>
-                  ) : (
-                    <div className="person-list">
-                      {day.working.map((id) => (
-                        <PersonChip
-                          key={id}
-                          employee={find(id)}
-                          note={
-                            day.extra?.includes(id)
-                              ? "chamada extra"
-                              : day.personShifts?.[id]
-                                ? shiftLabel(day.personShifts[id])
-                                : undefined
-                          }
-                          onClick={() => edit(day.date, id)}
-                        />
-                      ))}
-                    </div>
-                  )}
-                  <div className="rest-area">
-                    <span className="micro-label">
-                      <Coffee size={13} /> Folgam
-                    </span>
-                    <div className="person-list">
-                      {restingOnly(day).length ? (
-                        restingOnly(day).map((id) => (
-                          <PersonChip
-                            key={id}
-                            employee={find(id)}
-                            rest
-                            onClick={() => edit(day.date, id)}
-                          />
-                        ))
                       ) : (
-                        <span className="no-rest">Ninguém de folga</span>
+                        <span className="coverage-status">
+                          {day.closed ? "Fechada" : "Cobertura OK"}
+                        </span>
                       )}
-                    </div>
-                  </div>
-                  {day.unavailable.length > 0 && (
-                    <div className="unavailable">
-                      <span className="micro-label">Ausentes</span>
-                      <div className="person-list">
-                        {day.unavailable.map((id) => (
-                          <PersonChip
-                            key={id}
-                            employee={find(id)}
-                            absent
-                            onClick={() => edit(day.date, id)}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-                <footer>
-                  <span
-                    className={`coverage-dot ${day.issues.some((i) => i.severity === "error") ? "bad" : ""}`}
-                  />
-                  {day.closed
-                    ? "Unidade fechada"
-                    : `${day.working.length} em serviço · mínimo de ${day.minimum}`}
-                  {!day.closed && day.working.length < day.minimum ? (
+                    </footer>
+                  </article>
+                ))}
+            </div>
+          )}
+          {!isWeeklyModel(week.model) && (
+            <div className="sunday">
+              <span>
+                <Coffee size={16} />
+                <strong>Domingo, {fmt(addDays(week.monday, 6))}</strong> ·
+                fechado, sem início de turno
+              </span>
+              <button
+                type="button"
+                className="text-button"
+                onClick={onOpenRules}
+              >
+                Abrir aos domingos
+              </button>
+            </div>
+          )}
+          {!week.days[6].closed && (
+            <SundayPanel
+              data={data}
+              week={week}
+              onEdit={(date, employeeId) => edit(date, employeeId)}
+            />
+          )}
+          <div className="week-bottom">
+            <section className="team-summary">
+              <div className="section-title">
+                <h3>Horas de cada pessoa</h3>
+                <span>Toque para ver a semana da pessoa</span>
+              </div>
+              <div className="team-hours">
+                {week.employees.map((e) => {
+                  const person = overtime[e.id];
+                  return (
                     <button
                       type="button"
-                      className="coverage-status action"
-                      onClick={() => edit(day.date)}
+                      key={e.id}
+                      className="team-hours-person"
+                      onClick={() => edit(week.monday, e.id)}
+                      aria-label={`${e.name}: ${hours(week.minutes[e.id] ?? 0)} na semana${person?.overtimeMinutes ? `, ${hours(person.overtimeMinutes)} de hora extra` : ""}`}
                     >
-                      Atenção · resolver
+                      <Avatar employee={e} />
+                      <span>
+                        {e.name}
+                        <strong>{hours(week.minutes[e.id] ?? 0)}</strong>
+                        {person?.overtimeMinutes > 0 && (
+                          <Badge tone="amber">
+                            +{hours(person.overtimeMinutes)} extra
+                          </Badge>
+                        )}
+                      </span>
                     </button>
-                  ) : (
-                    <span className="coverage-status">
-                      {day.closed ? "Fechada" : "Cobertura OK"}
-                    </span>
-                  )}
-                </footer>
-              </article>
-            ))}
-        </div>
-      )}
-      {!isWeeklyModel(week.model) && (
-        <div className="sunday">
-          <span>
-            <Coffee size={16} />
-            <strong>Domingo, {fmt(addDays(week.monday, 6))}</strong> · fechado,
-            sem início de turno
-          </span>
-          <button type="button" className="text-button" onClick={onOpenRules}>
-            Abrir aos domingos
-          </button>
-        </div>
-      )}
-      {!week.days[6].closed && (
-        <SundayPanel
-          data={data}
-          week={week}
-          onEdit={(date, employeeId) => edit(date, employeeId)}
-        />
-      )}
-      <div className="week-bottom">
-        <section className="team-summary">
-          <div className="section-title">
-            <h3>Horas de cada pessoa</h3>
-            <span>Toque para ver a semana da pessoa</span>
+                  );
+                })}
+              </div>
+            </section>
+            {!essential && (
+              <button
+                className="cycle-teaser"
+                onClick={() => onNavigate("ciclo")}
+              >
+                <span className="teaser-icon">
+                  <ShieldCheck size={24} />
+                </span>
+                <span>
+                  <strong>Rodízio das próximas semanas</strong>
+                  <small>
+                    Quem folga em cada sábado e domingo, pessoa por pessoa.
+                  </small>
+                </span>
+                <ArrowRight size={20} />
+              </button>
+            )}
           </div>
-          <div className="team-hours">
-            {week.employees.map((e) => {
-              const person = overtime[e.id];
-              return (
-                <button
-                  type="button"
-                  key={e.id}
-                  className="team-hours-person"
-                  onClick={() => edit(week.monday, e.id)}
-                  aria-label={`${e.name}: ${hours(week.minutes[e.id] ?? 0)} na semana${person?.overtimeMinutes ? `, ${hours(person.overtimeMinutes)} de hora extra` : ""}`}
-                >
-                  <Avatar employee={e} />
-                  <span>
-                    {e.name}
-                    <strong>{hours(week.minutes[e.id] ?? 0)}</strong>
-                    {person?.overtimeMinutes > 0 && (
-                      <Badge tone="amber">
-                        +{hours(person.overtimeMinutes)} extra
-                      </Badge>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-        {!essential && (
-          <button className="cycle-teaser" onClick={() => onNavigate("ciclo")}>
-            <span className="teaser-icon">
-              <ShieldCheck size={24} />
+          <div className="week-caption">
+            <span>
+              {modelNames[week.model]} <span>·</span>{" "}
+              {isWeeklyModel(week.model)
+                ? rhythm
+                : `Rodízio de ${week.employees.length} semanas`}
             </span>
             <span>
-              <strong>Rodízio das próximas semanas</strong>
-              <small>
-                Quem folga em cada sábado e domingo, pessoa por pessoa.
-              </small>
+              <ShieldCheck size={13} /> Alterações sempre com prévia
             </span>
-            <ArrowRight size={20} />
-          </button>
-        )}
-      </div>
-      <div className="week-caption">
-        <span>
-          {modelNames[week.model]} <span>·</span>{" "}
-          {isWeeklyModel(week.model)
-            ? rhythm
-            : `Rodízio de ${week.employees.length} semanas`}
-        </span>
-        <span>
-          <ShieldCheck size={13} /> Alterações sempre com prévia
-        </span>
-      </div>
+          </div>
+        </>
+      )}
     </>
   );
 }

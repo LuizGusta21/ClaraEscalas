@@ -1,0 +1,87 @@
+.hours-panel {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px;
+  min-width: 0;
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.hours-panel > .segmented {
+  justify-self: start;
+}
+.hours-totals p {
+  margin: 4px 0 0;
+}
+.hours-big {
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+.hours-big strong {
+  font-size: 28px;
+}
+.hours-bar {
+  height: 10px;
+  margin-top: 6px;
+  background: var(--rule);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.hours-bar i {
+  display: block;
+  height: 100%;
+  background: var(--pine);
+}
+.hours-unused {
+  color: var(--warn);
+}
+.hours-month-nav {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.hours-month-nav h3 {
+  margin: 0;
+}
+.hours-month-nav h3::first-letter {
+  text-transform: uppercase;
+}
+.hours-table-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+.hours-panel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.hours-panel th,
+.hours-panel td {
+  padding: 8px;
+  border-bottom: 1px solid var(--rule);
+  text-align: center;
+  white-space: nowrap;
+}
+.hours-panel th small {
+  display: block;
+  color: var(--muted);
+}
+.hours-panel tbody th {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.hours-panel thead th {
+  font-size: 12px;
+}
+.hours-panel td.short {
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-weight: 700;
+}
