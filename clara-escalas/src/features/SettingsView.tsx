@@ -1,3 +1,4 @@
+import { restAvoidAt } from "../domain/profileInsights";
 import WeeklyHoursFields from "../components/WeeklyHoursFields";
 import { liquidMinutes, shiftLabel } from "../domain/hours";
 import { useMemo, useRef, useState } from "react";
@@ -179,7 +180,14 @@ export default function SettingsView({
                 compensationWindowWeeks: settings.compensationWindowWeeks,
                 sundayRestWeeks: settings.sundayRestWeeks,
               }),
-              ruleChangeFor(draft, rule, effective, anchor, ruleEmployees),
+              ruleChangeFor(
+                draft,
+                rule,
+                effective,
+                anchor,
+                ruleEmployees,
+                restAvoidAt(data, effective, rule.startingPositions),
+              ),
             )
           : tab === "costs"
             ? updateSettings(data, {

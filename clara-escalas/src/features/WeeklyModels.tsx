@@ -1,3 +1,4 @@
+import { restAvoidAt } from "../domain/profileInsights";
 import { useMemo, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import type { AppData, Model } from "../domain/types";
@@ -175,7 +176,14 @@ export default function WeeklyModels({
                     setPreview(
                       changeModel(
                         data,
-                        ruleChangeFor(draft, current, date, date, employees),
+                        ruleChangeFor(
+                          draft,
+                          current,
+                          date,
+                          date,
+                          employees,
+                          restAvoidAt(data, date, current.startingPositions),
+                        ),
                       ),
                     );
                     setError("");

@@ -1,4 +1,5 @@
 import { addDays, mondayOf, todayCivil } from "./dates";
+import type { RestAvoid } from "./restPlan";
 import { engineIndex, getHolidays, getWeek } from "./engine";
 import type { EngineIndex } from "./engine";
 import { liquidMinutes } from "./hours";
@@ -46,8 +47,8 @@ export function suggestionStart(
   return { lastRule, start };
 }
 
-/** Recurring unavailability in force on a Monday (same choice as the engine). */
-export function unavailableAt(data: AppData, monday: string) {
+/** Preferences in force on a Monday (same choice as the engine). */
+function preferencesAt(data: AppData, monday: string) {
   const versions = data.settings.availabilityVersions;
   const rows = versions
     ? [...versions]
@@ -56,9 +57,47 @@ export function unavailableAt(data: AppData, monday: string) {
     : monday >= (data.settings.planningEffectiveFrom ?? "0000-01-01")
       ? data.settings.planning?.preferences
       : undefined;
+  return rows ?? [];
+}
+
+/** Recurring unavailability in force on a Monday. */
+export function unavailableAt(data: AppData, monday: string) {
   return new Map(
-    (rows ?? []).map((row) => [row.employeeId, [...row.unavailableDays]]),
+    preferencesAt(data, monday).map((row) => [
+      row.employeeId,
+      [...row.unavailableDays],
+    ]),
   );
+}
+
+/** Unavailable and preferred days off of each rotation position. */
+export function restAvoidAt(
+  data: AppData,
+  monday: string,
+  positions: Record<string, number>,
+): (RestAvoid | undefined)[] {
+  const avoid: (RestAvoid | undefined)[] = Array.from(
+    { length: Object.keys(positions).length },
+    () => undefined,
+  );
+  const unavailable = unavailableAt(data, monday);
+  // Preferences are not versioned: the ones saved now apply.
+  const preferred = new Map(
+    (data.settings.planning?.preferences ?? []).map((row) => [
+      row.employeeId,
+      row.preferredOffDays,
+    ]),
+  );
+  for (const [employeeId, position] of Object.entries(positions)) {
+    const cannot = unavailable.get(employeeId);
+    const rather = preferred.get(employeeId);
+    if (cannot?.length || rather?.length)
+      avoid[position] = {
+        unavailableDays: cannot ?? [],
+        preferredOffDays: [...(rather ?? [])],
+      };
+  }
+  return avoid;
 }
 
 /** Holidays of the years a period touches: closed, open and their eves. */

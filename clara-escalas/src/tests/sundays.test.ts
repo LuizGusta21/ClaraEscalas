@@ -139,7 +139,7 @@ describe("domingos: sugestão do jeito de folgar", () => {
     const rotating = evaluateRestChoice(ALL, 6, 7, {
       rhythm: "rotating",
       everyWeeks: 1,
-      weekendDays: [6],
+      weekendDays: [6], keepLoad: false,
     })!;
     expect(sundayRunAllowed(rotating.sundayRun, 3)).toBe(false);
     const suggestion = recommendRestChoice({

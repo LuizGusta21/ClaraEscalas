@@ -12,6 +12,7 @@ import {
   buildRestPlan,
   planCoverage,
   validateRestPlan,
+  withKeptLoad,
   type RestPlanDraft,
 } from "./restPlan";
 import { validateSundayRule } from "./sundayRules";
@@ -36,6 +37,8 @@ export interface SetupRestInput {
   workDays?: number;
   /** Optional rest bitmasks per slot (agreed fixed rest days). */
   slots?: number[];
+  /** hybrid: swap weekday rests on the weekend turn ("Manter carga cheia"). */
+  keepLoad?: boolean;
 }
 
 export interface SetupInput {
@@ -116,7 +119,7 @@ export function setupRestPlan(
       : {}),
   };
   if (input.rest.slots) {
-    return validateRestPlan(
+    const agreed = validateRestPlan(
       {
         ...draft,
         ...(draft.weekendDays ? { weekendDays: draft.weekendDays } : {}),
@@ -124,9 +127,10 @@ export function setupRestPlan(
       },
       count,
     );
+    return input.rest.keepLoad ? withKeptLoad(agreed) : agreed;
   }
   return buildRestPlan(
-    draft,
+    { ...draft, keepLoad: input.rest.keepLoad },
     count,
     input.coverage ?? suggestedMinimums(openDays, workDays, count),
     [],

@@ -1,3 +1,4 @@
+import { restAvoidAt } from "./profileInsights";
 import {
   addDays,
   civilStamp,
@@ -36,6 +37,7 @@ import {
   maskOf,
   orderForRotation,
   validateRestPlan,
+  withKeptLoad,
 } from "./restPlan";
 import {
   cloneData,
@@ -417,13 +419,20 @@ export function changeTeam(
       agreed,
     );
     const slots = rows.map((row) => closed | maskOf(row));
-    version.restPlan = validateRestPlan(
+    const { turnSlots, ...kept } = plan;
+    const redistributed = validateRestPlan(
       {
-        ...plan,
+        ...kept,
         slots: plan.rhythm === "rotating" ? orderForRotation(slots) : slots,
       },
       people.length,
     );
+    version.restPlan = turnSlots
+      ? withKeptLoad(
+          redistributed,
+          restAvoidAt(next, effectiveFrom, version.startingPositions),
+        )
+      : redistributed;
     version.coverage = minimums;
   } else {
     // Rotations 01/02 keep the manager's minimums too (capped at the new team

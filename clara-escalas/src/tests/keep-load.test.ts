@@ -10,6 +10,14 @@ import {
   withKeptLoad,
 } from "../domain/restPlan";
 import { createWorkspace } from "../domain/setup";
+import { addDays } from "../domain/dates";
+import { getWeek } from "../domain/engine";
+import { changeModel, changeTeam } from "../domain/mutations";
+import { publishWeek } from "../domain/publication";
+import { planSundayRun } from "../domain/sundayRules";
+import { restAvoidAt } from "../domain/profileInsights";
+import { draftFromVersion, ruleChangeFor } from "../features/rules/rulesDraft";
+import { sameRestChoice } from "../components/restChoice";
 import { validateData } from "../data/schema";
 import type { RestPlan } from "../domain/types";
 
@@ -209,5 +217,168 @@ describe("Manter carga cheia: validação", () => {
     );
     copy.modelVersions[0].restPlan.turnSlots = [0, 0];
     expect(() => validateData(copy)).toThrow();
+  });
+});
+
+const start = "2027-01-04";
+const shift = { start: "08:00", end: "17:00", breakMinutes: 60 };
+function team(keepLoad: boolean, count = 5) {
+  const data = createWorkspace({
+    companyName: "Loja",
+    names: Array.from({ length: count }, (_, i) => `Pessoa ${i + 1}`),
+    slotEmployees: Array.from({ length: count }, (_, i) => i),
+    mode: "5X2",
+    startDate: start,
+    weekdayShift: shift,
+    saturdayShift: shift,
+    dayShifts: Array.from({ length: 7 }, () => ({ ...shift })),
+    openDays: week,
+    rest: {
+      rhythm: "hybrid",
+      everyWeeks: 3,
+      weekendDays: [6],
+      workDays: 5,
+      keepLoad,
+    },
+    holidayScope: "national",
+  });
+  data.dismissedHolidays = data.holidays.map((holiday) => holiday.id);
+  return data;
+}
+const minutesOf = (data: ReturnType<typeof team>, monday: string) =>
+  Object.values(getWeek(data, monday).minutes);
+const positionZero = (data: ReturnType<typeof team>) =>
+  Object.entries(data.modelVersions[0].startingPositions).find(
+    ([, position]) => position === 0,
+  )![0];
+
+describe("Manter carga cheia: cadastro, regras e equipe", () => {
+  it("5 pessoas, 5×2, domingo a cada 3 semanas: 40 h em todas as semanas", () => {
+    const data = team(true);
+    for (let w = 0; w < 6; w++)
+      expect(minutesOf(data, addDays(start, w * 7))).toEqual(
+        Array(5).fill(2400),
+      );
+  });
+
+  it("sem a opção, a primeira semana tem 2 pessoas com 32 h", () => {
+    expect(
+      minutesOf(team(false), start).filter((m) => m === 1920),
+    ).toHaveLength(2);
+  });
+
+  it("não muda os domingos", () => {
+    expect(planSundayRun(team(true).modelVersions[0].restPlan!)).toBe(
+      planSundayRun(team(false).modelVersions[0].restPlan!),
+    );
+  });
+
+  it("mudar o tamanho da equipe recalcula a opção", () => {
+    const data = team(true);
+    const people = [
+      ...data.employees.map(({ id, name }) => ({ id, name })),
+      { id: "nova", name: "Pessoa nova" },
+    ];
+    const next = changeTeam(data, people, "2027-02-01");
+    expect(next.modelVersions.at(-1)!.restPlan!.turnSlots).toHaveLength(6);
+  });
+
+  it("indisponibilidade posterior no dia devolvido nunca é escalada", () => {
+    const data = team(true);
+    const id = positionZero(data);
+    const plan = data.modelVersions[0].restPlan!;
+    const day = keptLoadReport(plan)[0].gainedDays[0];
+    data.settings.availabilityVersions = [
+      {
+        effectiveFrom: start,
+        preferences: [{ employeeId: id, unavailableDays: [day] }],
+      },
+    ];
+    const result = getWeek(data, start);
+    expect(result.days[day].working).not.toContain(id);
+    expect(result.minutes[id]).toBe(1920);
+  });
+
+  it("restAvoidAt lê indisponibilidade e preferência pela posição", () => {
+    const data = team(false);
+    const id = positionZero(data);
+    data.settings.availabilityVersions = [
+      {
+        effectiveFrom: start,
+        preferences: [{ employeeId: id, unavailableDays: [1] }],
+      },
+    ];
+    data.settings.planning = {
+      preferences: [
+        { employeeId: id, unavailableDays: [], preferredOffDays: [2] },
+      ],
+    } as unknown as typeof data.settings.planning;
+    const avoid_ = restAvoidAt(
+      data,
+      start,
+      data.modelVersions[0].startingPositions,
+    );
+    expect(avoid_[0]).toEqual({ unavailableDays: [1], preferredOffDays: [2] });
+    expect(avoid_[1]).toBeUndefined();
+  });
+
+  it("ativar numa data futura preserva a semana publicada", () => {
+    const published = publishWeek(team(false), start);
+    const version = published.modelVersions[0];
+    const draft = draftFromVersion(version, published.employees);
+    expect(draft.rest.keepLoad).toBe(false);
+    draft.rest = { ...draft.rest, keepLoad: true };
+    const next = changeModel(
+      published,
+      ruleChangeFor(
+        draft,
+        version,
+        "2027-01-18",
+        "2027-01-18",
+        published.employees,
+      ),
+    );
+    expect(next.modelVersions.at(-1)!.restPlan!.turnSlots).toHaveLength(5);
+    expect(next.publications).toEqual(published.publications);
+    expect(getWeek(next, start)).toEqual(getWeek(published, start));
+    expect(minutesOf(next, "2027-01-18")).toEqual(Array(5).fill(2400));
+  });
+
+  it("rascunho sem mudanças preserva turnSlots; ligar a chave é mudança", () => {
+    const data = team(true);
+    const version = data.modelVersions[0];
+    const draft = draftFromVersion(version, data.employees);
+    const same = changeModel(
+      data,
+      ruleChangeFor(draft, version, "2027-01-18", "2027-01-18", data.employees),
+    );
+    expect(same.modelVersions.at(-1)!.restPlan!.turnSlots).toEqual(
+      version.restPlan!.turnSlots,
+    );
+    expect(
+      sameRestChoice(draft.rest, { ...draft.rest, keepLoad: false }),
+    ).toBe(false);
+  });
+
+  it("virada de regra que emenda mais de 6 dias mostra o alerta", () => {
+    const data = team(false);
+    const next = changeModel(data, {
+      mode: "5X2",
+      effectiveFrom: "2027-01-18",
+      anchorMonday: "2027-01-18",
+      coverage: Array(7).fill(1),
+      restPlan: {
+        openDays: week,
+        workDays: 5,
+        rhythm: "hybrid",
+        everyWeeks: 3,
+        weekendDays: [6],
+        slots: Array(5).fill(maskOf([3, 4])),
+        turnSlots: Array(5).fill(maskOf([4, 6])),
+      },
+    });
+    expect(
+      getWeek(next, "2027-01-18").issues.map((issue) => issue.code),
+    ).toContain("consecutive_days");
   });
 });

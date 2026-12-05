@@ -339,6 +339,7 @@ export default function OnboardingWizard({
             everyWeeks:
               activeRest.rhythm === "fixed" ? 1 : activeRest.everyWeeks,
             weekendDays: activeRest.weekendDays,
+            keepLoad: activeRest.keepLoad,
             workDays,
           },
         }

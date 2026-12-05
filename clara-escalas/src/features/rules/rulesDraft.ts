@@ -1,3 +1,4 @@
+import type { RestAvoid } from "../../domain/restPlan";
 import type {
   Employee,
   Model,
@@ -81,6 +82,7 @@ export function draftFromVersion(
           rhythm: plan.rhythm,
           everyWeeks: plan.everyWeeks,
           weekendDays: plan.weekendDays ?? [6],
+          keepLoad: Boolean(plan.turnSlots),
         }
       : DEFAULT_REST_CHOICE,
     agreements,
@@ -91,6 +93,7 @@ export function draftFromVersion(
 export function planForDraft(
   draft: RulesDraft,
   positions: Record<string, number>,
+  avoid: readonly (RestAvoid | undefined)[] = [],
 ): RestPlan | undefined {
   if (!isWeeklyModel(draft.mode)) return undefined;
   const count = Object.keys(positions).length;
@@ -105,12 +108,17 @@ export function planForDraft(
       rhythm: draft.rest.rhythm,
       everyWeeks: draft.rest.rhythm === "fixed" ? 1 : draft.rest.everyWeeks,
       ...(draft.rest.rhythm === "hybrid"
-        ? { weekendDays: draft.rest.weekendDays }
+        ? {
+            weekendDays: draft.rest.weekendDays,
+            keepLoad: draft.rest.keepLoad,
+          }
         : {}),
     },
     count,
     draft.schedule.coverage,
     agreed,
+    [],
+    avoid,
   );
 }
 
@@ -121,6 +129,7 @@ export function ruleChangeFor(
   effectiveFrom: string,
   anchorMonday: string,
   employees: Employee[],
+  avoid: readonly (RestAvoid | undefined)[] = [],
 ): RuleChange {
   const original = draftFromVersion(current, employees);
   const sundayClosed = !isWeeklyModel(draft.mode);
@@ -146,7 +155,7 @@ export function ruleChangeFor(
     dayShifts: draft.schedule.dayShifts,
     coverage,
     ...(isWeeklyModel(draft.mode) && restChanged
-      ? { restPlan: planForDraft(draft, current.startingPositions) }
+      ? { restPlan: planForDraft(draft, current.startingPositions, avoid) }
       : {}),
   };
 }

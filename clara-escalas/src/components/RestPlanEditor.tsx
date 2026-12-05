@@ -400,17 +400,17 @@ export function RestComparison({
       [
         "fixed-1",
         "Folgas fixas",
-        { rhythm: "fixed", everyWeeks: 1, weekendDays: [6] },
+        { rhythm: "fixed", everyWeeks: 1, weekendDays: [6], keepLoad: selected.keepLoad },
       ],
       [
         "rotating-1",
         "Giram toda semana",
-        { rhythm: "rotating", everyWeeks: 1, weekendDays: [6] },
+        { rhythm: "rotating", everyWeeks: 1, weekendDays: [6], keepLoad: selected.keepLoad },
       ],
       [
         "rotating-2",
         "Giram a cada 15 dias",
-        { rhythm: "rotating", everyWeeks: 2, weekendDays: [6] },
+        { rhythm: "rotating", everyWeeks: 2, weekendDays: [6], keepLoad: selected.keepLoad },
       ],
     ];
     if (hybridPossible)
@@ -419,6 +419,7 @@ export function RestComparison({
         `Fixa + revezamento a cada ${hybridWeeks} semanas`,
         {
           rhythm: "hybrid",
+          keepLoad: selected.keepLoad,
           everyWeeks: hybridWeeks,
           weekendDays:
             selected.rhythm === "hybrid"

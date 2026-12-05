@@ -10,11 +10,14 @@ export interface RestChoice {
   rhythm: RestRhythm;
   everyWeeks: number;
   weekendDays: number[];
+  /** hybrid: "Manter carga cheia". */
+  keepLoad: boolean;
 }
 export const DEFAULT_REST_CHOICE: RestChoice = {
   rhythm: "rotating",
   everyWeeks: 1,
   weekendDays: [6],
+  keepLoad: true,
 };
 
 export interface RestOutcome {
@@ -43,7 +46,7 @@ export function evaluateRestChoice(
         rhythm: choice.rhythm,
         everyWeeks: choice.rhythm === "fixed" ? 1 : choice.everyWeeks,
         ...(choice.rhythm === "hybrid"
-          ? { weekendDays: choice.weekendDays }
+          ? { weekendDays: choice.weekendDays, keepLoad: choice.keepLoad }
           : {}),
       },
       teamSize,
@@ -87,9 +90,9 @@ export function recommendRestChoice({
   const hybridWeeks = Math.min(4, Math.max(2, sundayRule || 3));
   const candidates: RestChoice[] = [
     DEFAULT_REST_CHOICE,
-    { rhythm: "rotating", everyWeeks: 2, weekendDays: [6] },
-    { rhythm: "hybrid", everyWeeks: hybridWeeks, weekendDays: [6] },
-    { rhythm: "fixed", everyWeeks: 1, weekendDays: [6] },
+    { ...DEFAULT_REST_CHOICE, everyWeeks: 2 },
+    { ...DEFAULT_REST_CHOICE, rhythm: "hybrid", everyWeeks: hybridWeeks },
+    { ...DEFAULT_REST_CHOICE, rhythm: "fixed" },
   ];
   // Lexicographic: Sunday rule, then runs of six days, then minimums, then order.
   const better = (a: number[], b: number[]) => {
@@ -125,7 +128,8 @@ export const sameRestChoice = (a: RestChoice, b: RestChoice) =>
   a.rhythm === b.rhythm &&
   (a.rhythm === "fixed" || a.everyWeeks === b.everyWeeks) &&
   (a.rhythm !== "hybrid" ||
-    a.weekendDays.join(",") === b.weekendDays.join(","));
+    (a.weekendDays.join(",") === b.weekendDays.join(",") &&
+      a.keepLoad === b.keepLoad));
 
 /** Everyday name of a rest choice, as shown in suggestions. */
 export function choiceLabel(choice: RestChoice): string {
