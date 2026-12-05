@@ -19,8 +19,7 @@ import {
   buildRestPlan,
   distributeRest,
   restQuotas,
-  type RestPlanDraft,
-} from "./restPlan";
+  type RestPlanDraft, daysOfMask, planRestMask } from "./restPlan";
 import { planSundayRun } from "./sundayRules";
 import type { CostSettings, RestRhythm, ShortfallPreference } from "./types";
 
@@ -64,6 +63,8 @@ export interface CoveragePerson {
   weeklyLimitMinutes?: number;
   /** Weekdays the person cannot work (recurring unavailability). */
   unavailable?: number[];
+  /** Weekdays the person prefers to rest. */
+  preferred?: number[];
 }
 export interface CoveragePolicyInput {
   whenShort?: ShortfallPreference;
@@ -113,6 +114,8 @@ export interface CoverageRestRule {
   rhythm: RestRhythm;
   everyWeeks: number;
   weekendDays?: number[];
+  /** hybrid: "Manter carga cheia". */
+  keepLoad?: boolean;
 }
 
 /**
@@ -146,6 +149,7 @@ export function ruleDraft(
       rhythm: "hybrid",
       everyWeeks: rule.everyWeeks,
       weekendDays: [...weekend],
+      ...(rule.keepLoad ? { keepLoad: true } : {}),
     };
   return rule.rhythm === "rotating"
     ? {
@@ -614,6 +618,24 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
       ? { days: draft.weekendDays ?? [6], everyWeeks: draft.everyWeeks }
       : null;
   };
+  /** The hybrid plan the rule change would build for a team of `count`. */
+  const hybridPlan = (count: number, days: number) =>
+    buildRestPlan(
+      ruleDraft(restRule, openDays, days),
+      count,
+      planNeed,
+      [],
+      priority,
+      Array.from({ length: count }, (_, position) => {
+        const person = input.people[position];
+        return person
+          ? {
+              unavailableDays: person.unavailable ?? [],
+              preferredOffDays: person.preferred ?? [],
+            }
+          : undefined;
+      }),
+    );
   /** Shortfall per weekday in each week of the best arrangement's cycle. */
   const bestWeeks = (count: number, days: number): number[][] => {
     const restLeft = Math.max(0, openDays.length - days);
@@ -629,6 +651,19 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
           restQuotas(openDays, restLeft, count, planNeed, priority),
         ),
       ];
+    if (restRule?.keepLoad) {
+      const plan = hybridPlan(count, days);
+      return Array.from({ length: turn.everyWeeks }, (_, week) => {
+        const masks = plan.slots.map((_, position) =>
+          planRestMask(plan, position, week),
+        );
+        return Array.from({ length: 7 }, (_, day) => {
+          if (!openDays.includes(day)) return 0;
+          const resting = masks.filter((mask) => mask & (1 << day)).length;
+          return Math.max(0, planNeed[day] - (count - resting));
+        });
+      });
+    }
     const fixed = shortfallOf(
       planBase,
       count,
@@ -961,6 +996,11 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
         [],
         priority,
       );
+      const plan = turn ? hybridPlan(n, days) : null;
+      // Position p has its first weekend turn in week p.
+      const turnRows = rows.map((row, position) =>
+        plan ? daysOfMask(planRestMask(plan, position, position)) : row,
+      );
       let units = 0;
       let money: number | null = 0;
       const people = input.people.map((person, index) => {
@@ -975,9 +1015,8 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
             weekHours(
               base,
               (day) =>
-                !rows[index].includes(day) &&
-                !unavailable[index].includes(day) &&
-                !(turnWeek && turn?.days.includes(day)),
+                !(turnWeek ? turnRows : rows)[index].includes(day) &&
+                !unavailable[index].includes(day),
             ),
             limit,
             input.dailyLimitMinutes,

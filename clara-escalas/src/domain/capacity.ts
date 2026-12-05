@@ -14,8 +14,15 @@ import {
   versionCycleLength,
   workDaysOf,
 } from "./rotation";
-import { distributeRest, restQuotas } from "./restPlan";
-import { unavailableAt } from "./profileInsights";
+import {
+  buildRestPlan,
+  distributeRest,
+  planRestMask,
+  restQuotas,
+  weekdayGains,
+} from "./restPlan";
+import { weekdayPriority } from "./segments";
+import { restAvoidAt, unavailableAt } from "./profileInsights";
 import {
   costSettings,
   employerCost,
@@ -166,6 +173,29 @@ export function diagnoseCapacity(
       if (positiveModulo(week - position, turn.everyWeeks) === 0) resting++;
     return resting;
   };
+  // "Manter carga cheia": weekdays given back on the turn count week by week,
+  // so the arrangement is built as the rule change would build it.
+  const keptPlan = (people: number) =>
+    plan?.turnSlots && turn
+      ? buildRestPlan(
+          {
+            openDays,
+            workDays: k,
+            rhythm: "hybrid",
+            everyWeeks: turn.everyWeeks,
+            weekendDays: turn.days,
+            keepLoad: true,
+          },
+          people,
+          planNeed,
+          [],
+          weekdayPriority(
+            data.settings.demandProfile,
+            data.settings.businessSegment,
+          ) ?? [],
+          restAvoidAt(data, monday, version.startingPositions).slice(0, people),
+        )
+      : null;
   let verifiedPeople: number | null = null;
   for (
     let people = mathMinimum;
@@ -174,13 +204,26 @@ export function diagnoseCapacity(
   ) {
     const rows = distributeRest(candidates, rest, people, planNeed);
     const worstTurn = turn ? Math.ceil(people / turn.everyWeeks) : 0;
-    const ok = openDays.every(
-      (day) =>
-        people -
-          rows.filter((row) => row.includes(day)).length -
-          (turn?.days.includes(day) ? worstTurn : 0) >=
-        planNeed[day],
-    );
+    const kept = keptPlan(people);
+    const ok = kept
+      ? Array.from({ length: kept.everyWeeks }, (_, week) => week).every(
+          (week) =>
+            openDays.every(
+              (day) =>
+                kept.slots.filter(
+                  (_, position) =>
+                    planRestMask(kept, position, week) & (1 << day),
+                ).length <=
+                people - planNeed[day],
+            ),
+        )
+      : openDays.every(
+          (day) =>
+            people -
+              rows.filter((row) => row.includes(day)).length -
+              (turn?.days.includes(day) ? worstTurn : 0) >=
+            planNeed[day],
+        );
     if (ok) {
       verifiedPeople = people;
       break;
@@ -219,6 +262,8 @@ export function diagnoseCapacity(
     verifiedPeople === null ? Math.max(mathMinimum, 60) : undefined;
   const quotas = restQuotas(candidates, rest, n, planNeed);
   const turnNow = onTurn(n, weekIndex);
+  const keptNow = keptPlan(n);
+  const gainsNow = keptNow ? weekdayGains(keptNow, weekIndex) : null;
   const days: CapacityDay[] = Array.from({ length: 7 }, (_, weekday) => {
     const open = openDays.includes(weekday);
     const working = employees.filter(
@@ -241,7 +286,8 @@ export function diagnoseCapacity(
         ? n -
           (quotas.get(weekday) ?? 0) -
           blocked[weekday] -
-          (turn?.days.includes(weekday) ? turnNow : 0)
+          (turn?.days.includes(weekday) ? turnNow : 0) +
+          (gainsNow?.[weekday] ?? 0)
         : 0,
       shiftMinutes: open ? liquidMinutes(shiftForWeekday(version, weekday)) : 0,
     };

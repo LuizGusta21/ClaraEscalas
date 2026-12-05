@@ -15,6 +15,7 @@ import {
   planLongestRun,
   planRestMask,
   validateRestPlan,
+  withKeptLoad,
 } from "./restPlan";
 import { planSundayRun, sundayRunAllowed } from "./sundayRules";
 import {
@@ -263,6 +264,19 @@ export function horizonOf(input: FitInput): HorizonDay[] {
   return days;
 }
 
+/** Recomputes "keep full load" after rest slots or the team change. */
+function rekeep(plan: RestPlan, people: readonly FitPerson[]): RestPlan {
+  return plan.turnSlots
+    ? withKeptLoad(
+        plan,
+        people.map((person) => ({
+          unavailableDays: person.unavailable,
+          preferredOffDays: person.preferred,
+        })),
+      )
+    : plan;
+}
+
 const unavailableOn = (person: FitPerson | undefined, weekday: number) =>
   person?.unavailable.includes(weekday) ?? false;
 
@@ -454,7 +468,7 @@ export function rebalanceSlots(
       const next = [...slots];
       next[option.position] =
         (slots[option.position] & ~(1 << option.from)) | (1 << option.to);
-      if (!keepsRules({ ...plan, slots: next })) {
+      if (!keepsRules(rekeep({ ...plan, slots: next }, input.people))) {
         rejected.add(option.key);
         continue;
       }
@@ -720,13 +734,16 @@ function planWithNewPerson(
     )
     .slice(0, rest);
   const slot = closedMaskOf(plan.openDays) | maskOf(restDays);
-  let next: RestPlan = { ...plan, slots: [...plan.slots, slot] };
+  let next: RestPlan = rekeep(
+    { ...plan, slots: [...plan.slots, slot] },
+    people,
+  );
   if (
     plan.rhythm === "rotating" &&
     planLongestRun(next) > Math.max(6, planLongestRun(plan))
   )
     next = { ...next, slots: orderForRotation(next.slots) };
-  return validateRestPlan(next, next.slots.length);
+  return validateRestPlan(rekeep(next, people), next.slots.length);
 }
 
 function moveList(
@@ -806,7 +823,10 @@ export function analyzeFit(input: FitInput): FitAnalysis {
   let rebalance: RebalanceResult | null = null;
   let best = plan;
   if (changed) {
-    const next = validateRestPlan({ ...plan, slots }, slots.length);
+    const next = validateRestPlan(
+      rekeep({ ...plan, slots }, people),
+      slots.length,
+    );
     const after = summarize(horizon, staffing(checked, next, people, horizon));
     if (after.shortDays < current.shortDays) {
       best = next;

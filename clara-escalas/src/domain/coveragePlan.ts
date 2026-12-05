@@ -1,3 +1,4 @@
+import { restAvoidAt } from "./profileInsights";
 import { addDays, weeksBetween } from "./dates";
 import { getLiveWeek } from "./engine";
 import { liquidMinutes } from "./hours";
@@ -81,6 +82,10 @@ export function coverageCaseFor(data: AppData, monday: string): CoverageCase {
           ? { weeklyLimitMinutes: Math.round(hours * 60) }
           : {}),
         unavailable: unavailable.get(employee.id) ?? [],
+        preferred:
+          data.settings.planning?.preferences.find(
+            (row) => row.employeeId === employee.id,
+          )?.preferredOffDays ?? [],
       };
     }),
     openDays,
@@ -125,6 +130,7 @@ export function coverageCaseFor(data: AppData, monday: string): CoverageCase {
       rhythm: rulePlan.rhythm,
       everyWeeks: rulePlan.everyWeeks,
       ...(rulePlan.weekendDays ? { weekendDays: [...rulePlan.weekendDays] } : {}),
+      ...(rulePlan.turnSlots ? { keepLoad: true } : {}),
     },
     ...(openDays.includes(6) ? { sundayRule: sundayRuleWeeks(data.settings) } : {}),
   };
@@ -168,7 +174,11 @@ export function moreDaysRuleChange(
     throw new Error("Escolha de 1 a 6 dias de trabalho, até os dias abertos.");
   // Same rhythm (the hybrid while it stays valid), the same draft the advice
   // evaluates; people who cannot work a weekday hold a place without covering.
-  const draft = ruleDraft(plan, openDays, workDays);
+  const draft = ruleDraft(
+    { ...plan, keepLoad: Boolean(plan.turnSlots) },
+    openDays,
+    workDays,
+  );
   const blocked = blockedOn(data, monday);
   const restPlan = buildRestPlan(
     draft,
@@ -181,6 +191,7 @@ export function moreDaysRuleChange(
       data.settings.demandProfile,
       data.settings.businessSegment,
     ) ?? [],
+    restAvoidAt(data, monday, version.startingPositions),
   );
   return {
     mode: modeFor(workDays),

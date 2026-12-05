@@ -14,6 +14,14 @@ import { addDays } from "../domain/dates";
 import { getWeek } from "../domain/engine";
 import { changeModel, changeTeam } from "../domain/mutations";
 import { publishWeek } from "../domain/publication";
+import { getLiveWeek } from "../domain/engine";
+import { diagnoseCapacity } from "../domain/capacity";
+import { adviseCoverageFor, moreDaysRuleChange, acceptedMinimums } from "../domain/coveragePlan";
+import { weekOvertime } from "../domain/overtime";
+import { analyzeFit } from "../domain/profileFit";
+import { fitInputFor } from "../domain/profileInsights";
+import { startingProfile } from "../domain/demandProfile";
+import type { Model } from "../domain/types";
 import { planSundayRun } from "../domain/sundayRules";
 import { restAvoidAt } from "../domain/profileInsights";
 import { draftFromVersion, ruleChangeFor } from "../features/rules/rulesDraft";
@@ -381,4 +389,158 @@ describe("Manter carga cheia: cadastro, regras e equipe", () => {
       getWeek(next, "2027-01-18").issues.map((issue) => issue.code),
     ).toContain("consecutive_days");
   });
+});
+
+function kept(
+  count: number,
+  workDays: 4 | 5,
+  need: number,
+  options: { openDays?: number[]; everyWeeks?: number; weekendDays?: number[]; blocked?: number } = {},
+) {
+  const openDays = options.openDays ?? week;
+  const data = createWorkspace({
+    companyName: "Loja",
+    names: Array.from({ length: count }, (_, i) => `Pessoa ${i + 1}`),
+    slotEmployees: Array.from({ length: count }, (_, i) => i),
+    mode: (workDays === 5 ? "5X2" : "4X3") as Model,
+    startDate: start,
+    weekdayShift: shift,
+    saturdayShift: shift,
+    dayShifts: Array.from({ length: 7 }, () => ({ ...shift })),
+    openDays,
+    rest: {
+      rhythm: "hybrid",
+      everyWeeks: options.everyWeeks ?? 3,
+      weekendDays: options.weekendDays ?? [6],
+      workDays,
+      keepLoad: true,
+    },
+    coverage: Array.from({ length: 7 }, (_, day) =>
+      openDays.includes(day) ? Math.min(count, need) : 0,
+    ),
+    contractWeeklyHours: 40,
+    holidayScope: "national",
+  });
+  data.dismissedHolidays = data.holidays.map((holiday) => holiday.id);
+  if (options.blocked !== undefined)
+    data.settings.availabilityVersions = [
+      {
+        effectiveFrom: start,
+        preferences: [{ employeeId: positionZero(data), unavailableDays: [options.blocked] }],
+      },
+    ];
+  return data;
+}
+const below = (data: ReturnType<typeof team>, from: string) => {
+  let count = 0;
+  for (let w = 0; w < 12; w++)
+    for (const day of getLiveWeek(data, addDays(from, w * 7)).days)
+      if (!day.closed && day.working.length < day.minimum) count++;
+  return count;
+};
+
+describe("Manter carga cheia: conselho, cartão e sugestões", () => {
+  it("cartão e conselho nunca discordam", () => {
+    let compared = 0;
+    for (const count of [2, 3, 4, 5, 7, 9])
+      for (const workDays of [4, 5] as const)
+        for (const openDays of [week, [1, 2, 3, 4, 5, 6]])
+          for (const everyWeeks of [2, 3])
+            for (const need of [1, Math.ceil(count / 2), count - 1, count])
+              for (const blocked of [undefined, 3, 6]) {
+                if (need < 1) continue;
+                const data = kept(count, workDays, need, { openDays, everyWeeks, blocked });
+                const diagnosis = diagnoseCapacity(data, start);
+                const advice = adviseCoverageFor(data, start);
+                const hire = advice.strategies.find((s) => s.kind === "hire");
+                const label = `${count} ${workDays} ${openDays.join("")} ${everyWeeks} ${need} ${blocked}`;
+                compared++;
+                if (diagnosis.noPlanWithin !== undefined) {
+                  expect(hire?.covers ?? false, label).toBe(false);
+                  continue;
+                }
+                expect(diagnosis.extraPeople, label).toBe(hire?.newPeople ?? 0);
+                if (hire) expect(hire.covers, label).toBe(true);
+              }
+    expect(compared).toBeGreaterThan(400);
+  }, 120_000);
+
+  it("cada opção aplicada pela ação real cumpre e mantém a carga cheia", () => {
+    let applied = 0;
+    for (const count of [2, 3, 5, 7])
+      for (const workDays of [4, 5] as const)
+        for (const need of [1, Math.ceil(count / 2), count - 1, count]) {
+          if (need < 1) continue;
+          const data = kept(count, workDays, need);
+          const from = addDays(start, 14);
+          for (const strategy of adviseCoverageFor(data, start).strategies) {
+            if (strategy.kind === "hire") {
+              expect(below(kept(count + strategy.newPeople, workDays, need), start)).toBe(0);
+              continue;
+            }
+            if (!["redistribute", "more-days", "fewer"].includes(strategy.kind)) continue;
+            const days = strategy.kind === "more-days" ? strategy.workDays! : workDays;
+            const coverage =
+              strategy.kind === "fewer"
+                ? acceptedMinimums(data, start, strategy.shortDays!)
+                : undefined;
+            const next = changeModel(data, moreDaysRuleChange(data, start, days, from, coverage));
+            const plan = next.modelVersions.at(-1)!.restPlan!;
+            if (plan.rhythm === "hybrid") expect(plan.turnSlots).toBeDefined();
+            expect(below(next, from), `${count} ${workDays} ${need} ${strategy.kind}`).toBe(0);
+            applied++;
+          }
+        }
+    expect(applied).toBeGreaterThan(10);
+  }, 120_000);
+
+  it("hora extra de “mais dias” bate com a escala aplicada", () => {
+    let compared = 0;
+    for (const count of [3, 4, 5, 6, 7])
+      for (let need = 2; need <= count; need++) {
+        const data = kept(count, 4, need);
+        const strategy = adviseCoverageFor(data, start).strategies.find((s) => s.kind === "more-days");
+        if (!strategy) continue;
+        const from = addDays(start, 21);
+        const next = changeModel(data, moreDaysRuleChange(data, start, strategy.workDays!, from));
+        const average = (source: ReturnType<typeof team>, monday: string) => {
+          const total: Record<string, number> = {};
+          for (let w = 0; w < 3; w++) {
+            const result = weekOvertime(getWeek(source, addDays(monday, w * 7)), source.settings);
+            for (const [id, row] of Object.entries(result))
+              total[id] = (total[id] ?? 0) + row.overtimeMinutes / 3;
+          }
+          return total;
+        };
+        const before = average(data, start);
+        const after = average(next, from);
+        const hours = Object.keys(after).reduce(
+          (sum, id) => sum + Math.max(0, after[id] - before[id]) / 60,
+          0,
+        );
+        expect(strategy.overtimeHoursPerWeek, `${count} ${need}`).toBeCloseTo(hours, 1);
+        compared++;
+      }
+    expect(compared).toBeGreaterThan(0);
+  });
+
+  it("sugestão de folgas e contratação simulada mantêm turnSlots válido", () => {
+    let rebalanced = 0;
+    for (const count of [3, 4, 5, 6])
+      for (const levels of [
+        [4, 1, 1, 1, 3, 4, 1],
+        [1, 1, 1, 4, 4, 4, 1],
+        [1, 4, 4, 1, 1, 3, 3],
+      ]) {
+        const data = kept(count, 5, 2);
+        data.settings.demandProfile = startingProfile(levels, week, "2026-12-05T12:00:00.000Z");
+        const input = fitInputFor(data, "2026-12-05")!;
+        const analysis = analyzeFit(input);
+        if (!analysis.rebalance) continue;
+        rebalanced++;
+        const plan = validateRestPlan(analysis.rebalance.plan, count);
+        expect(plan.turnSlots).toEqual(withKeptLoad(plan).turnSlots);
+      }
+    expect(rebalanced).toBeGreaterThan(0);
+  }, 120_000);
 });
