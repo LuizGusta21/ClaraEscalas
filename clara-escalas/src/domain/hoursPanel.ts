@@ -1,0 +1,143 @@
+/**
+ * Hours scheduled against contracted hours, per week and per month. Management
+ * information only: it never enters the team report or snapshots.
+ */
+import { addDays } from "./dates";
+import { engineIndex, getWeek } from "./engine";
+import type { AppData, Week } from "./types";
+
+export type ShortReason = "extra-rest" | "absence" | "holiday" | "short-shift";
+export interface PersonHours {
+  id: string;
+  name: string;
+  minutes: number;
+  /** Contracted minutes; null when the person has no weekly limit. */
+  limitMinutes: number | null;
+  unusedMinutes: number;
+  excessMinutes: number;
+  reasons: ShortReason[];
+}
+export interface HoursSummary {
+  /** Everyone. */
+  scheduledMinutes: number;
+  /** Only people with a weekly limit: what compares with the contracted. */
+  comparableMinutes: number;
+  /** null: nobody has a weekly limit. */
+  contractedMinutes: number | null;
+  unusedMinutes: number;
+  excessMinutes: number;
+  withoutLimit: number;
+  people: PersonHours[];
+}
+export interface MonthHours {
+  weeks: { monday: string; projection: boolean; summary: HoursSummary }[];
+  /** Weeks before the schedule starts are left out. */
+  total: HoursSummary;
+}
+
+function reasonsOf(week: Week, id: string): ShortReason[] {
+  const reasons: ShortReason[] = [];
+  const rhythm = week.restRhythm;
+  if (rhythm) {
+    const rests = week.days.filter(
+      (day) =>
+        rhythm.openDays.includes(day.weekday) &&
+        !day.closed &&
+        day.off.includes(id),
+    ).length;
+    if (rests > rhythm.openDays.length - rhythm.workDays)
+      reasons.push("extra-rest");
+  }
+  if (week.days.some((day) => !day.closed && day.unavailable.includes(id)))
+    reasons.push("absence");
+  if (week.days.some((day) => day.closed && day.holiday))
+    reasons.push("holiday");
+  return reasons.length ? reasons : ["short-shift"];
+}
+
+function summaryOf(people: PersonHours[]): HoursSummary {
+  const sum = (pick: (person: PersonHours) => number) =>
+    people.reduce((total, person) => total + pick(person), 0);
+  const limited = people.filter((person) => person.limitMinutes !== null);
+  return {
+    scheduledMinutes: sum((person) => person.minutes),
+    comparableMinutes: limited.reduce(
+      (total, person) => total + person.minutes,
+      0,
+    ),
+    contractedMinutes: limited.length
+      ? sum((person) => person.limitMinutes ?? 0)
+      : null,
+    unusedMinutes: sum((person) => person.unusedMinutes),
+    excessMinutes: sum((person) => person.excessMinutes),
+    withoutLimit: people.length - limited.length,
+    people,
+  };
+}
+
+export function weekHoursSummary(week: Week): HoursSummary {
+  return summaryOf(
+    week.employees.map((employee) => {
+      const minutes = week.minutes[employee.id] ?? 0;
+      const limit = week.weeklyLimits?.[employee.id];
+      const limitMinutes = limit ? Math.round(limit * 60) : null;
+      const unused =
+        limitMinutes === null ? 0 : Math.max(0, limitMinutes - minutes);
+      return {
+        id: employee.id,
+        name: employee.name,
+        minutes,
+        limitMinutes,
+        unusedMinutes: unused,
+        excessMinutes:
+          limitMinutes === null ? 0 : Math.max(0, minutes - limitMinutes),
+        reasons: unused > 0 ? reasonsOf(week, employee.id) : [],
+      };
+    }),
+  );
+}
+
+/** Mondays that fall inside a month written as "2026-12". */
+export function monthMondays(month: string): string[] {
+  const first = `${month}-01`;
+  const weekday = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const mondays: string[] = [];
+  for (
+    let monday = addDays(first, (7 - weekday) % 7);
+    monday.startsWith(month);
+    monday = addDays(monday, 7)
+  )
+    mondays.push(monday);
+  return mondays;
+}
+
+export function monthHoursSummary(data: AppData, month: string): MonthHours {
+  const index = engineIndex(data);
+  const start = data.modelVersions
+    .map((version) => version.effectiveFrom)
+    .sort()[0];
+  const weeks = monthMondays(month).map((monday) => ({
+    monday,
+    projection: monday < start,
+    summary: weekHoursSummary(getWeek(data, monday, index)),
+  }));
+  const people = new Map<string, PersonHours>();
+  for (const week of weeks) {
+    if (week.projection) continue;
+    for (const person of week.summary.people) {
+      const known = people.get(person.id);
+      if (!known) {
+        people.set(person.id, { ...person, reasons: [...person.reasons] });
+        continue;
+      }
+      known.name = person.name;
+      known.minutes += person.minutes;
+      if (person.limitMinutes !== null)
+        known.limitMinutes = (known.limitMinutes ?? 0) + person.limitMinutes;
+      known.unusedMinutes += person.unusedMinutes;
+      known.excessMinutes += person.excessMinutes;
+      known.reasons = [...new Set([...known.reasons, ...person.reasons])];
+    }
+  }
+  return { weeks, total: summaryOf([...people.values()]) };
+}
