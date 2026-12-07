@@ -19,7 +19,6 @@ import {
   distributeRest,
   planRestMask,
   restQuotas,
-  weekdayGains,
 } from "./restPlan";
 import { weekdayPriority } from "./segments";
 import { restAvoidAt, unavailableAt } from "./profileInsights";
@@ -263,7 +262,12 @@ export function diagnoseCapacity(
   const quotas = restQuotas(candidates, rest, n, planNeed);
   const turnNow = onTurn(n, weekIndex);
   const keptNow = keptPlan(n);
-  const gainsNow = keptNow ? weekdayGains(keptNow, weekIndex) : null;
+  // With "keep full load" the rests of a week come from that plan's own masks:
+  // mixing them with the quotas of another arrangement would count people twice.
+  const keptRests = (weekday: number, week: number) =>
+    keptNow!.slots.filter(
+      (_, position) => planRestMask(keptNow!, position, week) & (1 << weekday),
+    ).length;
   const days: CapacityDay[] = Array.from({ length: 7 }, (_, weekday) => {
     const open = openDays.includes(weekday);
     const working = employees.filter(
@@ -282,13 +286,14 @@ export function diagnoseCapacity(
       open,
       minimum: minimums[weekday],
       scheduled: open ? working : 0,
-      bestPossible: open
-        ? n -
-          (quotas.get(weekday) ?? 0) -
-          blocked[weekday] -
-          (turn?.days.includes(weekday) ? turnNow : 0) +
-          (gainsNow?.[weekday] ?? 0)
-        : 0,
+      bestPossible: !open
+        ? 0
+        : keptNow
+          ? Math.max(0, n - blocked[weekday] - keptRests(weekday, weekIndex))
+          : n -
+            (quotas.get(weekday) ?? 0) -
+            blocked[weekday] -
+            (turn?.days.includes(weekday) ? turnNow : 0),
       shiftMinutes: open ? liquidMinutes(shiftForWeekday(version, weekday)) : 0,
     };
   });
@@ -297,11 +302,18 @@ export function diagnoseCapacity(
   const worstTurnNow = turn ? Math.ceil(n / turn.everyWeeks) : 0;
   for (const weekday of openDays) {
     const onWeekend = Boolean(turn?.days.includes(weekday));
-    const working =
-      n -
-      (quotas.get(weekday) ?? 0) -
-      blocked[weekday] -
-      (onWeekend ? worstTurnNow : 0);
+    const working = keptNow
+      ? n -
+        blocked[weekday] -
+        Math.max(
+          ...Array.from({ length: keptNow.everyWeeks }, (_, week) =>
+            keptRests(weekday, week),
+          ),
+        )
+      : n -
+        (quotas.get(weekday) ?? 0) -
+        blocked[weekday] -
+        (onWeekend ? worstTurnNow : 0);
     const missing = minimums[weekday] - working;
     if (
       missing > 0 &&

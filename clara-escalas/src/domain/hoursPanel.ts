@@ -11,6 +11,8 @@ export interface PersonHours {
   id: string;
   name: string;
   minutes: number;
+  /** Minutes of the weeks that have a limit: what compares with it. */
+  comparableMinutes: number;
   /** Contracted minutes; null when the person has no weekly limit. */
   limitMinutes: number | null;
   unusedMinutes: number;
@@ -50,7 +52,13 @@ function reasonsOf(week: Week, id: string): ShortReason[] {
   }
   if (week.days.some((day) => !day.closed && day.unavailable.includes(id)))
     reasons.push("absence");
-  if (week.days.some((day) => day.closed && day.holiday))
+  // A holiday only explains the gap when it took a work day away: not when it
+  // fell on a rest day and the person still works the whole rhythm.
+  const worked = week.days.filter((day) => day.working.includes(id)).length;
+  if (
+    week.days.some((day) => day.closed && day.holiday) &&
+    (!rhythm || worked < rhythm.workDays)
+  )
     reasons.push("holiday");
   return reasons.length ? reasons : ["short-shift"];
 }
@@ -61,10 +69,7 @@ function summaryOf(people: PersonHours[]): HoursSummary {
   const limited = people.filter((person) => person.limitMinutes !== null);
   return {
     scheduledMinutes: sum((person) => person.minutes),
-    comparableMinutes: limited.reduce(
-      (total, person) => total + person.minutes,
-      0,
-    ),
+    comparableMinutes: sum((person) => person.comparableMinutes),
     contractedMinutes: limited.length
       ? sum((person) => person.limitMinutes ?? 0)
       : null,
@@ -87,6 +92,7 @@ export function weekHoursSummary(week: Week): HoursSummary {
         id: employee.id,
         name: employee.name,
         minutes,
+        comparableMinutes: limitMinutes === null ? 0 : minutes,
         limitMinutes,
         unusedMinutes: unused,
         excessMinutes:
@@ -132,6 +138,7 @@ export function monthHoursSummary(data: AppData, month: string): MonthHours {
       }
       known.name = person.name;
       known.minutes += person.minutes;
+      known.comparableMinutes += person.comparableMinutes;
       if (person.limitMinutes !== null)
         known.limitMinutes = (known.limitMinutes ?? 0) + person.limitMinutes;
       known.unusedMinutes += person.unusedMinutes;

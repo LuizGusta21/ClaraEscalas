@@ -171,7 +171,7 @@ export interface KeptLoadRow {
   /** Weekdays worked on the turn that were rest days before. */
   gainedDays: number[];
   /** Why the extra rest stays: runs over six, or only unavailable days left. */
-  reason?: "run" | "unavailable";
+  reason?: "run" | "unavailable" | "no-weekday-rest";
 }
 
 function combinations(days: readonly number[], size: number): number[][] {
@@ -198,7 +198,7 @@ function swapTurn(
   plan: RestPlan,
   slot: number,
   avoid?: RestAvoid,
-): { mask: number; gainedDays: number[]; reason?: "run" | "unavailable" } {
+): { mask: number; gainedDays: number[]; reason?: "run" | "unavailable" | "no-weekday-rest" } {
   const weekend = maskOf(plan.weekendDays ?? []);
   const extra = slot | weekend;
   const weekdayRests = daysOfMask(
@@ -236,7 +236,11 @@ function swapTurn(
     : {
         mask: extra,
         gainedDays: [],
-        reason: fits.length ? "unavailable" : "run",
+        reason: fits.length
+          ? "unavailable"
+          : weekdayRests.length < size
+            ? "no-weekday-rest"
+            : "run",
       };
 }
 

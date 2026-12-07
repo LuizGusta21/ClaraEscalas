@@ -106,7 +106,7 @@ export default function MonthTable({
                     {total
                       ? total.limitMinutes === null
                         ? hours(total.minutes)
-                        : `${hours(total.minutes)} de ${hours(total.limitMinutes)}`
+                        : `${hours(total.comparableMinutes)} de ${hours(total.limitMinutes)}`
                       : "—"}
                   </td>
                 </tr>

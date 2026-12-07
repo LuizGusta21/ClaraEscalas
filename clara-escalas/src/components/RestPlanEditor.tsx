@@ -282,7 +282,9 @@ export default function RestPlanEditor({
         {option(
           "hybrid",
           "Folga fixa + domingo revezado",
-          "Um dia útil fixo e, a cada 2, 3 ou 4 semanas, o domingo livre também.",
+          value.keepLoad
+            ? "Um dia útil fixo e, a cada 2, 3 ou 4 semanas, o domingo livre no lugar de uma folga."
+            : "Um dia útil fixo e, a cada 2, 3 ou 4 semanas, o domingo livre também.",
           Scale,
           !hybridPossible,
         )}
@@ -369,7 +371,7 @@ export default function RestPlanEditor({
           <p className="footnote">
             {value.keepLoad
               ? (keptLoadSummary(openDays, workDays, teamSize, value) ??
-                "Todos completam os dias de trabalho, sem passar de 6 dias seguidos.")
+                "Este ritmo permite completar os dias de trabalho sem passar de 6 dias seguidos.")
               : "Na semana do domingo livre, a pessoa mantém a folga do dia útil e ganha o domingo: ninguém emenda mais de 6 dias de trabalho."}
           </p>
         </div>

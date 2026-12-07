@@ -288,7 +288,9 @@ describe("Manter carga cheia: cadastro, regras e equipe", () => {
       { id: "nova", name: "Pessoa nova" },
     ];
     const next = changeTeam(data, people, "2027-02-01");
-    expect(next.modelVersions.at(-1)!.restPlan!.turnSlots).toHaveLength(6);
+    const rest = next.modelVersions.at(-1)!.restPlan!;
+    expect(rest.turnSlots).toHaveLength(6);
+    expect(rest.turnSlots).toEqual(withKeptLoad(rest).turnSlots);
   });
 
   it("indisponibilidade posterior no dia devolvido nunca é escalada", () => {
@@ -543,4 +545,57 @@ describe("Manter carga cheia: conselho, cartão e sugestões", () => {
       }
     expect(rebalanced).toBeGreaterThan(0);
   }, 120_000);
+});
+
+describe("Achados da revisão final", () => {
+  it("o cartão nunca conta mais gente num dia do que a equipe tem", () => {
+    for (const count of [3, 4, 5, 6, 7, 9])
+      for (const workDays of [4, 5])
+        for (const levels of [
+          [4, 1, 1, 1, 3, 4, 1],
+          [1, 1, 1, 4, 4, 4, 1],
+          [1, 4, 4, 1, 1, 3, 3],
+        ]) {
+          const names = Array.from({ length: count }, (_, i) => `P${i + 1}`);
+          const data = createWorkspace({
+            companyName: "Loja",
+            names,
+            slotEmployees: names.map((_, i) => i),
+            mode: (workDays === 5 ? "5X2" : "4X3") as Model,
+            startDate: "2027-01-04",
+            weekdayShift: { start: "08:00", end: "17:00", breakMinutes: 60 },
+            saturdayShift: { start: "08:00", end: "17:00", breakMinutes: 60 },
+            openDays: week,
+            rest: {
+              rhythm: "hybrid",
+              everyWeeks: 3,
+              weekendDays: [6],
+              workDays,
+              keepLoad: true,
+            },
+            coverage: week.map(() => 1),
+            contractWeeklyHours: 40,
+            holidayScope: "national",
+          });
+          data.settings.demandProfile = startingProfile(
+            levels,
+            week,
+            "2026-12-05T12:00:00.000Z",
+          );
+          for (let offset = 0; offset < 3; offset++)
+            for (const day of diagnoseCapacity(
+              data,
+              addDays("2027-01-04", offset * 7),
+            ).days)
+              expect(day.bestPossible).toBeLessThanOrEqual(count);
+        }
+  });
+
+  it("sem folga útil para trocar, o motivo não fala em 6 dias seguidos", () => {
+    const six = plan([[2]], { workDays: 4, weekendDays: [5, 6] });
+    expect(keptLoadReport(six)[0]).toMatchObject({
+      swapped: false,
+      reason: "no-weekday-rest",
+    });
+  });
 });

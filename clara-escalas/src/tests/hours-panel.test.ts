@@ -158,3 +158,36 @@ describe("Horas do mês", () => {
     );
   });
 });
+
+describe("Achados da revisão final", () => {
+  it("mês só compara horas das semanas que têm carga cadastrada", () => {
+    const data = team({ contractWeeklyHours: undefined });
+    let published = data;
+    for (const monday of ["2027-01-04", "2027-01-11"])
+      published = publishWeek(published, monday);
+    for (const employee of published.employees) employee.maxWeeklyHours = 40;
+    const { total } = monthHoursSummary(published, "2027-01");
+    expect(total.contractedMinutes).toBe(5 * 2 * 2400);
+    expect(total.comparableMinutes).toBeLessThanOrEqual(total.contractedMinutes!);
+    expect(total.comparableMinutes + total.unusedMinutes).toBe(
+      total.contractedMinutes! + total.excessMinutes,
+    );
+    for (const person of total.people)
+      expect(person.comparableMinutes).toBeLessThanOrEqual(person.limitMinutes!);
+  });
+
+  it("feriado em dia de folga não é apontado como motivo", () => {
+    const week = getWeek(
+      team({ weekdayShift: { start: "08:00", end: "16:20", breakMinutes: 60 } }),
+      start,
+    );
+    const person = week.employees.find(
+      (e) => week.days.filter((d) => d.working.includes(e.id)).length === 5,
+    )!;
+    const rest = week.days.find((d) => d.off.includes(person.id))!;
+    rest.closed = true;
+    rest.holiday = { name: "Feriado" } as unknown as NonNullable<typeof rest.holiday>;
+    const result = weekHoursSummary(week).people.find((p) => p.id === person.id)!;
+    expect(result.reasons).toEqual(["short-shift"]);
+  });
+});

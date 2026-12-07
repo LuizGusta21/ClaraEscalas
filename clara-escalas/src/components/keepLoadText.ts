@@ -4,4 +4,6 @@ import type { KeptLoadRow } from "../domain/restPlan";
 export const keepLoadReason = (reason: KeptLoadRow["reason"]) =>
   reason === "unavailable"
     ? "só sobraria um dia em que a pessoa não pode"
-    : "passaria de 6 dias seguidos";
+    : reason === "no-weekday-rest"
+      ? "não há folgas de dia útil suficientes para trocar"
+      : "passaria de 6 dias seguidos";
