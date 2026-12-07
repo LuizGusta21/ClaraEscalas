@@ -1,3 +1,4 @@
+import { standingShiftOn } from "./standingShifts";
 import { addDays, DAY_NAMES } from "./dates";
 import { scopedHolidayCatalog } from "./setup";
 import {
@@ -553,7 +554,11 @@ export function getLiveWeek(
           shiftOf: (id: string): Shift =>
             frozen
               ? shiftOfPerson(frozen, id)
-              : (adjusted?.person.get(id) ?? shift),
+              : (adjusted?.person.get(id) ??
+                (adjusted?.day || holiday?.operation === "special_hours"
+                  ? shift
+                  : (standingShiftOn(data.settings.standingShifts, id, date) ??
+                    shift))),
           dayOff: (id: string) =>
             frozen
               ? Boolean(frozen.dayOff?.includes(id))
@@ -602,8 +607,16 @@ export function getLiveWeek(
       : ids.filter((id) => !off.includes(id) && !unavailable.includes(id));
     const personShifts: Record<string, Shift> = {};
     for (const id of working) {
-      const individual = adjusted?.person.get(id);
-      if (individual) personShifts[id] = { ...individual };
+      // One-off hours first, then the person's own hours on ordinary days.
+      const individual =
+        adjusted?.person.get(id) ??
+        (adjusted?.day || holiday?.operation === "special_hours"
+          ? undefined
+          : standingShiftOn(data.settings.standingShifts, id, date));
+      if (individual && !sameShift(individual, shift))
+        personShifts[id] = { ...individual };
+      else if (adjusted?.person.has(id))
+        personShifts[id] = { ...adjusted.person.get(id)! };
     }
     const minimum = closed ? 0 : (version.coverage[weekday] ?? 0);
     const dayIssues: Issue[] = [];

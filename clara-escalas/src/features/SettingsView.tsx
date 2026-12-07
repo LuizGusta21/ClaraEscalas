@@ -61,6 +61,7 @@ import {
 import { fmt, hours, shortDays } from "../components/format";
 import { MIN_TEAM, MAX_TEAM } from "../domain/rotation";
 import DeviceHelp from "../components/DeviceHelp";
+import PersonSchedules from "./team/PersonSchedules";
 
 interface Props {
   data: AppData;
@@ -464,6 +465,7 @@ export default function SettingsView({
               Identificar estes dados como demonstração
             </label>
           </section>
+          <PersonSchedules data={data} onSave={onSave} />
         </div>
       )}
       {tab === "rules" && (

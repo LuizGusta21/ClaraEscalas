@@ -84,9 +84,14 @@ function summaryOf(people: PersonHours[]): HoursSummary {
   };
 }
 
-export function weekHoursSummary(week: Week): HoursSummary {
+/** `only` limits the summary to those people (a team filter). */
+export function weekHoursSummary(
+  week: Week,
+  only?: ReadonlySet<string>,
+): HoursSummary {
+  const people = week.employees.filter((e) => !only || only.has(e.id));
   return summaryOf(
-    week.employees.map((employee) => {
+    people.map((employee) => {
       const minutes = week.minutes[employee.id] ?? 0;
       const limit = week.weeklyLimits?.[employee.id];
       const limitMinutes = limit ? Math.round(limit * 60) : null;
@@ -121,7 +126,11 @@ export function monthMondays(month: string): string[] {
   return mondays;
 }
 
-export function monthHoursSummary(data: AppData, month: string): MonthHours {
+export function monthHoursSummary(
+  data: AppData,
+  month: string,
+  only?: ReadonlySet<string>,
+): MonthHours {
   const index = engineIndex(data);
   const start = data.modelVersions
     .map((version) => version.effectiveFrom)
@@ -129,7 +138,7 @@ export function monthHoursSummary(data: AppData, month: string): MonthHours {
   const weeks = monthMondays(month).map((monday) => ({
     monday,
     projection: monday < start,
-    summary: weekHoursSummary(getWeek(data, monday, index)),
+    summary: weekHoursSummary(getWeek(data, monday, index), only),
   }));
   const people = new Map<string, PersonHours>();
   for (const week of weeks) {

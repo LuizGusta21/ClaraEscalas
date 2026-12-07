@@ -16,6 +16,8 @@ export interface Employee {
   active: boolean;
   createdAt: string;
   maxWeeklyHours?: number;
+  /** Free label that groups people on screen. */
+  team?: string;
 }
 export interface Shift {
   start: string;
@@ -260,7 +262,14 @@ export interface StaffingPolicy {
   partTimeOk: boolean;
   updatedAt: string;
 }
+/** A person's own usual hours from a Monday on; null = back to the unit's. */
+export interface StandingShift {
+  employeeId: string;
+  effectiveFrom: string;
+  shift: Shift | null;
+}
 export interface AppSettings {
+  standingShifts?: StandingShift[];
   experienceLevel?: "essential" | "guided" | "complete";
   /** Net hours per day after which planned hours count as overtime. */
   dailyHoursLimit?: number;

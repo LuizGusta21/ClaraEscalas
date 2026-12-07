@@ -554,6 +554,9 @@ export function updateSettings(
 ): AppData {
   const next = cloneData(data);
   next.settings = { ...next.settings, ...settings, timezone: "America/Bahia" };
+  // Dated hours have their own action: a form opened earlier must not drop them.
+  if (data.settings.standingShifts)
+    next.settings.standingShifts = structuredClone(data.settings.standingShifts);
   if (
     !next.settings.companyName.trim() ||
     next.settings.companyName.length > 200

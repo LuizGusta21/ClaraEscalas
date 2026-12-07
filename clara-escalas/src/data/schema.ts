@@ -119,6 +119,7 @@ const employee = z.object({
   active: z.boolean(),
   createdAt: timestamp,
   maxWeeklyHours: z.number().positive().max(168).optional(),
+  team: z.string().trim().min(1).max(40).optional(),
 });
 const employees = z
   .array(employee)
@@ -677,6 +678,16 @@ export const appDataSchema = z
       costs: costsSchema.optional(),
       planning: planningSettingsSchema.optional(),
       planningEffectiveFrom: civilDate.optional(),
+      standingShifts: z
+        .array(
+          z.object({
+            employeeId: id,
+            effectiveFrom: monday,
+            shift: shift.nullable(),
+          }),
+        )
+        .max(10000)
+        .optional(),
       availabilityVersions: z
         .array(
           z.object({
@@ -817,6 +828,10 @@ export const appDataSchema = z
       if (list) list.push(entry);
       else eventsById.set(entry.id, [entry]);
     }
+    if (
+      value.settings.standingShifts?.some((row) => !ids.has(row.employeeId))
+    )
+      fail("Jornada de colaborador inexistente.");
     for (const item of value.events) {
       if (item.kind === "absence" && !ids.has(item.employeeId))
         fail("Ausência de colaborador inexistente.");
@@ -1029,6 +1044,13 @@ export const appDataSchema = z
           day.personShifts ?? {},
         ))
           if (
+            !value.settings.standingShifts?.some(
+              (row) =>
+                row.employeeId === person &&
+                row.effectiveFrom <= day.date &&
+                row.shift !== null &&
+                sameShift(row.shift, personShift),
+            ) &&
             !decided.some(
               (event) =>
                 event.kind === "shift" &&

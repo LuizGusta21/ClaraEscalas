@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   weekHoursSummary,
   type HoursSummary,
@@ -96,7 +96,22 @@ export default function HoursPanel({
   onWeek: (monday: string) => void;
   onTeam: () => void;
 }) {
-  const summary = useMemo(() => weekHoursSummary(week), [week]);
+  const [team, setTeam] = useState("");
+  const teams = [
+    ...new Set(
+      data.employees.flatMap((e) => (e.active && e.team ? [e.team] : [])),
+    ),
+  ].sort();
+  const only = useMemo(
+    () =>
+      team
+        ? new Set(
+            data.employees.filter((e) => e.team === team).map((e) => e.id),
+          )
+        : undefined,
+    [data.employees, team],
+  );
+  const summary = useMemo(() => weekHoursSummary(week, only), [week, only]);
   return (
     <section className="hours-panel" aria-label="Horas da equipe">
       <div className="segmented" role="group" aria-label="Período">
@@ -117,11 +132,23 @@ export default function HoursPanel({
           </button>
         ))}
       </div>
+      {teams.length > 0 && (
+        <label className="hours-team">
+          Equipe
+          <select value={team} onChange={(e) => setTeam(e.target.value)}>
+            <option value="">Todas</option>
+            {teams.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+      )}
       {period === "week" ? (
         <HoursTotals summary={summary} period="week" onTeam={onTeam} />
       ) : (
         <MonthTable
           data={data}
+          only={only}
           initialMonth={week.monday.slice(0, 7)}
           onTeam={onTeam}
           onWeek={(monday) => {

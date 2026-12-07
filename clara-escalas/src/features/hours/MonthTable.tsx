@@ -18,17 +18,22 @@ const shortDate = (date: string) =>
 /** Person × week, whole weeks that start in the month. */
 export default function MonthTable({
   data,
+  only,
   initialMonth,
   onWeek,
   onTeam,
 }: {
   data: AppData;
+  only?: ReadonlySet<string>;
   initialMonth: string;
   onWeek: (monday: string) => void;
   onTeam: () => void;
 }) {
   const [month, setMonth] = useState(initialMonth);
-  const result = useMemo(() => monthHoursSummary(data, month), [data, month]);
+  const result = useMemo(
+    () => monthHoursSummary(data, month, only),
+    [data, month, only],
+  );
   // Everyone who appears in any week, projections included.
   const people = new Map<string, string>();
   for (const week of result.weeks)

@@ -85,3 +85,11 @@
   color: var(--ink);
   font-weight: 700;
 }
+.hours-team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hours-team select {
+  width: auto;
+}
