@@ -550,7 +550,7 @@ artifacts/, dist/, node_modules/, test-results/ e playwright-report/ são ignora
 
 ### 2.7 (07/12/2026)
 
-lint aprovado; 490 testes; build aprovado; 95 cenários no build de produção, com 90 aprovados e 5 de upgrade.spec.ts reprovados por dependerem da data (falham também sem a mudança; passam com o relógio em 18/11/2026). Detalhes em VALIDACAO.md.
+lint aprovado; 494 testes; build aprovado; 95 cenários aprovados no build de produção (em blocos, por falta de memória na máquina). Revisão independente: achados importantes corrigidos. Detalhes em VALIDACAO.md.
 
 ## 10. Limitações e recursos futuros
 
@@ -558,7 +558,7 @@ Ainda não entregues:
 
 - (2.7) Carga cheia não cabe no 6×1 nem no 5×2 com fim de semana inteiro. A virada entre a regra antiga e a nova ainda pode emendar mais de 6 dias; o alerta da escala aparece. Preferências de folga não têm vigência.
 - Folga avulsa com compensação, jornada e turno permanentes por pessoa, equipes com regras próprias e filtro por equipe, dimensionamento e cadastro redesenhados: itens 2 a 5 pedidos em 05/12/2026.
-- upgrade.spec.ts depende da data do computador.
+- (2.7, menores adiados da revisão) Nenhum aviso quando uma indisponibilidade nova anula a troca já salva; salvar a regra de novo escolhe outro dia. “Mais dias” lê indisponibilidade na semana vista, não na data de início. Imports circulares inofensivos (mutations/profileInsights, HoursPanel/MonthTable).
 
 - Escala nominal automática com horário-base permanente diferente por pessoa, competências, contratos e indisponibilidades conciliados. A 2.1 tem horário por dia para a equipe e ajustes pontuais por pessoa/data.
 - Mínimo de pessoas por faixa horária na escala nominal; hoje o mínimo é por dia.
@@ -639,14 +639,14 @@ Próximos passos sugeridos para o movimento: aprender o perfil com os registros 
 | 28/11/2026 | CLARA 2.3: domingo destravado, regra de domingo livre, sugestão de folgas, quadro do domingo, análise de domingos; identidade “folhinha” (paleta, Archivo, marca, ícones, títulos diretos, cadastro com folhinha ao vivo) | 365 testes; 64 cenários em produção; equivalência repetida; logs v23-*.log |
 | 28/11/2026 | CLARA 2.4: questionário de movimento, página Sugestões (folgas nos dias cheios, semanas que pedem reforço, hora extra × contratar × temporário, férias), cálculo de 52 semanas em Web Worker, marcas de dia e sugestão única na semana, guia rápido e primeiros passos | 405 testes; 71 cenários em produção; equivalência repetida; logs v24-*.log |
 | 29/11/2026 | CLARA 2.5: pergunta obrigatória do mínimo; conselho de cobertura (hora extra por fluxo de custo mínimo, folguista, mais dias, contratar, menos gente, reorganizar) com custos, cuidados e ações confirmadas; encargos e reflexo; questionário de sete perguntas com ramos e preferência; pacotes liberados no teste; correções na folga híbrida, na única folga da semana e na regra de domingo | 436 testes; 74 cenários em produção; equivalência repetida; logs v25-*.log |
-| 05 a 07/12/2026 | CLARA 2.7: manter carga cheia e painel de horas semana/mês; projeto passou a ter Git com remoto no GitHub | 490 testes; 90 de 95 cenários em produção (5 presos à data) |
+| 05 a 07/12/2026 | CLARA 2.7: manter carga cheia e painel de horas semana/mês; projeto passou a ter Git com remoto no GitHub | 494 testes; 95 cenários em produção |
 | 30/11 a 01/12/2026 | CLARA 2.6: validação ampla como equipe de teste (14 bases × 10 telas em computador e celular, 18 cadastros pela interface, contraste nos dois temas, 7.392 combinações) e correções: semana anterior ao início, cartão da semana igual ao conselho (domingo livre e indisponibilidades), sem promessa impossível de contratar, mínimos mantidos ao trocar regime e equipe, campo numérico, desfazer um ajuste específico, ausência no dia de folga uma vez, “Autorizar esta semana com menos gente”, relatório legível no tema escuro, contraste AA, data local à noite, textos de custo e plurais | 447 testes; 82 cenários em produção; equipe de teste no build final; equivalência repetida; logs v26-*.log |
 
 ### Registro de trabalho interrompido
 
 Preencha quando necessário: data; pedido atual; concluído; arquivos alterados; verificações e resultados; pendências; bloqueio real; próxima ação; mudanças externas realizadas. Se não houver tarefa parcial, registre isso explicitamente.
 
-07/12/2026 (2.7): implementação concluída na branch feat/carga-cheia-painel-horas (enviada ao GitHub; main ainda sem a mudança). Pendente: decisão do usuário sobre juntar à main.
+07/12/2026 (2.7): nenhuma tarefa parcial; branch feat/carga-cheia-painel-horas juntada à main depois da revisão. O usuário pediu para seguir com os itens 2 a 5 sem novas perguntas.
 
 01/12/2026 (2.6): nenhuma tarefa parcial. A rodada foi concluída com lint, tipos, testes, build, E2E (desenvolvimento e produção), equipe de teste exploratória no build final, provas de equivalência, medição e auditoria registrados na seção 9.
 

@@ -7,12 +7,14 @@ Windows, Node.js 24.14.1, npm 11.11.0. Registros locais fora do Git.
 | Verificação | Resultado |
 | --- | --- |
 | Análise estática | `npm run lint` sem erros |
-| Regras e integração | **490 testes aprovados**, 26 arquivos (43 novos em `keep-load.test.ts` e `hours-panel.test.ts`) |
-| Compilação e PWA | `npm run build` aprovado; 70 recursos, 1.434,71 KiB de cache previsto |
-| Navegador, build de produção | 95 cenários em três blocos: **90 aprovados e 5 reprovados** por data (abaixo) |
+| Regras e integração | **494 testes aprovados**, 26 arquivos (`keep-load.test.ts` e `hours-panel.test.ts` são novos) |
+| Compilação e PWA | `npm run build` aprovado; 70 recursos, 1.435,02 KiB de cache previsto |
+| Navegador, build de produção | **95 cenários aprovados**, em blocos |
 | Navegador, servidor de desenvolvimento | bateria completa **não executada** (interrompida por falta de memória no 5º de 95); só os arquivos novos |
 
-**5 cenários presos à data (anteriores a esta versão).** E15–E18 e E22, em `upgrade.spec.ts`, esperam que “hoje” seja em novembro de 2026. Falham do mesmo jeito na `main` sem estas mudanças. Com o relógio do navegador fixado em 18/11/2026 antes de abrir o app, o arquivo passou 8/8. O arquivo não foi alterado.
+**Testes presos à data (corrigidos).** E15–E18 e E22, em `upgrade.spec.ts`, dependiam de “hoje” ser novembro de 2026 e falhavam também sem a mudança; o relógio do navegador agora é fixado em 18/11/2026.
+
+**Revisão independente da branch.** Nenhum achado crítico; dois importantes corrigidos com teste (total do mês misturava semanas sem carga cadastrada; o cartão de capacidade podia contar mais gente que a equipe) e quatro menores de texto e teste. `npm audit fix` zerou os alertas.
 
 **Invariante 20.** Os scripts de equivalência de `artifacts/` não vêm neste pacote. Evidência substituta: sem `turnSlots`, o plano de folgas segue o cálculo anterior (testes antigos inalterados no resultado) e a semana publicada permanece idêntica depois de ativar a opção.
 
