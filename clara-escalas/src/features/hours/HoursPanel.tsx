@@ -13,6 +13,7 @@ import "./hours.css";
 export type HoursPeriod = "week" | "month";
 
 const REASONS: Record<ShortReason, string> = {
+  "day-off": "folga avulsa",
   "extra-rest": "folga extra",
   absence: "ausência",
   holiday: "feriado",

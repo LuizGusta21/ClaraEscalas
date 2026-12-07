@@ -30,6 +30,13 @@ export interface ExtraDutyInput {
   date: string;
   employeeId: string;
 }
+export interface DayOffInput {
+  date: string;
+  employeeId: string;
+  coverId?: string;
+  compensateDate?: string;
+  reason?: string;
+}
 export interface PersonImpact {
   employeeId: string;
   name: string;
@@ -41,7 +48,7 @@ export interface PersonImpact {
   afterOvertime: number;
 }
 export interface DayChangePreview {
-  kind: "shift" | "extra";
+  kind: "shift" | "extra" | "dayoff";
   monday: string;
   before: Week;
   after: Week;
@@ -53,6 +60,7 @@ export interface DayChangePreview {
   source: PreviewSource;
   shiftInput?: ShiftChangeInput;
   extraInputs?: ExtraDutyInput[];
+  dayOffInput?: DayOffInput;
 }
 
 function publishedIssue(data: AppData, monday: string): Issue[] {
@@ -71,7 +79,8 @@ function dayLabel(week: Week, weekday: number, employeeId: string): string {
   const day = week.days[weekday];
   if (day.closed) return "Unidade fechada";
   if (day.unavailable.includes(employeeId)) return "Ausente";
-  if (!day.working.includes(employeeId)) return "Folga";
+  if (!day.working.includes(employeeId))
+    return day.dayOff?.includes(employeeId) ? "Folga avulsa" : "Folga";
   return `${shiftLabel(shiftOfPerson(day, employeeId))}${day.extra?.includes(employeeId) ? " · chamada extra" : ""}`;
 }
 function restWarnings(week: Week, ids: string[]): Issue[] {
@@ -383,6 +392,146 @@ export function applyExtraDuties(
     `Chamada extra registrada: ${names}.`,
     undefined,
     inputs,
+  );
+  return next;
+}
+
+/** Preview a one-off day off, with optional cover and compensation. */
+export function previewDayOff(
+  data: AppData,
+  input: DayOffInput,
+): DayChangePreview {
+  const { date, employeeId, coverId, compensateDate } = input;
+  if (!isCivilDate(date)) throw new Error("Escolha uma data válida.");
+  const monday = mondayOf(date);
+  const before = getLiveWeek(data, monday);
+  const weekday = before.days.findIndex((day) => day.date === date);
+  const day = before.days[weekday];
+  if (!before.employees.some((e) => e.id === employeeId))
+    throw new Error("Selecione uma pessoa da equipe desta semana.");
+  const issues: Issue[] = [...publishedIssue(data, monday)];
+  const refuse = (code: string, message: string) =>
+    issues.push({ code, severity: "error", date, message });
+  if (!day.working.includes(employeeId))
+    refuse("not_working", "Esta pessoa não trabalha neste dia.");
+  if (
+    coverId !== undefined &&
+    (coverId === employeeId || !day.off.includes(coverId))
+  )
+    refuse(
+      "invalid_cover",
+      "Quem cobre precisa ser outra pessoa que esteja de folga neste dia.",
+    );
+  const weekdays = [weekday];
+  if (compensateDate !== undefined) {
+    const index = before.days.findIndex((d) => d.date === compensateDate);
+    const other = before.days[index];
+    if (
+      index === weekday ||
+      !other ||
+      other.closed ||
+      !other.off.includes(employeeId)
+    )
+      refuse(
+        "invalid_compensation",
+        "Compense em um dia de folga da própria pessoa, na mesma semana.",
+      );
+    else weekdays.push(index);
+  }
+  const simulated: AppData = {
+    ...data,
+    events: [
+      ...data.events,
+      {
+        id: "preview-dayoff",
+        kind: "dayoff",
+        date,
+        employeeId,
+        ...(coverId ? { coverId } : {}),
+        ...(compensateDate ? { compensateDate } : {}),
+        createdAt: "",
+        reason: "",
+      },
+    ],
+  };
+  const after = getLiveWeek(simulated, monday);
+  const ids = coverId ? [employeeId, coverId] : [employeeId];
+  const newWarnings = newWarningsOf(
+    data,
+    simulated,
+    monday,
+    ids,
+    before,
+    after,
+  );
+  return {
+    kind: "dayoff",
+    monday,
+    before,
+    after,
+    // The day worked instead of the day off is a compensation, not overtime.
+    people: impacts(data, before, after, weekdays.sort(), ids).map((person) =>
+      compensateDate && person.employeeId === employeeId
+        ? {
+            ...person,
+            after: person.after.replace("chamada extra", "compensação"),
+          }
+        : person,
+    ),
+    newWarnings,
+    issues: [
+      ...issues,
+      ...newWarnings,
+      ...after.issues.filter((i) => i.code === "coverage"),
+    ],
+    blocked: issues.some((issue) => issue.severity === "error"),
+    source: previewSource(data, input),
+    dayOffInput: input,
+  };
+}
+
+export function applyDayOff(
+  data: AppData,
+  preview: DayChangePreview,
+  options: { acknowledgeWarnings?: boolean; overrideReason?: string } = {},
+): AppData {
+  const input = preview.dayOffInput;
+  if (!input) throw new Error("Prévia inválida.");
+  const fresh = previewDayOff(data, input);
+  if (!samePreviewSource(preview.source, data, input))
+    throw new Error("A escala mudou desde a prévia. Confira novamente.");
+  if (fresh.blocked)
+    throw new Error(
+      fresh.issues.find((issue) => issue.severity === "error")?.message ??
+        "Não foi possível registrar a folga.",
+    );
+  if (fresh.newWarnings.length && !options.acknowledgeWarnings)
+    throw new Error(
+      "Confirme que você viu os alertas de descanso e horas desta folga.",
+    );
+  const next = cloneData(data);
+  next.events.push({
+    id: newId(),
+    kind: "dayoff",
+    date: input.date,
+    employeeId: input.employeeId,
+    ...(input.coverId ? { coverId: input.coverId } : {}),
+    ...(input.compensateDate ? { compensateDate: input.compensateDate } : {}),
+    createdAt: now(),
+    reason: input.reason?.trim() || "Folga avulsa dada pelo gestor",
+  });
+  authorizeCoverage(
+    next,
+    [getLiveWeek(next, fresh.monday)],
+    options.overrideReason,
+  );
+  const nameOf = (id: string) => data.employees.find((e) => e.id === id)?.name;
+  audit(
+    next,
+    "day_off",
+    `Folga avulsa de ${nameOf(input.employeeId)} em ${formatDate(input.date)}${input.coverId ? `; ${nameOf(input.coverId)} cobre` : ""}${input.compensateDate ? `; compensa em ${formatDate(input.compensateDate)}` : ""}.`,
+    undefined,
+    input,
   );
   return next;
 }

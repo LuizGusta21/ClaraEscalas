@@ -616,7 +616,7 @@ export function updateSettings(
 export interface UndoPreview {
   eventId: string;
   /** What is undone, so the dialog explains it in its own words. */
-  kind: "swap" | "absence" | "shift" | "extra";
+  kind: "swap" | "absence" | "shift" | "extra" | "dayoff";
   description: string;
   before: Week[];
   after: Week[];
@@ -691,6 +691,8 @@ export function previewUndo(data: AppData, eventId?: string): UndoPreview {
           ? chosen
             ? `Desfazer ${absenceLabel(target.category)} de ${nameOf(target.employeeId)} (${formatDate(target.start)}${target.end !== target.start ? ` a ${formatDate(target.end)}` : ""})`
             : "Desfazer a última indisponibilidade"
+          : target.kind === "dayoff"
+            ? `Desfazer a folga avulsa de ${nameOf(target.employeeId)} em ${formatDate(target.date)}`
           : target.kind === "shift"
             ? `Desfazer a mudança de horário de ${formatDate(target.date)}${chosen && target.employeeId ? ` (${nameOf(target.employeeId)})` : ""}`
             : `Desfazer a chamada extra de ${formatDate(target.date)}${chosen ? ` (${nameOf(target.employeeId)})` : ""}`,

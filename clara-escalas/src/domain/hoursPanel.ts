@@ -6,7 +6,8 @@ import { addDays } from "./dates";
 import { engineIndex, getWeek } from "./engine";
 import type { AppData, Week } from "./types";
 
-export type ShortReason = "extra-rest" | "absence" | "holiday" | "short-shift";
+export type ShortReason =
+  "day-off" | "extra-rest" | "absence" | "holiday" | "short-shift";
 export interface PersonHours {
   id: string;
   name: string;
@@ -40,12 +41,15 @@ export interface MonthHours {
 function reasonsOf(week: Week, id: string): ShortReason[] {
   const reasons: ShortReason[] = [];
   const rhythm = week.restRhythm;
+  if (week.days.some((day) => day.dayOff?.includes(id)))
+    reasons.push("day-off");
   if (rhythm) {
     const rests = week.days.filter(
       (day) =>
         rhythm.openDays.includes(day.weekday) &&
         !day.closed &&
-        day.off.includes(id),
+        day.off.includes(id) &&
+        !day.dayOff?.includes(id),
     ).length;
     if (rests > rhythm.openDays.length - rhythm.workDays)
       reasons.push("extra-rest");

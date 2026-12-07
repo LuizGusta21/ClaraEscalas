@@ -96,7 +96,7 @@ export default function WeekMatrix({
                         : "work";
                   const own = shiftOfPerson(day, employee.id);
                   const extra = day.extra?.includes(employee.id);
-                  const label = `${employee.name}, ${day.label} ${fmt(day.date)}: ${state === "work" ? `${own.start}–${shiftEnd(own)}, ${own.breakMinutes} minutos de intervalo${extra ? ", chamada extra" : ""}` : state === "rest" ? "Folga" : state === "absent" ? "Ausente" : "Unidade fechada"}`;
+                  const label = `${employee.name}, ${day.label} ${fmt(day.date)}: ${state === "work" ? `${own.start}–${shiftEnd(own)}, ${own.breakMinutes} minutos de intervalo${extra ? ", chamada extra" : ""}` : state === "rest" ? (day.dayOff?.includes(employee.id) ? "Folga avulsa" : "Folga") : state === "absent" ? "Ausente" : "Unidade fechada"}`;
                   const content =
                     state === "work" ? (
                       <>

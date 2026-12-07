@@ -199,6 +199,7 @@ const scheduleDay = z
     shift,
     personShifts: z.record(id, shift).optional(),
     extra: peopleIds.optional(),
+    dayOff: peopleIds.optional(),
     minimum: z.number().int().min(0).max(MAX_TEAM),
     issues: z.array(issue),
   })
@@ -210,6 +211,7 @@ const scheduleDay = z
           !day.off.includes(person) && !day.unavailable.includes(person),
       ) &&
       (day.extra ?? []).every((person) => day.working.includes(person)) &&
+      (day.dayOff ?? []).every((person) => day.off.includes(person)) &&
       Object.keys(day.personShifts ?? {}).every((person) =>
         day.working.includes(person),
       ),
@@ -308,7 +310,17 @@ const week = z
         isRestDay(value.assignments[person], day.weekday),
       );
       const restingSet = new Set(resting);
-      const expectedOff = resting.filter((person) => !extraSet.has(person));
+      const dayOff = day.dayOff ?? [];
+      if (
+        dayOff.some(
+          (person) => restingSet.has(person) || unavailableSet.has(person),
+        )
+      )
+        fail("Folga avulsa em quem já folgava ou estava ausente.");
+      const expectedOff = [
+        ...resting.filter((person) => !extraSet.has(person)),
+        ...dayOff,
+      ];
       const offSet = new Set(expectedOff);
       const expectedWorking = day.closed
         ? []
@@ -508,6 +520,14 @@ const event = z.discriminatedUnion("kind", [
     kind: z.literal("extra"),
     date: civilDate,
     employeeId: id,
+  }),
+  z.object({
+    ...base,
+    kind: z.literal("dayoff"),
+    date: civilDate,
+    employeeId: id,
+    coverId: id.optional(),
+    compensateDate: civilDate.optional(),
   }),
 ]);
 const money = z.number().positive().max(10_000_000);
@@ -802,6 +822,14 @@ export const appDataSchema = z
         fail("Ausência de colaborador inexistente.");
       if (item.kind === "extra" && !ids.has(item.employeeId))
         fail("Chamada extra de colaborador inexistente.");
+      if (
+        item.kind === "dayoff" &&
+        (!ids.has(item.employeeId) ||
+          (item.coverId !== undefined &&
+            (!ids.has(item.coverId) || item.coverId === item.employeeId)) ||
+          item.compensateDate === item.date)
+      )
+        fail("Folga avulsa inválida.");
       if (item.kind === "shift" && item.employeeId && !ids.has(item.employeeId))
         fail("Horário de colaborador inexistente.");
       if (
@@ -863,9 +891,14 @@ export const appDataSchema = z
     const decidedByDate = new Map<string, (typeof value.events)[number][]>();
     for (const event of value.events)
       if ("date" in event && event.date !== undefined) {
-        const list = decidedByDate.get(event.date);
-        if (list) list.push(event);
-        else decidedByDate.set(event.date, [event]);
+        const dates = [event.date];
+        if (event.kind === "dayoff" && event.compensateDate)
+          dates.push(event.compensateDate);
+        for (const date of dates) {
+          const list = decidedByDate.get(date);
+          if (list) list.push(event);
+          else decidedByDate.set(date, [event]);
+        }
       }
     // Override decision contexts, parsed once instead of once per publication.
     const overrideContexts = new Map<string, unknown>();
@@ -1007,14 +1040,26 @@ export const appDataSchema = z
             fail("Horário individual publicado sem decisão registrada.");
         for (const person of day.extra ?? [])
           if (
+            !decided.some((event) =>
+              event.kind === "extra"
+                ? event.date === day.date && event.employeeId === person
+                : event.kind === "dayoff" &&
+                  ((event.date === day.date && event.coverId === person) ||
+                    (event.compensateDate === day.date &&
+                      event.employeeId === person)),
+            )
+          )
+            fail("Chamada extra publicada sem decisão registrada.");
+        for (const person of day.dayOff ?? [])
+          if (
             !decided.some(
               (event) =>
-                event.kind === "extra" &&
+                event.kind === "dayoff" &&
                 event.date === day.date &&
                 event.employeeId === person,
             )
           )
-            fail("Chamada extra publicada sem decisão registrada.");
+            fail("Folga avulsa publicada sem decisão registrada.");
       }
       if (
         publication.version > 1 &&

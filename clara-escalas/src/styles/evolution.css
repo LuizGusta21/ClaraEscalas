@@ -1155,3 +1155,7 @@ button.matrix-cell:hover {
   flex: 1 1 240px;
   margin: 0;
 }
+.quick-dayoff {
+  display: grid;
+  gap: 14px;
+}

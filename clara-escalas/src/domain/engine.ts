@@ -35,6 +35,7 @@ export interface DayAdjustments {
   day?: Shift;
   person: Map<string, Shift>;
   extra: Set<string>;
+  dayOff: Set<string>;
 }
 
 /**
@@ -235,7 +236,7 @@ export function adjustmentsByDate(data: AppData): Map<string, DayAdjustments> {
   const entry = (date: string) => {
     let value = result.get(date);
     if (!value) {
-      value = { person: new Map(), extra: new Set() };
+      value = { person: new Map(), extra: new Set(), dayOff: new Set() };
       result.set(date, value);
     }
     return value;
@@ -247,8 +248,23 @@ export function adjustmentsByDate(data: AppData): Map<string, DayAdjustments> {
       if (event.employeeId)
         entry(event.date).person.set(event.employeeId, event.shift);
       else entry(event.date).day = event.shift;
-    } else if (event.kind === "extra")
+    } else if (event.kind === "extra") {
       entry(event.date).extra.add(event.employeeId);
+      entry(event.date).dayOff.delete(event.employeeId);
+    } else if (event.kind === "dayoff") {
+      const day = entry(event.date);
+      day.dayOff.add(event.employeeId);
+      day.extra.delete(event.employeeId);
+      if (event.coverId) {
+        day.extra.add(event.coverId);
+        day.dayOff.delete(event.coverId);
+      }
+      if (event.compensateDate) {
+        const other = entry(event.compensateDate);
+        other.extra.add(event.employeeId);
+        other.dayOff.delete(event.employeeId);
+      }
+    }
   }
   return result;
 }
@@ -440,7 +456,7 @@ export function coverageAuthorizationFingerprint(
           ? event.steps.some((step) => step.monday === week.monday)
           : event.kind === "absence"
             ? event.start <= addDays(week.monday, 6) && event.end >= week.monday
-            : event.kind === "extra" &&
+            : (event.kind === "extra" || event.kind === "dayoff") &&
               event.date >= week.monday &&
               event.date <= addDays(week.monday, 6)),
     )
@@ -485,6 +501,7 @@ export function fingerprint(week: Week): string {
         ? { personShifts: day.personShifts }
         : {}),
       ...(day.extra?.length ? { extra: day.extra } : {}),
+      ...(day.dayOff?.length ? { dayOff: day.dayOff } : {}),
     })),
   });
 }
@@ -537,6 +554,10 @@ export function getLiveWeek(
             frozen
               ? shiftOfPerson(frozen, id)
               : (adjusted?.person.get(id) ?? shift),
+          dayOff: (id: string) =>
+            frozen
+              ? Boolean(frozen.dayOff?.includes(id))
+              : Boolean(adjusted?.dayOff.has(id)),
           extra: (id: string) =>
             frozen
               ? Boolean(frozen.extra?.includes(id))
@@ -564,7 +585,18 @@ export function getLiveWeek(
       : resting.filter(
           (id) => adjusted?.extra.has(id) && !unavailable.includes(id),
         );
-    const off = resting.filter((id) => !extra.includes(id));
+    const dayOff = closed
+      ? []
+      : ids.filter(
+          (id) =>
+            adjusted?.dayOff.has(id) &&
+            !resting.includes(id) &&
+            !unavailable.includes(id),
+        );
+    const off = [
+      ...resting.filter((id) => !extra.includes(id)),
+      ...dayOff,
+    ];
     const working = closed
       ? []
       : ids.filter((id) => !off.includes(id) && !unavailable.includes(id));
@@ -629,6 +661,7 @@ export function getLiveWeek(
       shift,
       ...(Object.keys(personShifts).length ? { personShifts } : {}),
       ...(extra.length ? { extra } : {}),
+      ...(dayOff.length ? { dayOff } : {}),
       minimum,
       issues: dayIssues,
     };
@@ -664,6 +697,7 @@ export function getLiveWeek(
         : Object.hasOwn(priorAssignments, employee.id) &&
           !day.closed &&
           !ix.absent(employee.id, day.date) &&
+          !day.dayOff(employee.id) &&
           (!isRestDay(priorAssignments[employee.id], d) ||
             day.extra(employee.id));
       consecutive = worked ? consecutive + 1 : 0;
@@ -727,7 +761,9 @@ export function getLiveWeek(
           (e.kind === "absence" &&
             e.start <= addDays(monday, 6) &&
             e.end >= monday) ||
-          ((e.kind === "shift" || e.kind === "extra") &&
+          ((e.kind === "shift" ||
+            e.kind === "extra" ||
+            e.kind === "dayoff") &&
             e.date >= monday &&
             e.date <= addDays(monday, 6))),
     ),

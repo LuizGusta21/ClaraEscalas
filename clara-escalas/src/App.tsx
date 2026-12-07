@@ -1090,6 +1090,8 @@ function AppContent() {
                     ? "As trocas e compensações deste ajuste serão revertidas juntas."
                     : undo.kind === "absence"
                       ? "A pessoa volta à escala nos dias da ausência."
+                      : undo.kind === "dayoff"
+                        ? "A folga, a cobertura e a compensação são desfeitas juntas."
                       : undo.kind === "extra"
                         ? "A pessoa volta a folgar nesse dia."
                         : "O horário volta ao que era antes deste ajuste."}

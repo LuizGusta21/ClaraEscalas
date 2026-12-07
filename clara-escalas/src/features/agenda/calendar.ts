@@ -35,7 +35,12 @@ export function personDayState(day: ScheduleDay, id: string) {
   if (day.closed) return { kind: "closed", label: "Fechado", short: "—" };
   if (day.unavailable.includes(id))
     return { kind: "absent", label: "Ausente", short: "A" };
-  if (day.off.includes(id)) return { kind: "rest", label: "Folga", short: "F" };
+  if (day.off.includes(id))
+    return {
+      kind: "rest",
+      label: day.dayOff?.includes(id) ? "Folga avulsa" : "Folga",
+      short: "F",
+    };
   if (!day.working.includes(id))
     return { kind: "closed", label: "Fora da equipe nesta data", short: "—" };
   if (day.extra?.includes(id))

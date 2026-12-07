@@ -110,6 +110,8 @@ export interface ScheduleDay {
   personShifts?: Record<string, Shift>;
   /** People called in on a rest day (also listed in `working`, removed from `off`). */
   extra?: string[];
+  /** Would work by the rotation but got a one-off day off (also listed in off). */
+  dayOff?: string[];
   minimum: number;
   issues: Issue[];
 }
@@ -178,8 +180,25 @@ export interface ExtraEvent extends EventBase {
   date: string;
   employeeId: string;
 }
+/**
+ * A one-off day off. Optionally someone resting that day covers it, and the
+ * person works one of their own rest days of the same week instead. One record,
+ * so undoing it reverts the three together.
+ */
+export interface DayOffEvent extends EventBase {
+  kind: "dayoff";
+  date: string;
+  employeeId: string;
+  coverId?: string;
+  compensateDate?: string;
+}
 export type AdjustmentEvent =
-  SwapEvent | AbsenceEvent | ReversalEvent | ShiftEvent | ExtraEvent;
+  | SwapEvent
+  | AbsenceEvent
+  | ReversalEvent
+  | ShiftEvent
+  | ExtraEvent
+  | DayOffEvent;
 export interface CoverageOverride {
   id: string;
   monday: string;

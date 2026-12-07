@@ -6,6 +6,7 @@ import {
   CalendarX2,
   Check,
   Clock3,
+  Coffee,
   Hourglass,
   LockKeyhole,
   PhoneCall,
@@ -16,8 +17,10 @@ import type { AbsenceInput, AppData, Shift, SwapInput } from "../domain/types";
 import { getWeek, latestPublication, shiftOfPerson } from "../domain/engine";
 import { startRevision } from "../domain/mutations";
 import {
+  applyDayOff,
   applyExtraDuties,
   applyShiftChange,
+  previewDayOff,
   previewExtraDuties,
   previewShiftChange,
   type DayChangePreview,
@@ -36,7 +39,7 @@ import { addDays, weeksBetween } from "../domain/dates";
 import { Avatar, Dialog, Field, Notice } from "../components/ui";
 import { fmt, hours, restingOnly, shortDays } from "../components/format";
 
-type Step = "menu" | "shift" | "extra" | "hours" | "preview";
+type Step = "menu" | "shift" | "extra" | "dayoff" | "hours" | "preview";
 
 export interface QuickEditTarget {
   monday: string;
@@ -56,9 +59,15 @@ export function ChangeSummary({
   const dayIndexes = [
     ...new Set(
       (
-        preview.extraInputs?.map((input) => input.date) ?? [
-          preview.shiftInput!.date,
-        ]
+        preview.extraInputs?.map((input) => input.date) ??
+        (preview.dayOffInput
+          ? [
+              preview.dayOffInput.date,
+              ...(preview.dayOffInput.compensateDate
+                ? [preview.dayOffInput.compensateDate]
+                : []),
+            ]
+          : [preview.shiftInput!.date])
       ).map((date) => preview.after.days.findIndex((day) => day.date === date)),
     ),
   ];
@@ -182,6 +191,8 @@ export default function QuickEditDialog({
     person && restingOnly(day).includes(person.id) ? [person.id] : [],
   );
   const [preview, setPreview] = useState<DayChangePreview | null>(null);
+  const [coverId, setCoverId] = useState("");
+  const [compensateDate, setCompensateDate] = useState("");
   const [acknowledge, setAcknowledge] = useState(false);
   const [override, setOverride] = useState("");
   const [error, setError] = useState("");
@@ -194,7 +205,9 @@ export default function QuickEditDialog({
         ? "Ausente neste dia"
         : day.working.includes(person.id)
           ? `Trabalha ${shiftLabel(shiftOfPerson(day, person.id))}${day.extra?.includes(person.id) ? " · chamada extra" : ""}`
-          : "Folga neste dia";
+          : day.dayOff?.includes(person.id)
+            ? "Folga avulsa neste dia"
+            : "Folga neste dia";
   const deficit = !day.closed && day.working.length < day.minimum;
   async function run(task: () => Promise<void>) {
     setBusy(true);
@@ -238,6 +251,24 @@ export default function QuickEditDialog({
       setError((cause as Error).message);
     }
   }
+  function showDayOffPreview() {
+    try {
+      setPreview(
+        previewDayOff(data, {
+          date: target.date,
+          employeeId: person!.id,
+          ...(coverId ? { coverId } : {}),
+          ...(compensateDate ? { compensateDate } : {}),
+        }),
+      );
+      setAcknowledge(false);
+      setOverride("");
+      setStep("preview");
+      setError("");
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
   function coverWholeWeek() {
     const plan = suggestOvertimeCover(data, target.monday);
     if (plan.blocked) return setError(plan.blocked);
@@ -268,9 +299,11 @@ export default function QuickEditDialog({
     setCalled(ids);
     showExtraPreview(ids);
   }
-  // A call changes who works, so remaining gaps of the week need a fresh decision.
+  // A call or a day off changes who works, so remaining gaps of the week need a
+  // fresh decision.
   const needsOverride =
-    preview?.kind === "extra" &&
+    preview !== null &&
+    preview.kind !== "shift" &&
     preview.after.issues.some(
       (issue) => issue.code === "coverage" && !issue.authorized,
     );
@@ -309,6 +342,21 @@ export default function QuickEditDialog({
         },
       ];
     }
+    if (
+      event.kind === "dayoff" &&
+      person &&
+      ((event.date === target.date &&
+        (event.employeeId === person.id || event.coverId === person.id)) ||
+        (event.compensateDate === target.date &&
+          event.employeeId === person.id))
+    )
+      return [
+        {
+          id: event.id,
+          title: "Cancelar a folga avulsa",
+          detail: `Folga de ${fmt(event.date)}${event.coverId ? ", a cobertura" : ""}${event.compensateDate ? " e a compensação" : ""} são desfeitas juntas.`,
+        },
+      ];
     if (
       event.kind === "extra" &&
       person &&
@@ -447,6 +495,17 @@ export default function QuickEditDialog({
                       Mudar horário só de {person.name.split(" ")[0]} neste dia
                     </strong>
                     <small>Entrada, saída e intervalo de hoje.</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={published}
+                  onClick={() => setStep("dayoff")}
+                >
+                  <Coffee size={20} />
+                  <span>
+                    <strong>Dar folga neste dia</strong>
+                    <small>Com quem cobre e quando compensar, se quiser.</small>
                   </span>
                 </button>
               </>
@@ -714,6 +773,51 @@ export default function QuickEditDialog({
           })}
         </fieldset>
       )}
+      {step === "dayoff" && person && (
+        <div className="quick-dayoff">
+          <Field
+            label="Quem cobre"
+            hint={`Neste dia ficariam ${day.working.length - 1} de ${day.minimum} no mínimo.`}
+          >
+            <select
+              value={coverId}
+              onChange={(event) => setCoverId(event.target.value)}
+            >
+              <option value="">Ninguém</option>
+              {restingOnly(day)
+                .filter((id) => !day.dayOff?.includes(id))
+                .map((id) => (
+                  <option key={id} value={id}>
+                    {week.employees.find((e) => e.id === id)!.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field
+            label="Compensar em"
+            hint="Um dia de folga da própria pessoa nesta semana. Sem compensar, as horas da semana diminuem."
+          >
+            <select
+              value={compensateDate}
+              onChange={(event) => setCompensateDate(event.target.value)}
+            >
+              <option value="">Não compensar</option>
+              {week.days
+                .filter(
+                  (entry) =>
+                    !entry.closed &&
+                    restingOnly(entry).includes(person.id) &&
+                    !entry.dayOff?.includes(person.id),
+                )
+                .map((entry) => (
+                  <option key={entry.date} value={entry.date}>
+                    {entry.label}, {fmt(entry.date)}
+                  </option>
+                ))}
+            </select>
+          </Field>
+        </div>
+      )}
       {step === "hours" && person && personWeek && (
         <div className="quick-hours">
           <div className="quick-hours-facts">
@@ -793,14 +897,15 @@ export default function QuickEditDialog({
                 {issue.message}
               </Notice>
             ))}
-          {preview.kind === "extra" && preview.newWarnings.length > 0 && (
+          {preview.kind !== "shift" && preview.newWarnings.length > 0 && (
             <label className="checkbox important">
               <input
                 type="checkbox"
                 checked={acknowledge}
                 onChange={(event) => setAcknowledge(event.target.checked)}
               />{" "}
-              Entendo os alertas de descanso e horas desta chamada.
+              Entendo os alertas de descanso e horas{" "}
+              {preview.kind === "dayoff" ? "desta folga" : "desta chamada"}.
             </label>
           )}
           {needsOverride && (
@@ -864,6 +969,16 @@ export default function QuickEditDialog({
             Ver como fica <ArrowRight size={16} />
           </button>
         )}
+        {step === "dayoff" && (
+          <button
+            type="button"
+            className="button primary"
+            disabled={published}
+            onClick={showDayOffPreview}
+          >
+            Ver como fica <ArrowRight size={16} />
+          </button>
+        )}
         {step === "preview" && preview && (
           <button
             type="button"
@@ -871,7 +986,7 @@ export default function QuickEditDialog({
             disabled={
               busy ||
               preview.blocked ||
-              (preview.kind === "extra" &&
+              (preview.kind !== "shift" &&
                 preview.newWarnings.length > 0 &&
                 !acknowledge) ||
               Boolean(needsOverride && override.trim().length < 5)
@@ -881,7 +996,9 @@ export default function QuickEditDialog({
                 const saved =
                   preview.kind === "shift"
                     ? applyShiftChange(data, preview)
-                    : applyExtraDuties(data, preview, {
+                    : (preview.kind === "dayoff"
+                        ? applyDayOff
+                        : applyExtraDuties)(data, preview, {
                         acknowledgeWarnings: acknowledge,
                         overrideReason: override,
                       });
@@ -889,7 +1006,9 @@ export default function QuickEditDialog({
                   saved,
                   preview.kind === "shift"
                     ? "Horário ajustado com histórico. Gere a imagem para avisar a equipe."
-                    : "Chamada registrada. As horas extras aparecem na análise.",
+                    : preview.kind === "dayoff"
+                      ? "Folga registrada com histórico. Gere a imagem para avisar a equipe."
+                      : "Chamada registrada. As horas extras aparecem na análise.",
                 );
                 onClose();
               })
