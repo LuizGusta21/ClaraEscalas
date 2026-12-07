@@ -33,6 +33,8 @@ test.beforeEach(async ({ page }) => {
   const caught: string[] = [];
   errors.set(page, caught);
   page.on("pageerror", (error) => caught.push(error.message));
+  // The seeded workspace lives in November 2026; these scenarios assert that month.
+  await page.clock.setFixedTime(new Date("2026-11-18T12:00:00-03:00"));
   await openConfiguredWorkspace(page);
   await expect(
     page.getByRole("heading", { name: "Escala da semana", exact: true }),
