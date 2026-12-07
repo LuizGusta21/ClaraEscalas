@@ -161,3 +161,24 @@ export function monthHoursSummary(
   }
   return { weeks, total: summaryOf([...people.values()]) };
 }
+
+/**
+ * Paid hours the schedule itself leaves unused (extra rest or short shifts),
+ * worth looking at before hiring. One-off reasons (absence, holiday, day off)
+ * are not capacity the manager can count on.
+ */
+export function idleHoursBeforeHiring(
+  week: Week,
+): { minutes: number; names: string[] } | null {
+  const idle = weekHoursSummary(week).people.filter(
+    (person) =>
+      person.unusedMinutes > 0 &&
+      person.reasons.every((r) => r === "extra-rest" || r === "short-shift"),
+  );
+  return idle.length
+    ? {
+        minutes: idle.reduce((sum, person) => sum + person.unusedMinutes, 0),
+        names: idle.map((person) => person.name),
+      }
+    : null;
+}

@@ -1,3 +1,5 @@
+import { idleHoursBeforeHiring } from "../../domain/hoursPanel";
+import { getWeek } from "../../domain/engine";
 import { useMemo } from "react";
 import {
   CircleCheck,
@@ -47,6 +49,10 @@ export default function CapacityPanel({
   );
   const advice = useMemo(() => adviseCoverageFor(data, monday), [data, monday]);
   const headline = capacityHeadline(diagnosis);
+  const idle = useMemo(
+    () => idleHoursBeforeHiring(getWeek(data, monday)),
+    [data, monday],
+  );
   const costs = costSettings(data.settings);
   const hasSalary =
     costs.defaultMonthlySalary !== undefined ||
@@ -155,6 +161,19 @@ export default function CapacityPanel({
               .join(" · ")}
             {structural.length > 4 ? ` · +${structural.length - 4}` : ""}.
             Contratar não reduz isso; ajuste horários ou dias de trabalho.
+          </p>
+        </div>
+      )}
+      {advice.status !== "enough" && idle && (
+        <div className="capacity-structural">
+          <Clock3 size={16} />
+          <p>
+            <strong>Antes de contratar: </strong>
+            {hours(idle.minutes)} já contratadas estão sem uso nesta semana (
+            {idle.names.slice(0, 4).join(", ")}
+            {idle.names.length > 4 ? ` +${idle.names.length - 4}` : ""}). Veja
+            em Equipe se manter carga cheia, mais dias ou jornada maior fecham a
+            falta.
           </p>
         </div>
       )}

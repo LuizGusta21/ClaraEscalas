@@ -54,115 +54,116 @@ export default function PersonSchedules({
   return (
     <section className="panel person-schedules" aria-label="Equipes e jornadas">
       <h2>Equipes e jornadas</h2>
-      <p>
-        Dê um nome de equipe para filtrar o painel de horas e, se alguém tiver
-        horário diferente do da unidade, registre aqui. Os dias de folga
-        continuam seguindo o regime da unidade.
-      </p>
-      <ul>
-        {people.map((person) => {
-          const own = standingShiftOn(
-            data.settings.standingShifts,
-            person.id,
-            from,
-          );
-          return (
-            <li key={person.id}>
-              <span>
-                <strong>{person.name}</strong>
-                <small>{own ? shiftLabel(own) : "Horário da unidade"}</small>
-              </span>
-              <input
-                aria-label={`Equipe de ${person.name}`}
-                placeholder="Equipe"
-                maxLength={40}
-                value={teams[person.id] ?? ""}
-                onChange={(event) =>
-                  setTeamNames({ ...teams, [person.id]: event.target.value })
-                }
-              />
-            </li>
-          );
-        })}
-      </ul>
-      <button
-        type="button"
-        className="button secondary"
-        onClick={() =>
-          save(() => setTeams(data, teams), "Equipes salvas.")
-        }
-      >
-        Salvar equipes
-      </button>
-      <h3>Jornada própria</h3>
-      <Field label="Para quem">
-        <select value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">Escolha</option>
-          {names.map((name) => (
-            <option key={name} value={`team:${name}`}>
-              Equipe {name}
-            </option>
-          ))}
-          {people.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <div className="person-schedules-times">
-        <Field label="Entrada">
-          <input
-            type="time"
-            value={shift.start}
-            onChange={(e) => setShift({ ...shift, start: e.target.value })}
-          />
-        </Field>
-        <Field label="Saída">
-          <input
-            type="time"
-            value={shift.end}
-            onChange={(e) => setShift({ ...shift, end: e.target.value })}
-          />
-        </Field>
-        <Field label="Intervalo (min)">
-          <input
-            type="number"
-            min={0}
-            max={480}
-            value={shift.breakMinutes}
-            onChange={(e) =>
-              setShift({ ...shift, breakMinutes: Number(e.target.value) })
-            }
-          />
-        </Field>
-        <Field label="A partir de (segunda)">
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-        </Field>
-      </div>
-      {error && <Notice tone="red">{error}</Notice>}
-      <div className="person-schedules-actions">
-        <button
-          type="button"
-          className="button primary"
-          disabled={!chosen.length}
-          onClick={() => apply(shift)}
-        >
-          Salvar jornada
-        </button>
+      <details>
+        <summary>Mostrar opções de equipe e horário próprio</summary>
+        <p>
+          Dê um nome de equipe para filtrar o painel de horas e, se alguém tiver
+          horário diferente do da unidade, registre aqui. Os dias de folga
+          continuam seguindo o regime da unidade.
+        </p>
+        <ul>
+          {people.map((person) => {
+            const own = standingShiftOn(
+              data.settings.standingShifts,
+              person.id,
+              from,
+            );
+            return (
+              <li key={person.id}>
+                <span>
+                  <strong>{person.name}</strong>
+                  <small>{own ? shiftLabel(own) : "Horário da unidade"}</small>
+                </span>
+                <input
+                  aria-label={`Equipe de ${person.name}`}
+                  placeholder="Equipe"
+                  maxLength={40}
+                  value={teams[person.id] ?? ""}
+                  onChange={(event) =>
+                    setTeamNames({ ...teams, [person.id]: event.target.value })
+                  }
+                />
+              </li>
+            );
+          })}
+        </ul>
         <button
           type="button"
           className="button secondary"
-          disabled={!chosen.length}
-          onClick={() => apply(null)}
+          onClick={() => save(() => setTeams(data, teams), "Equipes salvas.")}
         >
-          Voltar ao horário da unidade
+          Salvar equipes
         </button>
-      </div>
+        <h3>Jornada própria</h3>
+        <Field label="Para quem">
+          <select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <option value="">Escolha</option>
+            {names.map((name) => (
+              <option key={name} value={`team:${name}`}>
+                Equipe {name}
+              </option>
+            ))}
+            {people.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div className="person-schedules-times">
+          <Field label="Entrada">
+            <input
+              type="time"
+              value={shift.start}
+              onChange={(e) => setShift({ ...shift, start: e.target.value })}
+            />
+          </Field>
+          <Field label="Saída">
+            <input
+              type="time"
+              value={shift.end}
+              onChange={(e) => setShift({ ...shift, end: e.target.value })}
+            />
+          </Field>
+          <Field label="Intervalo (min)">
+            <input
+              type="number"
+              min={0}
+              max={480}
+              value={shift.breakMinutes}
+              onChange={(e) =>
+                setShift({ ...shift, breakMinutes: Number(e.target.value) })
+              }
+            />
+          </Field>
+          <Field label="A partir de (segunda)">
+            <input
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+          </Field>
+        </div>
+        {error && <Notice tone="red">{error}</Notice>}
+        <div className="person-schedules-actions">
+          <button
+            type="button"
+            className="button primary"
+            disabled={!chosen.length}
+            onClick={() => apply(shift)}
+          >
+            Salvar jornada
+          </button>
+          <button
+            type="button"
+            className="button secondary"
+            disabled={!chosen.length}
+            onClick={() => apply(null)}
+          >
+            Voltar ao horário da unidade
+          </button>
+        </div>
+      </details>
     </section>
   );
 }

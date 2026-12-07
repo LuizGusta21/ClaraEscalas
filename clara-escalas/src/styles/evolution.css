@@ -1186,3 +1186,9 @@ button.matrix-cell:hover {
   flex-wrap: wrap;
   gap: 8px;
 }
+.person-schedules summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}

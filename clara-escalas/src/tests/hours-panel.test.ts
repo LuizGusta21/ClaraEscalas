@@ -5,6 +5,7 @@ import { changeTeam } from "../domain/mutations";
 import { publishWeek } from "../domain/publication";
 import {
   monthHoursSummary,
+  idleHoursBeforeHiring,
   monthMondays,
   weekHoursSummary,
 } from "../domain/hoursPanel";
@@ -189,5 +190,36 @@ describe("Achados da revisão final", () => {
     rest.holiday = { name: "Feriado" } as unknown as NonNullable<typeof rest.holiday>;
     const result = weekHoursSummary(week).people.find((p) => p.id === person.id)!;
     expect(result.reasons).toEqual(["short-shift"]);
+  });
+});
+
+describe("Antes de contratar", () => {
+  it("conta só as horas sem uso que a escala pode recuperar", () => {
+    const week = getWeek(team(), start);
+    const idle = idleHoursBeforeHiring(week);
+    expect(idle).toMatchObject({ minutes: 960 });
+    expect(idle!.names).toHaveLength(2);
+  });
+
+  it("não aparece quando a falta de horas é ausência ou não existe", () => {
+    const full = getWeek(
+      team({
+        rest: {
+          rhythm: "hybrid",
+          everyWeeks: 3,
+          weekendDays: [6],
+          workDays: 5,
+          keepLoad: true,
+        },
+      }),
+      start,
+    );
+    expect(idleHoursBeforeHiring(full)).toBeNull();
+    const day = full.days.find((d) => d.working.length)!;
+    const id = day.working[0];
+    day.unavailable.push(id);
+    day.working = day.working.filter((x) => x !== id);
+    full.minutes[id] -= 480;
+    expect(idleHoursBeforeHiring(full)).toBeNull();
   });
 });

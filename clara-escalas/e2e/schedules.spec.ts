@@ -42,6 +42,7 @@ for (const viewport of [
     await menu();
     await page.getByRole("button", { name: /^Equipe/ }).first().click();
     const section = page.getByRole("region", { name: "Equipes e jornadas" });
+    await section.getByText("Mostrar opções de equipe e horário próprio").click();
     await section.getByLabel("Equipe de Lia").fill("Manhã");
     await section.getByRole("button", { name: "Salvar equipes" }).click();
     await expect.poll(async () => (await readState(page)).employees[0].team).toBe("Manhã");
