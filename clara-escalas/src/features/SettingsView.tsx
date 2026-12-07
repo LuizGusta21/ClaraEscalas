@@ -872,7 +872,7 @@ export default function SettingsView({
             <span>Fuso: America/Bahia</span>
             <span>Armazenamento: IndexedDB</span>
             <span>
-              CLARA 2.6 · {data.employees.filter((e) => e.active).length}{" "}
+              CLARA 2.7 · {data.employees.filter((e) => e.active).length}{" "}
               pessoas
             </span>
           </div>

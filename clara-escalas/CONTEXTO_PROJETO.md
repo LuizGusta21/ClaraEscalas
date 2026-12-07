@@ -4,11 +4,11 @@
 
 **REGRA PERMANENTE: ESTE ARQUIVO DEVE SER ATUALIZADO SEMPRE.** Toda IA ou pessoa que concluir uma etapa deve atualizar este contexto com o que realmente mudou: implementação, decisões, testes, limitações, pendências e continuidade. Se interromper uma tarefa, registre o estado parcial antes de encerrar. Não deixe recursos futuros descritos como prontos nem limitações já resolvidas como atuais.
 
-Última atualização: **01/12/2026**. Idioma: português do Brasil. Referência do usuário: America/Sao_Paulo. Este documento orienta a manutenção; não é um mecanismo que executa atualizações sozinho.
+Última atualização: **07/12/2026**. Idioma: português do Brasil. Referência do usuário: America/Sao_Paulo. Este documento orienta a manutenção; não é um mecanismo que executa atualizações sozinho.
 
 ## 1. Localização e leitura inicial
 
-- Produto: **CLARA — escala da equipe** (antes “Escalas inteligentes”); pacote clara-escalas, versão declarada 2.6.0 (interface: “CLARA 2.6”).
+- Produto: **CLARA — escala da equipe** (antes “Escalas inteligentes”); pacote clara-escalas, versão declarada 2.7.0 (interface: “CLARA 2.7”).
 - Pasta externa: C:/Users/biras/OneDrive/Área de Trabalho/APP_Escala_Loterica.
 - Raiz do código: C:/Users/biras/OneDrive/Área de Trabalho/APP_Escala_Loterica/clara-escalas.
 - Execute os comandos na raiz do código. O iniciador fica em ../Iniciar CLARA.cmd.
@@ -206,6 +206,17 @@ Pedido do usuário: uma validação “ultra complexa”, com todos os cenários
 - Cadastro: título da etapa 3 “Folgas e cobertura da equipe” (repetia o subtítulo). Contraste AA nos dois temas, nas telas e nas janelas (avisos, selos, feriados pendentes e dias da semana dos feriados, abas, células da análise, título e linha verde das prévias, textos pequenos; styles/identity.css; o “·” decorativo da semana ficou aria-hidden); a folha do relatório é papel com tinta escura também no tema escuro e na imagem PNG (report.css). Rodapé “versão 2.6”.
 
 Sem mudança de esquema (2), IndexedDB (versão 3), backup ou fingerprints; nenhuma dependência nova.
+
+### CLARA 2.7 — carga cheia e painel de horas (05 a 07/12/2026)
+
+Pedido do usuário: o empresário quer a equipe trabalhando a carga contratada e ver semana e mês com horas cobertas e o máximo. Desenho e plano em docs/superpowers/.
+
+- **Manter carga cheia** (`RestPlan.turnSlots`, opcional): na folga híbrida, a semana da vez troca folgas de dia útil pelo fim de semana quando a sequência fica em até 6 dias. `withKeptLoad` é a única função que calcula o campo; todo código que muda `slots` ou a equipe deve chamá-la de novo. Ausente = comportamento anterior. Preferência de folga é lida de settings.planning (sem vigência); indisponibilidade, da versão vigente.
+- Telas: chave no editor de folgas, prévia por pessoa (KeepLoadPreview), aviso dispensável na Semana (KeepLoadNotice, marca só no navegador).
+- Capacidade, conselho e sugestões montam o mesmo plano hipotético quando a opção está ligada.
+- **Painel de horas** (domain/hoursPanel.ts, features/hours): Semana / Mês na tela da semana.
+
+Sem mudança de esquema (2) nem de IndexedDB (3); campo opcional novo no plano de folgas. Nenhuma dependência nova.
 
 ### Planejamento: abas atuais
 
@@ -427,6 +438,8 @@ src/components/PatternFields.tsx não é mais importado desde a 2.1 (o editor de
 35. Desfazer um ajuste específico passa pela mesma prévia e grava a reversão no histórico; trocas usadas por compensações posteriores não são desfeitas fora de ordem. A exceção de cobertura (authorizeWeek) só libera dias abaixo do mínimo, exige motivo e o motivo fica fora da imagem, do texto e do snapshot da equipe; a falta continua visível.
 36. A folha do relatório é papel com tinta escura nos dois temas e na imagem. Textos da interface mantêm contraste AA nos dois temas; a única exceção conhecida é a marca “clara.” do rodapé, clara de propósito (logotipos são isentos no critério 1.4.3 da WCAG).
 37. Data tirada de um horário gravado (ISO, em UTC), para mostrar ou para nome de arquivo, passa por civilDateOf ou todayCivil (America/Bahia); nunca cortar o texto ISO.
+38. “Manter carga cheia” só vale a partir da regra que o gestor salvar: nunca cria o 7º dia seguido dentro do ciclo, nunca devolve dia de indisponibilidade e não muda os domingos livres. Base sem turnSlots calcula como antes.
+39. O painel de horas é gerencial: o máximo é a soma das cargas semanais cadastradas (não diminui com falta ou feriado), quem não tem carga fica fora, e nada dele entra no relatório da equipe ou em snapshots.
 
 ## 8. Execução e verificações
 
@@ -535,9 +548,17 @@ Evidência anterior (26/11/2026): 291 testes, 52 cenários em produção, PWA co
 
 artifacts/, dist/, node_modules/, test-results/ e playwright-report/ são ignorados pelo Git. Um clone pode não conter evidências locais. Se faltarem, reproduza ou declare a ausência; não afirme tê-las consultado. Não houve teste físico/Safari. Auditorias antigas de dependências não equivalem a auditoria atual.
 
+### 2.7 (07/12/2026)
+
+lint aprovado; 490 testes; build aprovado; 95 cenários no build de produção, com 90 aprovados e 5 de upgrade.spec.ts reprovados por dependerem da data (falham também sem a mudança; passam com o relógio em 18/11/2026). Detalhes em VALIDACAO.md.
+
 ## 10. Limitações e recursos futuros
 
 Ainda não entregues:
+
+- (2.7) Carga cheia não cabe no 6×1 nem no 5×2 com fim de semana inteiro. A virada entre a regra antiga e a nova ainda pode emendar mais de 6 dias; o alerta da escala aparece. Preferências de folga não têm vigência.
+- Folga avulsa com compensação, jornada e turno permanentes por pessoa, equipes com regras próprias e filtro por equipe, dimensionamento e cadastro redesenhados: itens 2 a 5 pedidos em 05/12/2026.
+- upgrade.spec.ts depende da data do computador.
 
 - Escala nominal automática com horário-base permanente diferente por pessoa, competências, contratos e indisponibilidades conciliados. A 2.1 tem horário por dia para a equipe e ajustes pontuais por pessoa/data.
 - Mínimo de pessoas por faixa horária na escala nominal; hoje o mínimo é por dia.
@@ -618,13 +639,14 @@ Próximos passos sugeridos para o movimento: aprender o perfil com os registros 
 | 28/11/2026 | CLARA 2.3: domingo destravado, regra de domingo livre, sugestão de folgas, quadro do domingo, análise de domingos; identidade “folhinha” (paleta, Archivo, marca, ícones, títulos diretos, cadastro com folhinha ao vivo) | 365 testes; 64 cenários em produção; equivalência repetida; logs v23-*.log |
 | 28/11/2026 | CLARA 2.4: questionário de movimento, página Sugestões (folgas nos dias cheios, semanas que pedem reforço, hora extra × contratar × temporário, férias), cálculo de 52 semanas em Web Worker, marcas de dia e sugestão única na semana, guia rápido e primeiros passos | 405 testes; 71 cenários em produção; equivalência repetida; logs v24-*.log |
 | 29/11/2026 | CLARA 2.5: pergunta obrigatória do mínimo; conselho de cobertura (hora extra por fluxo de custo mínimo, folguista, mais dias, contratar, menos gente, reorganizar) com custos, cuidados e ações confirmadas; encargos e reflexo; questionário de sete perguntas com ramos e preferência; pacotes liberados no teste; correções na folga híbrida, na única folga da semana e na regra de domingo | 436 testes; 74 cenários em produção; equivalência repetida; logs v25-*.log |
+| 05 a 07/12/2026 | CLARA 2.7: manter carga cheia e painel de horas semana/mês; projeto passou a ter Git com remoto no GitHub | 490 testes; 90 de 95 cenários em produção (5 presos à data) |
 | 30/11 a 01/12/2026 | CLARA 2.6: validação ampla como equipe de teste (14 bases × 10 telas em computador e celular, 18 cadastros pela interface, contraste nos dois temas, 7.392 combinações) e correções: semana anterior ao início, cartão da semana igual ao conselho (domingo livre e indisponibilidades), sem promessa impossível de contratar, mínimos mantidos ao trocar regime e equipe, campo numérico, desfazer um ajuste específico, ausência no dia de folga uma vez, “Autorizar esta semana com menos gente”, relatório legível no tema escuro, contraste AA, data local à noite, textos de custo e plurais | 447 testes; 82 cenários em produção; equipe de teste no build final; equivalência repetida; logs v26-*.log |
 
 ### Registro de trabalho interrompido
 
 Preencha quando necessário: data; pedido atual; concluído; arquivos alterados; verificações e resultados; pendências; bloqueio real; próxima ação; mudanças externas realizadas. Se não houver tarefa parcial, registre isso explicitamente.
 
-05/12/2026: desenho de “Manter carga cheia” (troca de folga no fim de semana revezado) e painel de horas Semana/Mês escrito em [docs/superpowers/specs](docs/superpowers/specs/2026-12-05-carga-cheia-e-painel-de-horas-design.md), **desenho aprovado em 05/12; nada implementado**. [Plano de implementação](docs/superpowers/plans/2026-12-05-carga-cheia-e-painel-de-horas.md) aguardando revisão. Git iniciado na pasta externa (remoto github.com/LuizGusta21/ClaraEscalas; envio por SSH pelo apelido github-personal; main enviada em 05/12). Código do app inalterado. Executado nesta sessão: npm ci, npm test (447/447) em 03/12 e um script avulso de sequência de dias; lint, build e E2E não executados. Próxima ação: revisão do plano, escolha do modo de execução.
+07/12/2026 (2.7): implementação concluída na branch feat/carga-cheia-painel-horas (enviada ao GitHub; main ainda sem a mudança). Pendente: decisão do usuário sobre juntar à main.
 
 01/12/2026 (2.6): nenhuma tarefa parcial. A rodada foi concluída com lint, tipos, testes, build, E2E (desenvolvimento e produção), equipe de teste exploratória no build final, provas de equivalência, medição e auditoria registrados na seção 9.
 

@@ -53,6 +53,19 @@ Para recomeçar, abra **Equipe e preferências → Dados e backup → Começar n
 
 Ao atualizar uma demonstração antiga ainda não configurada, o app apresenta o cadastro inicial sem apagar a base anterior antes da confirmação. A opção de voltar permite consultar a configuração antiga. Cenários de exemplo agora são usados explicitamente apenas nos testes.
 
+## Versão 2.7: carga cheia e painel de horas
+
+Entregue em 07/12/2026.
+
+**Manter carga cheia.** Na folga fixa com fim de semana revezado, quem estava na vez mantinha a folga do dia útil e ainda ganhava o domingo (no 5×2, 32 h em vez de 40 h). Com a chave ligada, a pessoa **troca** uma folga em vez de somar:
+
+- só troca quando ninguém passa de 6 dias seguidos; nunca para um dia em que a pessoa não pode trabalhar, e evita o dia que ela prefere folgar;
+- cadastro novo vem ligado; escala já salva só muda se você ativar e escolher a segunda-feira (há um aviso com prévia na Semana);
+- cabe no 5×2 com domingo revezado e no 4×3; **não cabe** no 5×2 com sábado e domingo nem no 6×1, e a tela diz o motivo;
+- garante os **dias** de trabalho; as horas dependem da jornada (5 dias de 7h20 são 36h40).
+
+**Painel Semana / Mês.** Na tela da semana: horas escaladas × contratadas, quem está abaixo e por quê, e no mês uma tabela pessoa × semana (semanas inteiras que começam no mês). O máximo não diminui com falta ou feriado; quem não tem carga semanal cadastrada fica fora dele. É informação de gestão e não entra no relatório da equipe.
+
 ## Versão 2.6: validação ampla e refinamentos
 
 Entregue em 01/12/2026, depois de uma rodada de testes que percorreu todas as telas como uma equipe de QA: 14 bases bem diferentes (2 a 30 pessoas, todos os regimes, domingo aberto, madrugada, um só dia aberto, faltas e semana publicada) em computador e celular, clicando em cada botão e em cada janela, 18 cadastros feitos pela própria interface, auditoria de contraste nos temas claro e escuro e jornadas completas.

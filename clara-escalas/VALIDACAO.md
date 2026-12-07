@@ -1,5 +1,23 @@
 # Validação do CLARA — planejamento, experiência e regressão
 
+## Carga cheia e painel de horas 2.7 — 05 a 07/12/2026
+
+Windows, Node.js 24.14.1, npm 11.11.0. Registros locais fora do Git.
+
+| Verificação | Resultado |
+| --- | --- |
+| Análise estática | `npm run lint` sem erros |
+| Regras e integração | **490 testes aprovados**, 26 arquivos (43 novos em `keep-load.test.ts` e `hours-panel.test.ts`) |
+| Compilação e PWA | `npm run build` aprovado; 70 recursos, 1.434,71 KiB de cache previsto |
+| Navegador, build de produção | 95 cenários em três blocos: **90 aprovados e 5 reprovados** por data (abaixo) |
+| Navegador, servidor de desenvolvimento | bateria completa **não executada** (interrompida por falta de memória no 5º de 95); só os arquivos novos |
+
+**5 cenários presos à data (anteriores a esta versão).** E15–E18 e E22, em `upgrade.spec.ts`, esperam que “hoje” seja em novembro de 2026. Falham do mesmo jeito na `main` sem estas mudanças. Com o relógio do navegador fixado em 18/11/2026 antes de abrir o app, o arquivo passou 8/8. O arquivo não foi alterado.
+
+**Invariante 20.** Os scripts de equivalência de `artifacts/` não vêm neste pacote. Evidência substituta: sem `turnSlots`, o plano de folgas segue o cálculo anterior (testes antigos inalterados no resultado) e a semana publicada permanece idêntica depois de ativar a opção.
+
+Não houve teste em aparelho físico nem Safari, nem validação trabalhista.
+
 ## Validação ampla e refinamentos 2.6 — 30/11 a 01/12/2026
 
 Pedido do usuário: uma validação “ultra complexa”, com todos os cenários e possibilidades, clicando em tudo como uma equipe de teste completa, para verificar coerência, funcionalidades e erros; entender cada problema, escolher a melhor solução e já aplicá-la. Versão local 2.6.0 (interface “CLARA 2.6”). Validada no Windows com Node.js 24.15, Playwright 1.65.1 e Chrome 158. O build em dist/ foi atualizado. Não houve publicação externa, commit nem envio de mensagens; os testes usam contextos isolados do navegador, nunca a base pessoal do usuário.
