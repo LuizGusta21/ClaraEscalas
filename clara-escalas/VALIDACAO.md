@@ -1,5 +1,15 @@
 # Validação do CLARA — planejamento, experiência e regressão
 
+## Folga avulsa, jornada própria e equipes 2.8 — 07/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| Análise estática e compilação | `npm run lint` e `npm run build` aprovados |
+| Regras e integração | **512 testes aprovados**, 28 arquivos |
+| Navegador, build de produção | **99 cenários aprovados**, em blocos |
+
+Revisão independente: nenhum achado crítico; três importantes corrigidos (folga avulsa podia ser cancelada por uma chamada sugerida; compensação sobrevivia a uma folga que deixou de valer; análise e agenda ignoravam a jornada própria nos valores mostrados). Projeções de capacidade e sugestões ainda usam o horário da unidade. Sem teste em aparelho físico ou Safari, sem validação trabalhista.
+
 ## Carga cheia e painel de horas 2.7 — 05 a 07/12/2026
 
 Windows, Node.js 24.14.1, npm 11.11.0. Registros locais fora do Git.

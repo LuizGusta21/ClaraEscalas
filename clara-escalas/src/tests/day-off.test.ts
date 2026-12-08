@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspace } from "../domain/setup";
 import { getWeek } from "../domain/engine";
-import { applyDayOff, previewDayOff } from "../domain/adjustments";
+import {
+  applyDayOff,
+  applyExtraDuties,
+  previewDayOff,
+  previewExtraDuties,
+} from "../domain/adjustments";
+import { suggestOvertimeCover } from "../domain/capacity";
 import { previewUndo, undoLast } from "../domain/mutations";
 import { publishWeek } from "../domain/publication";
 import { weekHoursSummary } from "../domain/hoursPanel";
@@ -137,5 +143,77 @@ describe("Folga avulsa", () => {
     const broken = structuredClone(next);
     (broken.events[0] as { employeeId: string }).employeeId = "ninguem";
     expect(() => validateData(broken)).toThrow();
+  });
+});
+
+describe("Folga avulsa: achados da revisão", () => {
+  const give = (s: ReturnType<typeof scenario>, extra: object) =>
+    applyDayOff(
+      s.data,
+      previewDayOff(s.data, {
+        date: s.date,
+        employeeId: s.employeeId,
+        ...extra,
+      }),
+      { acknowledgeWarnings: true, overrideReason: "Combinado com a equipe" },
+    );
+
+  it("ninguém é sugerido ou chamado em cima da própria folga avulsa", () => {
+    const s = scenario(team(3));
+    const next = give(s, {});
+    expect(
+      suggestOvertimeCover(next, start).suggestions.filter(
+        (x) => x.date === s.date && x.employeeId === s.employeeId,
+      ),
+    ).toEqual([]);
+    expect(
+      previewExtraDuties(next, [
+        { date: s.date, employeeId: s.employeeId },
+      ]).blocked,
+    ).toBe(true);
+  });
+
+  it("falta no dia da folga derruba também a compensação e a cobertura", () => {
+    const s = scenario();
+    const next = give(s, {
+      coverId: s.coverId,
+      compensateDate: s.compensateDate,
+    });
+    next.events.push({
+      id: "falta",
+      kind: "absence",
+      employeeId: s.employeeId,
+      start: s.date,
+      end: s.date,
+      category: "Falta",
+      privateNote: "",
+      createdAt: next.events[0].createdAt,
+      reason: "Falta",
+    });
+    const week = getWeek(next, start);
+    expect(week.days[s.restWeekday].working).not.toContain(s.employeeId);
+    expect(week.days[s.weekday].working).not.toContain(s.coverId);
+    expect(week.minutes[s.employeeId]).toBe(1920);
+  });
+
+  it("não cobre nem compensa em cima de outra folga avulsa ou chamada", () => {
+    const s = scenario();
+    const next = give(s, {});
+    const other = getWeek(next, start).days[s.weekday].working[0];
+    expect(
+      previewDayOff(next, {
+        date: s.date,
+        employeeId: other,
+        coverId: s.employeeId,
+      }).blocked,
+    ).toBe(true);
+    const called = applyExtraDuties(
+      s.data,
+      previewExtraDuties(s.data, [{ date: s.date, employeeId: s.coverId }]),
+      { acknowledgeWarnings: true },
+    );
+    expect(
+      previewDayOff(called, { date: s.date, employeeId: s.coverId }).blocked,
+    ).toBe(true);
   });
 });

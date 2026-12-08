@@ -1,3 +1,4 @@
+import { analysisPeriod, analyzeSchedule } from "../domain/analytics";
 import { describe, expect, it } from "vitest";
 import { createWorkspace } from "../domain/setup";
 import { getWeek } from "../domain/engine";
@@ -94,5 +95,19 @@ describe("Jornada própria", () => {
     const ids = new Set([data.employees[0].id]);
     expect(weekHoursSummary(getWeek(data, start), ids).contractedMinutes).toBe(2400);
     expect(monthHoursSummary(data, "2027-01", ids).total.people).toHaveLength(1);
+  });
+});
+
+describe("Jornada própria nos relatórios", () => {
+  it("a base da análise usa o horário da pessoa", () => {
+    const data = team();
+    const id = data.employees[0].id;
+    const next = setStandingShift(data, [id], half, start);
+    const row = analyzeSchedule(
+      next,
+      analysisPeriod(start, "cycle", 1),
+    ).people.find((e) => e.employee.id === id)!;
+    expect(row.baseMinutes).toBe(1200);
+    expect(row.minutes).toBe(1200);
   });
 });

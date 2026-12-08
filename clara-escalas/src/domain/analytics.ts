@@ -1,3 +1,4 @@
+import { standingShiftOn } from "./standingShifts";
 import { addDays, civilStamp, mondayOf, weeksBetween } from "./dates";
 import { engineIndex, getWeek } from "./engine";
 import { liquidMinutes } from "./hours";
@@ -160,7 +161,11 @@ export function analyzeSchedule(data: AppData, period: AnalysisPeriod) {
           !isRestDay(baseRest, day.weekday)
         )
           person.baseMinutes += liquidMinutes(
-            shiftForWeekday(version, day.weekday),
+            standingShiftOn(
+              data.settings.standingShifts,
+              employee.id,
+              day.date,
+            ) ?? shiftForWeekday(version, day.weekday),
           );
         if (day.working.includes(employee.id)) {
           person.minutes += personDayMinutes(day, employee.id);

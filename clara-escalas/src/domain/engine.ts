@@ -27,6 +27,7 @@ import type {
   ScheduleDay,
   Shift,
   SwapEvent,
+  DayOffEvent,
   SwapStep,
   Week,
 } from "./types";
@@ -37,6 +38,8 @@ export interface DayAdjustments {
   person: Map<string, Shift>;
   extra: Set<string>;
   dayOff: Set<string>;
+  /** Day offs of this date, to grant cover and compensation when they apply. */
+  granted: DayOffEvent[];
 }
 
 /**
@@ -237,7 +240,12 @@ export function adjustmentsByDate(data: AppData): Map<string, DayAdjustments> {
   const entry = (date: string) => {
     let value = result.get(date);
     if (!value) {
-      value = { person: new Map(), extra: new Set(), dayOff: new Set() };
+      value = {
+        person: new Map(),
+        extra: new Set(),
+        dayOff: new Set(),
+        granted: [],
+      };
       result.set(date, value);
     }
     return value;
@@ -249,24 +257,36 @@ export function adjustmentsByDate(data: AppData): Map<string, DayAdjustments> {
       if (event.employeeId)
         entry(event.date).person.set(event.employeeId, event.shift);
       else entry(event.date).day = event.shift;
-    } else if (event.kind === "extra") {
+    } else if (event.kind === "extra")
       entry(event.date).extra.add(event.employeeId);
-      entry(event.date).dayOff.delete(event.employeeId);
-    } else if (event.kind === "dayoff") {
+    else if (event.kind === "dayoff") {
       const day = entry(event.date);
       day.dayOff.add(event.employeeId);
       day.extra.delete(event.employeeId);
-      if (event.coverId) {
-        day.extra.add(event.coverId);
-        day.dayOff.delete(event.coverId);
-      }
-      if (event.compensateDate) {
-        const other = entry(event.compensateDate);
-        other.extra.add(event.employeeId);
-        other.dayOff.delete(event.employeeId);
-      }
+      day.granted.push(event);
     }
   }
+  return result;
+}
+/**
+ * Cover and compensation exist only while the day off itself applies: if the
+ * person is now absent, resting or the day is closed, nobody works instead.
+ */
+function grantedExtras(
+  adjustments: Map<string, DayAdjustments>,
+  monday: string,
+  applies: (event: DayOffEvent, weekday: number) => boolean,
+): Map<string, Set<string>> {
+  const result = new Map<string, Set<string>>();
+  const add = (date: string, id: string) =>
+    result.set(date, (result.get(date) ?? new Set()).add(id));
+  for (let weekday = 0; weekday < 7; weekday++)
+    for (const event of adjustments.get(addDays(monday, weekday))?.granted ??
+      []) {
+      if (!applies(event, weekday)) continue;
+      if (event.coverId) add(event.date, event.coverId);
+      if (event.compensateDate) add(event.compensateDate, event.employeeId);
+    }
   return result;
 }
 /** Hours of one person on a day of a computed or published week. */
@@ -535,6 +555,17 @@ export function getLiveWeek(
   const priorAssignments = hasPrior
     ? ix.assignments(priorMonday).assignments
     : {};
+  const priorGranted = grantedExtras(
+    adjustments,
+    priorMonday,
+    (event, weekday) =>
+      priorVersion !== undefined &&
+      !closedOn(priorVersion, weekday) &&
+      holidayOn(event.date)?.operation !== "closed" &&
+      Object.hasOwn(priorAssignments, event.employeeId) &&
+      !isRestDay(priorAssignments[event.employeeId], weekday) &&
+      !ix.absent(event.employeeId, event.date),
+  );
   const priorDays = priorVersion
     ? Array.from({ length: 7 }, (_, d) => {
         const date = addDays(priorMonday, d);
@@ -566,10 +597,23 @@ export function getLiveWeek(
           extra: (id: string) =>
             frozen
               ? Boolean(frozen.extra?.includes(id))
-              : Boolean(adjusted?.extra.has(id)),
+              : Boolean(
+                  adjusted?.extra.has(id) || priorGranted.get(date)?.has(id),
+                ),
         };
       })
     : [];
+  const granted = grantedExtras(adjustments, monday, (event, weekday) => {
+    const closed =
+      closedOn(version, weekday) ||
+      holidayOn(event.date)?.operation === "closed";
+    return (
+      !closed &&
+      event.employeeId in assignments &&
+      !isRestDay(assignments[event.employeeId], weekday) &&
+      !ix.absent(event.employeeId, event.date)
+    );
+  });
   const days = Array.from({ length: 7 }, (_, weekday) => {
     const date = addDays(monday, weekday);
     const holiday = holidayOn(date);
@@ -588,7 +632,9 @@ export function getLiveWeek(
     const extra = closed
       ? []
       : resting.filter(
-          (id) => adjusted?.extra.has(id) && !unavailable.includes(id),
+          (id) =>
+            (adjusted?.extra.has(id) || granted.get(date)?.has(id)) &&
+            !unavailable.includes(id),
         );
     const dayOff = closed
       ? []

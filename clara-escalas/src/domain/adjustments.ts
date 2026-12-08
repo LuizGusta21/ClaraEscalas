@@ -296,6 +296,14 @@ export function previewExtraDuties(
         date: input.date,
         message: "Esta pessoa está ausente nesta data e não pode ser chamada.",
       });
+    else if (day.dayOff?.includes(input.employeeId))
+      issues.push({
+        code: "day_off",
+        severity: "error",
+        date: input.date,
+        message:
+          "Esta pessoa está de folga avulsa. Para ela vir, cancele a folga.",
+      });
     else if (!day.off.includes(input.employeeId))
       issues.push({
         code: "already_working",
@@ -414,9 +422,16 @@ export function previewDayOff(
     issues.push({ code, severity: "error", date, message });
   if (!day.working.includes(employeeId))
     refuse("not_working", "Esta pessoa não trabalha neste dia.");
+  else if (day.extra?.includes(employeeId))
+    refuse(
+      "called_in",
+      "Esta pessoa veio por chamada ou compensação. Cancele esse ajuste.",
+    );
   if (
     coverId !== undefined &&
-    (coverId === employeeId || !day.off.includes(coverId))
+    (coverId === employeeId ||
+      !day.off.includes(coverId) ||
+      day.dayOff?.includes(coverId))
   )
     refuse(
       "invalid_cover",
@@ -430,7 +445,8 @@ export function previewDayOff(
       index === weekday ||
       !other ||
       other.closed ||
-      !other.off.includes(employeeId)
+      !other.off.includes(employeeId) ||
+      other.dayOff?.includes(employeeId)
     )
       refuse(
         "invalid_compensation",

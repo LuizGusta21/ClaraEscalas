@@ -510,7 +510,10 @@ export default function QuickEditDialog({
                 </button>
               </>
             )}
-            {person && restingOnly(day).includes(person.id) && !day.closed && (
+            {person &&
+              restingOnly(day).includes(person.id) &&
+              !day.dayOff?.includes(person.id) &&
+              !day.closed && (
               <button
                 type="button"
                 disabled={published}
@@ -581,7 +584,7 @@ export default function QuickEditDialog({
                     </span>
                   </button>
                 )}
-                {restingOnly(day).length > 0 && (
+                {restingOnly(day).some((id) => !day.dayOff?.includes(id)) && (
                   <button
                     type="button"
                     disabled={published}
@@ -752,7 +755,9 @@ export default function QuickEditDialog({
       {step === "extra" && (
         <fieldset className="quick-pick">
           <legend>Quem vem trabalhar em {fmt(day.date)}?</legend>
-          {restingOnly(day).map((id) => {
+          {restingOnly(day)
+            .filter((id) => !day.dayOff?.includes(id))
+            .map((id) => {
             const employee = week.employees.find((e) => e.id === id)!;
             return (
               <label key={id} className="checkbox">
@@ -777,7 +782,7 @@ export default function QuickEditDialog({
         <div className="quick-dayoff">
           <Field
             label="Quem cobre"
-            hint={`Neste dia ficariam ${day.working.length - 1} de ${day.minimum} no mínimo.`}
+            hint={`Neste dia ficariam ${day.working.length - (coverId ? 0 : 1)}; o mínimo é ${day.minimum}.`}
           >
             <select
               value={coverId}

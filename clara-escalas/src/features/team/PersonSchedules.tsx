@@ -19,9 +19,14 @@ export default function PersonSchedules({
   onSave: (next: AppData, message: string) => Promise<void>;
 }) {
   const people = data.employees.filter((employee) => employee.active);
-  const [teams, setTeamNames] = useState<Record<string, string>>(
-    Object.fromEntries(people.map((p) => [p.id, p.team ?? ""])),
-  );
+  const saved = Object.fromEntries(people.map((p) => [p.id, p.team ?? ""]));
+  const [teams, setTeamNames] = useState<Record<string, string>>(saved);
+  // A restore or team change replaces what was typed, without closing the panel.
+  const [seen, setSeen] = useState(() => JSON.stringify(saved));
+  if (seen !== JSON.stringify(saved)) {
+    setSeen(JSON.stringify(saved));
+    setTeamNames(saved);
+  }
   const [target, setTarget] = useState("");
   const [shift, setShift] = useState<Shift>({
     start: "08:00",

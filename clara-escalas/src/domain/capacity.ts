@@ -699,7 +699,11 @@ export function suggestOvertimeCover(
     while (missing > 0) {
       const current = getLiveWeek(simulated, monday);
       const options = current.days[day.weekday].off
-        .filter((id) => !current.days[day.weekday].unavailable.includes(id))
+        .filter(
+          (id) =>
+            !current.days[day.weekday].unavailable.includes(id) &&
+            !current.days[day.weekday].dayOff?.includes(id),
+        )
         .map((employeeId) => {
           const candidate: AppData = {
             ...simulated,

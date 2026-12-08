@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { AppData } from "../domain/types";
 import { addDays, getWeek, mondayOf, todayCivil } from "../domain";
+import { shiftOfPerson } from "../domain/engine";
 import { Avatar, Badge, Dialog, PageHeading } from "../components/ui";
 import { fmt, hours, restingOnly, shortDays } from "../components/format";
 import { personDayMinutes } from "../domain/overtime";
@@ -296,7 +297,8 @@ export default function AgendaPlanner({
                             {focused.label}
                             {focused.kind === "work" && (
                               <small>
-                                {day.shift.start} – {shiftEnd(day.shift)}
+                                {shiftOfPerson(day, person).start} –{" "}
+                                {shiftEnd(shiftOfPerson(day, person))}
                               </small>
                             )}
                           </span>
@@ -467,6 +469,11 @@ export default function AgendaPlanner({
       )}
     </div>
   );
+  // With one person selected, the detail shows that person's hours.
+  const chosenShift =
+    chosenDay && person !== "all" && chosenDay.working.includes(person)
+      ? shiftOfPerson(chosenDay, person)
+      : chosenDay?.shift;
   return (
     <>
       <PageHeading
@@ -499,7 +506,7 @@ export default function AgendaPlanner({
           subtitle={
             chosenDay.closed
               ? "Unidade fechada"
-              : `${chosenDay.shift.start} – ${shiftEnd(chosenDay.shift)} · ${chosenDay.shift.breakMinutes} min de intervalo`
+              : `${chosenShift!.start} – ${shiftEnd(chosenShift!)} · ${chosenShift!.breakMinutes} min de intervalo`
           }
           onClose={() => setSelectedDay(null)}
         >

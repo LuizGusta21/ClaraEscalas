@@ -53,6 +53,14 @@ Para recomeçar, abra **Equipe e preferências → Dados e backup → Começar n
 
 Ao atualizar uma demonstração antiga ainda não configurada, o app apresenta o cadastro inicial sem apagar a base anterior antes da confirmação. A opção de voltar permite consultar a configuração antiga. Cenários de exemplo agora são usados explicitamente apenas nos testes.
 
+## Versão 2.8: folga avulsa, jornada própria e equipes
+
+Entregue em 07/12/2026.
+
+- **Dar folga neste dia** (toque na pessoa, na semana): escolha opcional de quem cobre e de um dia de folga dela, na mesma semana, para compensar. Prévia antes; abaixo do mínimo pede justificativa; um único desfazer reverte tudo.
+- **Equipes e jornadas** (Equipe e preferências): horário próprio por pessoa ou para uma equipe inteira, a partir de uma segunda-feira; semanas publicadas não mudam. O nome da equipe filtra o painel de horas. Dias e regime de folga continuam os da unidade.
+- **Antes de contratar:** o cartão “Sua equipe dá conta?” mostra as horas contratadas que a própria escala deixa sem uso.
+
 ## Versão 2.7: carga cheia e painel de horas
 
 Entregue em 07/12/2026.

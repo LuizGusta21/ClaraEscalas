@@ -96,12 +96,14 @@ export default function HoursPanel({
   onWeek: (monday: string) => void;
   onTeam: () => void;
 }) {
-  const [team, setTeam] = useState("");
+  const [selected, setTeam] = useState("");
   const teams = [
     ...new Set(
       data.employees.flatMap((e) => (e.active && e.team ? [e.team] : [])),
     ),
   ].sort();
+  // A renamed or removed team must not leave the panel filtering to nobody.
+  const team = teams.includes(selected) ? selected : "";
   const only = useMemo(
     () =>
       team

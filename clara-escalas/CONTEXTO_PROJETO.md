@@ -8,7 +8,7 @@
 
 ## 1. Localização e leitura inicial
 
-- Produto: **CLARA — escala da equipe** (antes “Escalas inteligentes”); pacote clara-escalas, versão declarada 2.7.0 (interface: “CLARA 2.7”).
+- Produto: **CLARA — escala da equipe** (antes “Escalas inteligentes”); pacote clara-escalas, versão declarada 2.8.0 (interface: “CLARA 2.8”).
 - Pasta externa: C:/Users/biras/OneDrive/Área de Trabalho/APP_Escala_Loterica.
 - Raiz do código: C:/Users/biras/OneDrive/Área de Trabalho/APP_Escala_Loterica/clara-escalas.
 - Execute os comandos na raiz do código. O iniciador fica em ../Iniciar CLARA.cmd.
@@ -217,6 +217,17 @@ Pedido do usuário: o empresário quer a equipe trabalhando a carga contratada e
 - **Painel de horas** (domain/hoursPanel.ts, features/hours): Semana / Mês na tela da semana.
 
 Sem mudança de esquema (2) nem de IndexedDB (3); campo opcional novo no plano de folgas. Nenhuma dependência nova.
+
+### CLARA 2.8 — folga avulsa, jornada própria e equipes (07/12/2026)
+
+O usuário delegou as decisões (“sem me perguntar”) para os itens 2 a 5 da lista de 05/12.
+
+- **Folga avulsa:** evento `dayoff` (data, pessoa, `coverId?`, `compensateDate?`), um registro e um desfazer. No dia calculado, `dayOff` (pessoa também em `off`); cobertura e compensação entram em `extra`.
+- **Jornada própria:** `settings.standingShifts` datado e só acrescentado (domain/standingShifts.ts). Precedência: horário avulso da pessoa, horário avulso do dia ou especial de feriado, jornada própria, horário da unidade. `Employee.team` é só um rótulo para filtrar o painel.
+- **Antes de contratar:** idleHoursBeforeHiring no cartão de capacidade; não aplica nada.
+- Não feito: dias e regime de folga próprios por equipe (exige mudar o motor), dimensionamento por faixa de horário com jornadas individuais, redesenho do cadastro e do visual (precisa da avaliação do usuário).
+
+Esquema 2 e IndexedDB 3 inalterados; campos opcionais novos. Uma versão anterior do app não abre backup que contenha folga avulsa.
 
 ### Planejamento: abas atuais
 
@@ -440,6 +451,8 @@ src/components/PatternFields.tsx não é mais importado desde a 2.1 (o editor de
 37. Data tirada de um horário gravado (ISO, em UTC), para mostrar ou para nome de arquivo, passa por civilDateOf ou todayCivil (America/Bahia); nunca cortar o texto ISO.
 38. “Manter carga cheia” só vale a partir da regra que o gestor salvar: nunca cria o 7º dia seguido dentro do ciclo, nunca devolve dia de indisponibilidade e não muda os domingos livres. Base sem turnSlots calcula como antes.
 39. O painel de horas é gerencial: o máximo é a soma das cargas semanais cadastradas (não diminui com falta ou feriado), quem não tem carga fica fora, e nada dele entra no relatório da equipe ou em snapshots.
+40. Folga avulsa é um único evento; nunca recai sobre quem já folgava, está ausente ou em dia fechado, e a compensação fica na mesma semana.
+41. Jornadas próprias nunca são apagadas nem reescritas: voltar ao horário da unidade acrescenta uma linha, para que publicações antigas continuem válidas. Salvar outras preferências não pode removê-las.
 
 ## 8. Execução e verificações
 
@@ -556,6 +569,8 @@ lint aprovado; 494 testes; build aprovado; 95 cenários aprovados no build de pr
 
 Ainda não entregues:
 
+- (2.8) As projeções de capacidade, conselho e sugestões (hora extra e custo das opções) usam o horário da unidade, não a jornada própria; semana, painel, agenda e análise gerencial usam a jornada. Na semana, o dia de compensação aparece como chamada extra. Mudança de regra ou equipe não avisa sobre folgas avulsas futuras: se a folga deixa de valer, cobertura e compensação deixam junto.
+
 - (2.7) Carga cheia não cabe no 6×1 nem no 5×2 com fim de semana inteiro. A virada entre a regra antiga e a nova ainda pode emendar mais de 6 dias; o alerta da escala aparece. Preferências de folga não têm vigência.
 - Folga avulsa com compensação, jornada e turno permanentes por pessoa, equipes com regras próprias e filtro por equipe, dimensionamento e cadastro redesenhados: itens 2 a 5 pedidos em 05/12/2026.
 - (2.7, menores adiados da revisão) Nenhum aviso quando uma indisponibilidade nova anula a troca já salva; salvar a regra de novo escolhe outro dia. “Mais dias” lê indisponibilidade na semana vista, não na data de início. Imports circulares inofensivos (mutations/profileInsights, HoursPanel/MonthTable).
@@ -639,6 +654,7 @@ Próximos passos sugeridos para o movimento: aprender o perfil com os registros 
 | 28/11/2026 | CLARA 2.3: domingo destravado, regra de domingo livre, sugestão de folgas, quadro do domingo, análise de domingos; identidade “folhinha” (paleta, Archivo, marca, ícones, títulos diretos, cadastro com folhinha ao vivo) | 365 testes; 64 cenários em produção; equivalência repetida; logs v23-*.log |
 | 28/11/2026 | CLARA 2.4: questionário de movimento, página Sugestões (folgas nos dias cheios, semanas que pedem reforço, hora extra × contratar × temporário, férias), cálculo de 52 semanas em Web Worker, marcas de dia e sugestão única na semana, guia rápido e primeiros passos | 405 testes; 71 cenários em produção; equivalência repetida; logs v24-*.log |
 | 29/11/2026 | CLARA 2.5: pergunta obrigatória do mínimo; conselho de cobertura (hora extra por fluxo de custo mínimo, folguista, mais dias, contratar, menos gente, reorganizar) com custos, cuidados e ações confirmadas; encargos e reflexo; questionário de sete perguntas com ramos e preferência; pacotes liberados no teste; correções na folga híbrida, na única folga da semana e na regra de domingo | 436 testes; 74 cenários em produção; equivalência repetida; logs v25-*.log |
+| 07/12/2026 | CLARA 2.8: folga avulsa, jornada própria, equipes, horas sem uso antes de contratar; revisão independente corrigida | 512 testes; 99 cenários em produção |
 | 05 a 07/12/2026 | CLARA 2.7: manter carga cheia e painel de horas semana/mês; projeto passou a ter Git com remoto no GitHub | 494 testes; 95 cenários em produção |
 | 30/11 a 01/12/2026 | CLARA 2.6: validação ampla como equipe de teste (14 bases × 10 telas em computador e celular, 18 cadastros pela interface, contraste nos dois temas, 7.392 combinações) e correções: semana anterior ao início, cartão da semana igual ao conselho (domingo livre e indisponibilidades), sem promessa impossível de contratar, mínimos mantidos ao trocar regime e equipe, campo numérico, desfazer um ajuste específico, ausência no dia de folga uma vez, “Autorizar esta semana com menos gente”, relatório legível no tema escuro, contraste AA, data local à noite, textos de custo e plurais | 447 testes; 82 cenários em produção; equipe de teste no build final; equivalência repetida; logs v26-*.log |
 
@@ -646,7 +662,7 @@ Próximos passos sugeridos para o movimento: aprender o perfil com os registros 
 
 Preencha quando necessário: data; pedido atual; concluído; arquivos alterados; verificações e resultados; pendências; bloqueio real; próxima ação; mudanças externas realizadas. Se não houver tarefa parcial, registre isso explicitamente.
 
-07/12/2026 (2.7): nenhuma tarefa parcial; branch feat/carga-cheia-painel-horas juntada à main depois da revisão. O usuário pediu para seguir com os itens 2 a 5 sem novas perguntas.
+07/12/2026 (2.7): nenhuma tarefa parcial; 2.7 e 2.8 revisadas e juntadas à main. Dos itens 2 a 5, o que ficou de fora está listado na seção CLARA 2.8.
 
 01/12/2026 (2.6): nenhuma tarefa parcial. A rodada foi concluída com lint, tipos, testes, build, E2E (desenvolvimento e produção), equipe de teste exploratória no build final, provas de equivalência, medição e auditoria registrados na seção 9.
 
