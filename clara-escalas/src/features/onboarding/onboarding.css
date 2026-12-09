@@ -1339,3 +1339,219 @@
 .setup-coverage .field {
   max-width: 320px;
 }
+
+/* 2.9: guided, plain-language signup. Larger text, one clear next step. */
+.setup-eyebrow {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  margin-bottom: 10px;
+}
+.setup-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--border, #e5e0d5);
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+.setup-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--purple, #1f5f4f);
+  transition: width 0.25s ease-out;
+}
+.setup-heading p {
+  font-size: 17px;
+  line-height: 1.55;
+}
+.setup-content label,
+.setup-content legend {
+  font-size: 15px;
+}
+.setup-content small,
+.setup-content .field-hint,
+.setup-content .setup-need-note,
+.setup-content .setup-regime-hint {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.setup-content input,
+.setup-content select {
+  font-size: 16px;
+  min-height: 48px;
+}
+.setup-section-heading h2 {
+  font-size: 19px;
+}
+.setup-section-heading p {
+  font-size: 15px;
+}
+.setup-progress strong {
+  font-size: 14px;
+}
+.setup-optional {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px dashed var(--border, #d8d2c4);
+  border-radius: 14px;
+  display: grid;
+  gap: 16px;
+}
+.setup-actions .button {
+  min-height: 52px;
+  font-size: 16px;
+}
+@media (max-width: 800px) {
+  .setup-actions .button {
+    font-size: 16px;
+    padding: 13px 18px;
+  }
+  .setup-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 29px -28px 0;
+    padding: 14px 28px calc(14px + env(safe-area-inset-bottom));
+    background: var(--surface, #f6f3ec);
+    box-shadow: 0 -8px 16px -12px rgb(0 0 0 / 0.25);
+  }
+}
+@media (max-width: 520px) {
+  .setup-actions {
+    margin-inline: -20px;
+    padding-inline: 20px;
+  }
+}
+.setup-content .field > span {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ink, #1d211f);
+}
+.setup-content .field small {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.setup-content .field input::placeholder {
+  font-size: 16px;
+}
+.setup-content .setup-name-row .field input {
+  font-size: 16px;
+}
+.setup-content .setup-name-row .field > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.setup-content .setup-footer,
+.setup-footer small,
+.setup-footer span {
+  font-size: 13px;
+}
+.setup-optional .setup-section-heading {
+  margin-bottom: 0;
+}
+.setup-tip {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--purple, #1f5f4f) 9%, transparent);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.setup-tip svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--purple, #1f5f4f);
+}
+.setup-badge {
+  margin-left: 8px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--purple, #1f5f4f);
+  color: #fff;
+}
+
+/* Small helpers inside the form stay readable. */
+.setup-progress > div > span,
+.setup-section-heading > span,
+.setup-name-row > span:first-child,
+.setup-name-row .setup-index,
+.experience-step,
+.experience-option small,
+.experience-option-content small,
+.experience-option span:not(.experience-step),
+.setup-import,
+.setup-import button,
+.setup-import span {
+  font-size: 14px;
+}
+.setup-content {
+  --setup-pad: 44px;
+}
+@media (max-width: 1100px) {
+  .setup-content {
+    --setup-pad: 28px;
+  }
+}
+@media (max-width: 520px) {
+  .setup-content {
+    --setup-pad: 20px;
+  }
+}
+/* The next step is always in reach, on any screen. */
+.setup-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-inline: calc(-1 * var(--setup-pad));
+  padding-inline: var(--setup-pad);
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  background: var(--surface, #f6f3ec);
+  box-shadow: 0 -8px 16px -12px rgb(0 0 0 / 0.25);
+}
+.setup-action-note {
+  font-size: 13px;
+}
+.setup-content .button.small,
+.setup-content .footnote,
+.setup-content summary,
+.setup-content .setup-badge,
+.setup-content .setup-model-text span,
+.setup-content .setup-model-text small,
+.setup-step p {
+  font-size: 14px;
+}
+.setup-content .button.small {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+.setup-content .notice,
+.setup-content .notice *,
+.setup-review-summary span,
+.setup-review-summary .badge,
+.setup-review-summary small,
+.setup-slot-day span,
+.setup-slot-day strong,
+.setup-slot-day small,
+.setup-slot-footnote,
+.setup-preview-toggle span,
+.setup-coverage span,
+.setup-coverage summary {
+  font-size: 14px;
+}
+.setup-review-summary .badge {
+  padding: 3px 10px;
+}
+.setup-review-summary,
+.setup-review-summary * {
+  font-size: max(14px, 1em);
+}
+.setup-content .setup-review-summary > div > span {
+  font-size: 14px;
+}

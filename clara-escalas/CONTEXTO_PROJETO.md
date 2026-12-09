@@ -8,7 +8,7 @@
 
 ## 1. Localização e leitura inicial
 
-- Produto: **CLARA — escala da equipe** (antes “Escalas inteligentes”); pacote clara-escalas, versão declarada 2.8.0 (interface: “CLARA 2.8”).
+- Produto: **CLARA — escala da equipe** (antes “Escalas inteligentes”); pacote clara-escalas, versão declarada 2.9.0 (interface: “CLARA 2.9”).
 - Pasta externa: C:/Users/biras/OneDrive/Área de Trabalho/APP_Escala_Loterica.
 - Raiz do código: C:/Users/biras/OneDrive/Área de Trabalho/APP_Escala_Loterica/clara-escalas.
 - Execute os comandos na raiz do código. O iniciador fica em ../Iniciar CLARA.cmd.
@@ -228,6 +228,15 @@ O usuário delegou as decisões (“sem me perguntar”) para os itens 2 a 5 da 
 - Não feito: dias e regime de folga próprios por equipe (exige mudar o motor), dimensionamento por faixa de horário com jornadas individuais, redesenho do cadastro e do visual (precisa da avaliação do usuário).
 
 Esquema 2 e IndexedDB 3 inalterados; campos opcionais novos. Uma versão anterior do app não abre backup que contenha folga avulsa.
+
+### CLARA 2.9 — cadastro guiado e boas-vindas (09/12/2026)
+
+Pedido do usuário: cadastro mais guiado, redesenho visual e um modal de acesso à primeira vez, tratando o usuário como leigo. Decisões minhas, sem consulta.
+
+- Assistente (OnboardingWizard): textos simples, progresso visível, ordem das perguntas (opcionais por último, sem esconder campos), letras ≥14 px, ação fixa no rodapé (`.setup-actions` sticky). Rótulos usados nos testes foram mantidos.
+- features/guide/WelcomeMenu.tsx: aberto uma vez após o cadastro (marca `clara.welcome.seen` no navegador, fora dos dados e dos backups). O guia de 6 telas (QuickGuide) segue em “Como usar a Clara”.
+- playwright.config.ts grava essa marca em todos os testes; só `e2e/guided-signup.spec.ts` (G01, G02) parte de um navegador novo.
+- Não feito: redesenho do restante do app (semana, agenda, equipe); teste com pessoas reais.
 
 ### Planejamento: abas atuais
 
@@ -453,6 +462,7 @@ src/components/PatternFields.tsx não é mais importado desde a 2.1 (o editor de
 39. O painel de horas é gerencial: o máximo é a soma das cargas semanais cadastradas (não diminui com falta ou feriado), quem não tem carga fica fora, e nada dele entra no relatório da equipe ou em snapshots.
 40. Folga avulsa é um único evento; nunca recai sobre quem já folgava, está ausente ou em dia fechado, e a compensação fica na mesma semana.
 41. Jornadas próprias nunca são apagadas nem reescritas: voltar ao horário da unidade acrescenta uma linha, para que publicações antigas continuem válidas. Salvar outras preferências não pode removê-las.
+42. As marcas de tela do navegador (`clara.welcome.seen`, `clara.guide.seen`, `clara.firstSteps.hidden`, `clara.keepload.hidden`) nunca entram nos dados salvos nem em backups.
 
 ## 8. Execução e verificações
 
@@ -654,6 +664,7 @@ Próximos passos sugeridos para o movimento: aprender o perfil com os registros 
 | 28/11/2026 | CLARA 2.3: domingo destravado, regra de domingo livre, sugestão de folgas, quadro do domingo, análise de domingos; identidade “folhinha” (paleta, Archivo, marca, ícones, títulos diretos, cadastro com folhinha ao vivo) | 365 testes; 64 cenários em produção; equivalência repetida; logs v23-*.log |
 | 28/11/2026 | CLARA 2.4: questionário de movimento, página Sugestões (folgas nos dias cheios, semanas que pedem reforço, hora extra × contratar × temporário, férias), cálculo de 52 semanas em Web Worker, marcas de dia e sugestão única na semana, guia rápido e primeiros passos | 405 testes; 71 cenários em produção; equivalência repetida; logs v24-*.log |
 | 29/11/2026 | CLARA 2.5: pergunta obrigatória do mínimo; conselho de cobertura (hora extra por fluxo de custo mínimo, folguista, mais dias, contratar, menos gente, reorganizar) com custos, cuidados e ações confirmadas; encargos e reflexo; questionário de sete perguntas com ramos e preferência; pacotes liberados no teste; correções na folga híbrida, na única folga da semana e na regra de domingo | 436 testes; 74 cenários em produção; equivalência repetida; logs v25-*.log |
+| 09/12/2026 | CLARA 2.9: cadastro guiado em linguagem simples e menu de boas-vindas | 512 testes; 102 cenários em produção |
 | 07/12/2026 | CLARA 2.8: folga avulsa, jornada própria, equipes, horas sem uso antes de contratar; revisão independente corrigida | 512 testes; 99 cenários em produção |
 | 05 a 07/12/2026 | CLARA 2.7: manter carga cheia e painel de horas semana/mês; projeto passou a ter Git com remoto no GitHub | 494 testes; 95 cenários em produção |
 | 30/11 a 01/12/2026 | CLARA 2.6: validação ampla como equipe de teste (14 bases × 10 telas em computador e celular, 18 cadastros pela interface, contraste nos dois temas, 7.392 combinações) e correções: semana anterior ao início, cartão da semana igual ao conselho (domingo livre e indisponibilidades), sem promessa impossível de contratar, mínimos mantidos ao trocar regime e equipe, campo numérico, desfazer um ajuste específico, ausência no dia de folga uma vez, “Autorizar esta semana com menos gente”, relatório legível no tema escuro, contraste AA, data local à noite, textos de custo e plurais | 447 testes; 82 cenários em produção; equipe de teste no build final; equivalência repetida; logs v26-*.log |

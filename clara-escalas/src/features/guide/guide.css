@@ -342,3 +342,81 @@
     min-height: 150px;
   }
 }
+
+/* Welcome menu: first thing a new manager sees after the signup. */
+.welcome-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.welcome-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 20px;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  min-height: 72px;
+  padding: 12px 16px;
+  border: 1px solid var(--border, #e4ded2);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  color: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease-out,
+    background-color 0.15s ease-out;
+}
+.welcome-list button:hover,
+.welcome-list button:focus-visible {
+  border-color: var(--purple, #1f5f4f);
+  background: color-mix(in srgb, var(--purple, #1f5f4f) 7%, var(--surface, #fff));
+}
+.welcome-list .recommended {
+  border-color: var(--purple, #1f5f4f);
+  border-width: 2px;
+}
+.welcome-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--purple, #1f5f4f) 12%, transparent);
+  color: var(--purple, #1f5f4f);
+}
+.welcome-text strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+.welcome-text em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--purple, #1f5f4f);
+  color: #fff;
+}
+.welcome-text small {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted, #5f635c);
+}
+.welcome-tip {
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: var(--muted, #5f635c);
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-list button {
+    transition: none;
+  }
+}

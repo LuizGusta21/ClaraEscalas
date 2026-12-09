@@ -1,5 +1,15 @@
 # Validação do CLARA — planejamento, experiência e regressão
 
+## Cadastro guiado e boas-vindas 2.9 — 09/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| Análise estática e compilação | `npm run lint` e `npm run build` aprovados |
+| Regras e integração | 512 testes aprovados |
+| Navegador, build de produção | **102 cenários aprovados**, em blocos |
+
+Validação própria como leigo (G01 no celular de 360 px e no computador de 1440 px; G02): andamento do passo visível, ordem das perguntas, botão Continuar sempre à vista e com 44 px, **nenhum texto do formulário abaixo de 13 px nos três passos** (a checagem achou e corrigiu textos de 9 a 12 px), sem rolagem lateral, menu de boas-vindas com cada destino, aparece uma só vez, fecha com Escape. Revisão visual por capturas de tela. Sem teste com pessoas reais, leitor de tela ou aparelho físico.
+
 ## Folga avulsa, jornada própria e equipes 2.8 — 07/12/2026
 
 | Verificação | Resultado |

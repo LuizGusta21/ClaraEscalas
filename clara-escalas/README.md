@@ -53,6 +53,15 @@ Para recomeçar, abra **Equipe e preferências → Dados e backup → Começar n
 
 Ao atualizar uma demonstração antiga ainda não configurada, o app apresenta o cadastro inicial sem apagar a base anterior antes da confirmação. A opção de voltar permite consultar a configuração antiga. Cenários de exemplo agora são usados explicitamente apenas nos testes.
 
+## Versão 2.9: cadastro guiado e boas-vindas
+
+Entregue em 09/12/2026, pensando em quem não é de tecnologia.
+
+- **Cadastro em linguagem simples:** “Passo 1 de 3 · cerca de 1 minuto” com barra de andamento, títulos como “Vamos montar a sua escala” e “Quando você abre?”, e a dica “Na dúvida, escolha 5×2” com a etiqueta **Mais comum**.
+- **Perguntas na ordem natural:** nome da empresa, equipe e quantos precisam estar juntos primeiro; feriados, tipo de negócio e quantas opções ver no menu ficam em **Ajustes opcionais**.
+- **Mais legível:** textos de pelo menos 14 px no cadastro e botões de 44 px; **Continuar** fica sempre à vista, no celular e no computador.
+- **Menu de boas-vindas** (uma vez, logo após o cadastro): “Sua escala está pronta”, com botões grandes para ver a semana, conferir equipe, mandar a escala, contar o movimento e fazer o passeio de 1 minuto. O passeio continua em “Como usar a Clara”.
+
 ## Versão 2.8: folga avulsa, jornada própria e equipes
 
 Entregue em 07/12/2026.

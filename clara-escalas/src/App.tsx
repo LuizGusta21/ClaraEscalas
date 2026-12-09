@@ -75,6 +75,7 @@ const ProfileQuestionnaire = lazy(
   () => import("./features/suggestions/ProfileQuestionnaire"),
 );
 const QuickGuide = lazy(() => import("./features/guide/QuickGuide"));
+const WelcomeMenu = lazy(() => import("./features/guide/WelcomeMenu"));
 const CapacityPanel = lazy(() => import("./features/capacity/CapacityPanel"));
 // Dialogs open on demand; keeping them out of the first download speeds up
 // startup. They are fetched while the browser is idle after the week appears,
@@ -124,6 +125,7 @@ type Modal =
   | "revision"
   | "undo"
   | "guide"
+  | "welcome"
   | "profile"
   | "experience"
   | "capacity"
@@ -300,6 +302,11 @@ function AppContent() {
       setModal(null);
       setHoliday(null);
       navigate("semana");
+      // Once per browser: a plain "where to?" menu right after the signup.
+      if (!flag.get("clara.welcome.seen")) {
+        flag.set("clara.welcome.seen");
+        setModal("welcome");
+      }
       notify("Tudo pronto. Sua escala está salva neste navegador.");
     } finally {
       lock.current = false;
@@ -838,7 +845,7 @@ function AppContent() {
           <footer className="app-footer">
             <span>
               clara<span className="brand-period">.</span>{" "}
-              <span>versão 2.8</span>
+              <span>versão 2.9</span>
             </span>
             <span>
               <HardDrive size={12} /> Dados salvos só neste navegador
@@ -1168,6 +1175,17 @@ function AppContent() {
             </button>
           </div>
         </Dialog>
+      )}
+      {modal === "welcome" && (
+        <Suspense fallback={null}>
+          <WelcomeMenu
+            level={experienceLevel}
+            onClose={close}
+            onPage={navigate}
+            onProfile={() => setModal("profile")}
+            onTour={openGuide}
+          />
+        </Suspense>
       )}
       {modal === "guide" && (
         <Suspense fallback={null}>

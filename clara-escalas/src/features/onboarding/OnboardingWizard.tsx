@@ -23,6 +23,7 @@ import {
   Coffee,
   Download,
   HardDrive,
+  Lightbulb,
   MapPin,
   ShieldCheck,
   Upload,
@@ -68,15 +69,16 @@ interface Props {
 }
 const steps = ["Sua equipe", "Horários", "Folgas"];
 const titles = [
-  "Vamos começar pelo essencial.",
-  "Quando sua empresa funciona?",
-  "Folgas e cobertura da equipe",
+  "Vamos montar a sua escala.",
+  "Quando você abre?",
+  "Quem folga em cada dia?",
 ];
 const descriptions = [
-  "Dê um nome à unidade e cadastre as pessoas que vão participar do rodízio.",
-  "Dias e horários de funcionamento e quantos dias cada pessoa trabalha. Tudo pode ser ajustado depois.",
-  "Escolha o jeito de folgar e confira quem folga em cada dia. A Clara continua a escala nas semanas seguintes.",
+  "Conte o nome da sua empresa e quem trabalha com você. Dá para mudar tudo depois.",
+  "Diga os dias e horários em que você abre e quantos dias cada pessoa trabalha por semana.",
+  "Confira quem folga em cada dia. A Clara continua a escala nas próximas semanas, sozinha.",
 ];
+const timeHints = ["cerca de 1 minuto", "cerca de 1 minuto", "últimos toques"];
 const dayLabels: Record<number, string> = {
   1: "Terça-feira",
   2: "Quarta-feira",
@@ -631,7 +633,19 @@ export default function OnboardingWizard({
             ))}
           </nav>
           <div className="setup-heading">
-            <span className="setup-eyebrow">Etapa {step + 1} de 3</span>
+            <span className="setup-eyebrow">
+              Passo {step + 1} de 3 · {timeHints[step]}
+            </span>
+            <div
+              className="setup-bar"
+              role="progressbar"
+              aria-label="Andamento do cadastro"
+              aria-valuemin={1}
+              aria-valuemax={3}
+              aria-valuenow={step + 1}
+            >
+              <i style={{ width: `${((step + 1) / 3) * 100}%` }} />
+            </div>
             <h1 ref={heading} tabIndex={-1}>
               {titles[step]}
             </h1>
@@ -660,11 +674,6 @@ export default function OnboardingWizard({
           <form onSubmit={submit} noValidate>
             {step === 0 && (
               <div className="setup-step">
-                <ExperiencePicker
-                  value={input.experienceLevel ?? "essential"}
-                  onChange={(value) => change("experienceLevel", value)}
-                  disabled={busy}
-                />
                 <div className="setup-unit-fields">
                   <Field label="Nome da unidade">
                     <input
@@ -690,49 +699,10 @@ export default function OnboardingWizard({
                       </small>
                     )}
                   </Field>
-                  <Field
-                    label="Calendário de feriados"
-                    hint="Você confirma o funcionamento de cada feriado depois."
-                  >
-                    <select
-                      value={input.holidayScope}
-                      onChange={(e) =>
-                        change(
-                          "holidayScope",
-                          e.target.value as SetupInput["holidayScope"],
-                        )
-                      }
-                    >
-                      {Object.entries(scopeLabels).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
                 </div>
                 <Field
-                  label="Tipo de negócio (opcional)"
-                  hint="As folgas vão primeiro para os dias mais calmos desse ramo. Dá para mudar depois."
-                >
-                  <select
-                    value={segment}
-                    onChange={(event) => {
-                      setSegment(event.target.value);
-                      setDirty(true);
-                    }}
-                  >
-                    <option value="">Prefiro não dizer</option>
-                    {SEGMENTS.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field
                   label="Quantidade de funcionários"
-                  hint="De 2 a 30 pessoas. O rodízio se adapta ao tamanho da equipe."
+                  hint="De 2 a 30 pessoas. A escala se adapta ao tamanho da equipe."
                 >
                   <select
                     value={input.names.length}
@@ -935,6 +905,58 @@ export default function OnboardingWizard({
                     </small>
                   )}
                 </fieldset>
+                <section className="setup-optional">
+                  <div className="setup-section-heading">
+                    <div>
+                      <h2>Ajustes opcionais</h2>
+                      <p>Pode pular: a Clara já escolhe o mais comum.</p>
+                    </div>
+                  </div>
+                  <Field
+                    label="Calendário de feriados"
+                    hint="Você confirma o funcionamento de cada feriado depois."
+                  >
+                    <select
+                      value={input.holidayScope}
+                      onChange={(e) =>
+                        change(
+                          "holidayScope",
+                          e.target.value as SetupInput["holidayScope"],
+                        )
+                      }
+                    >
+                      {Object.entries(scopeLabels).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field
+                    label="Tipo de negócio (opcional)"
+                    hint="As folgas vão primeiro para os dias mais calmos desse ramo. Dá para mudar depois."
+                  >
+                    <select
+                      value={segment}
+                      onChange={(event) => {
+                        setSegment(event.target.value);
+                        setDirty(true);
+                      }}
+                    >
+                      <option value="">Prefiro não dizer</option>
+                      {SEGMENTS.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <ExperiencePicker
+                    value={input.experienceLevel ?? "essential"}
+                    onChange={(value) => change("experienceLevel", value)}
+                    disabled={busy}
+                  />
+                </section>
               </div>
             )}
             {step === 1 && (
@@ -1009,6 +1031,11 @@ export default function OnboardingWizard({
                 )}
                 <fieldset className="setup-models">
                   <legend>Quantos dias cada pessoa trabalha por semana?</legend>
+                  <p className="setup-tip">
+                    <Lightbulb size={16} aria-hidden="true" /> Sem certeza? Na
+                    dúvida, escolha “5×2”: cada pessoa trabalha 5 dias e folga
+                    2. Você muda quando quiser.
+                  </p>
                   {!mondayToSaturday && (
                     <p className="setup-regime-hint">
                       {openDays.includes(6)
@@ -1061,7 +1088,12 @@ export default function OnboardingWizard({
                       </span>
                       <span className="setup-model-text">
                         <small>{group}</small>
-                        <strong>{MODEL_LABELS[mode]}</strong>
+                        <strong>
+                          {MODEL_LABELS[mode]}
+                          {mode === "5X2" && (
+                            <em className="setup-badge">Mais comum</em>
+                          )}
+                        </strong>
                         <span>
                           {isWeeklyModel(mode)
                             ? detail
@@ -1150,9 +1182,9 @@ export default function OnboardingWizard({
                     </Notice>
                   ))}
                 <Notice tone="neutral">
-                  Turnos noturnos entram na data de início; a saída pode ocorrer
-                  no dia seguinte. Escalas 12×36 e vários turnos no mesmo dia
-                  para a mesma pessoa ainda não estão incluídos.
+                  Trabalho à noite é aceito: a saída pode ser no dia seguinte.
+                  Escalas 12×36 e mais de um turno no mesmo dia para a mesma
+                  pessoa ainda não estão incluídas.
                 </Notice>
               </div>
             )}

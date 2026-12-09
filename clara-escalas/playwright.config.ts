@@ -27,6 +27,17 @@ export default defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     acceptDownloads: true,
+    // The welcome menu after a signup is covered by its own test; elsewhere
+    // it would sit in front of the screen under test.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://127.0.0.1:${port}`,
+          localStorage: [{ name: "clara.welcome.seen", value: "1" }],
+        },
+      ],
+    },
   },
   webServer: {
     command: preview
