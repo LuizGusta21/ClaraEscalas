@@ -273,6 +273,7 @@ test("E21 · compartilhar publicação reutiliza PNG original em outra largura",
   page,
 }) => {
   await page.getByRole("button", { name: "Feriados", exact: true }).click();
+  await page.getByRole("button", { name: "Todas as datas" }).click();
   await page
     .locator(".holiday-row")
     .filter({ hasText: "Dia da Consciência Negra" })

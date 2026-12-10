@@ -116,7 +116,7 @@ export default function ModelsView({
       <section className="current-rhythm panel" aria-label="Ritmo atual">
         <div>
           <span className="eyebrow">
-            Em uso desde {fmt(rule.effectiveFrom)}
+            Em uso hoje · desde {fmt(rule.effectiveFrom)}
           </span>
           <h2>{modelNames[rule.mode]}</h2>
           <p>
@@ -144,7 +144,13 @@ export default function ModelsView({
         )}
       </section>
       <WeeklyModels data={data} onSave={onSave} />
-      <h2 className="section-toolbar">5×2 com rodízio de folgas</h2>
+      <h2 className="section-toolbar">
+        Duas formas de revezar as folgas (5×2)
+      </h2>
+      <p className="models-lead">
+        Escolha como as folgas passam de uma pessoa para outra a cada semana.
+        “Simular” só mostra o resultado: nada muda até você agendar.
+      </p>
       <div className="model-grid">
         {(["M1", "M2"] as Model[]).map((mode) => (
           <section
@@ -153,7 +159,7 @@ export default function ModelsView({
           >
             <div className="model-card-top">
               <span className="model-number">
-                MODELO {mode === "M1" ? "01" : "02"}
+                Opção {mode === "M1" ? "1" : "2"}
               </span>
               {mode === current && (
                 <Badge tone="violet">

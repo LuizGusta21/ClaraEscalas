@@ -53,6 +53,16 @@ Para recomeçar, abra **Equipe e preferências → Dados e backup → Começar n
 
 Ao atualizar uma demonstração antiga ainda não configurada, o app apresenta o cadastro inicial sem apagar a base anterior antes da confirmação. A opção de voltar permite consultar a configuração antiga. Cenários de exemplo agora são usados explicitamente apenas nos testes.
 
+## Versão 2.11: telas mais simples
+
+Entregue em 10/12/2026.
+
+- **Feriados:** abre com uma pergunta ("Faltam 6 datas para você decidir se a unidade abre ou fecha. A próxima é …") e o botão **Decidir a próxima**. A lista mostra os **próximos 90 dias**; "Todas as datas" e "Para revisar" continuam. O botão de cada data diz "Decidir: abre ou fecha?".
+- **Agenda e ciclo:** a visão "Rodízio" passou a se chamar **Folgas por semana**.
+- **Modelos de escala:** "MODELO 01/02" virou "Opção 1/2", com uma frase explicando que simular não muda nada.
+- **Análise gerencial:** a seção "De onde vêm os números" fica recolhida (botão **Mostrar detalhes**); o relatório impresso leva todas as seções.
+- **Semana:** o cartão de horas ficou mais compacto, com a frase de resumo no alto.
+
 ## Versão 2.10: várias equipes e telas mais legíveis
 
 Entregue em 10/12/2026.

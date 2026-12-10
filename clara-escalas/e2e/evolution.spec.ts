@@ -351,7 +351,7 @@ test("V04 · folga cíclica para híbrida com vigência, comparativo e semana pu
   );
   await expect(page.getByTestId("day-6").locator(".rest-area .person")).toHaveCount(3);
   await page.goto("/#ciclo");
-  await page.getByRole("button", { name: "Rodízio", exact: true }).click();
+  await page.getByRole("button", { name: "Folgas por semana", exact: true }).click();
   await expect(page.locator(".rhythm-banner")).toBeVisible();
   await expect(page.locator(".equity-panel")).toContainText("domingos livres");
   await page.screenshot({

@@ -978,7 +978,7 @@ function AppContent() {
           <footer className="app-footer">
             <span>
               clara<span className="brand-period">.</span>{" "}
-              <span>versão 2.10</span>
+              <span>versão 2.11</span>
             </span>
             <span>
               <HardDrive size={12} /> Dados salvos só neste navegador

@@ -66,6 +66,7 @@ async function swapAnaDiego(page: Page) {
 
 async function reviewNovemberHoliday(page: Page) {
   await go(page, "Feriados");
+  await page.getByRole("button", { name: "Todas as datas" }).click();
   const row = page
     .locator(".holiday-row")
     .filter({ hasText: "Dia da Consciência Negra" });
@@ -128,7 +129,7 @@ test("E01 · desktop, navegação semanal, ciclo e ausência de erros no console
   await expect(
     page.getByRole("heading", { name: "Agenda e ciclo" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Rodízio", exact: true }).click();
+  await page.getByRole("button", { name: "Folgas por semana", exact: true }).click();
   await expect(page.locator(".cycle-table tbody tr")).toHaveCount(5);
   await expect(page.locator(".cycle-table tbody tr").first()).toContainText(
     "Diego, Elisa",
@@ -565,6 +566,7 @@ test("E13 · data vazia não derruba formulário e horário especial usa default
   page,
 }) => {
   await go(page, "Feriados");
+  await page.getByRole("button", { name: "Todas as datas" }).click();
   await page
     .locator(".holiday-row")
     .filter({ hasText: "Dia da Consciência Negra" })

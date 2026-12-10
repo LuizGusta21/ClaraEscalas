@@ -125,7 +125,7 @@ export default function AgendaPlanner({
             aria-pressed={view === "cycle"}
             onClick={() => setView("cycle")}
           >
-            <LayoutGrid size={15} /> Rodízio
+            <LayoutGrid size={15} /> Folgas por semana
           </button>
         </div>
         {view !== "cycle" && (
@@ -153,7 +153,7 @@ export default function AgendaPlanner({
               ? "Mês"
               : view === "people"
                 ? "Cada pessoa, semana a semana"
-                : "Rodízio de folgas"}
+                : "Quem folga em cada semana"}
           </span>
           <h2>
             {view === "month"

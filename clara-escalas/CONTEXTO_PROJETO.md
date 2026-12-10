@@ -8,7 +8,7 @@
 
 ## 1. Localização e leitura inicial
 
-- Produto: **CLARA — escala da equipe** (antes “Escalas inteligentes”); pacote clara-escalas, versão declarada 2.10.0 (interface: “CLARA 2.10”).
+- Produto: **CLARA — escala da equipe** (antes “Escalas inteligentes”); pacote clara-escalas, versão declarada 2.11.0 (interface: “CLARA 2.11”).
 - Pasta externa: C:/Users/biras/OneDrive/Área de Trabalho/APP_Escala_Loterica.
 - Raiz do código: C:/Users/biras/OneDrive/Área de Trabalho/APP_Escala_Loterica/clara-escalas.
 - Execute os comandos na raiz do código. O iniciador fica em ../Iniciar CLARA.cmd.
@@ -228,6 +228,16 @@ O usuário delegou as decisões (“sem me perguntar”) para os itens 2 a 5 da 
 - Não feito: dias e regime de folga próprios por equipe (exige mudar o motor), dimensionamento por faixa de horário com jornadas individuais, redesenho do cadastro e do visual (precisa da avaliação do usuário).
 
 Esquema 2 e IndexedDB 3 inalterados; campos opcionais novos. Uma versão anterior do app não abre backup que contenha folga avulsa.
+
+### CLARA 2.11 — telas mais simples (10/12/2026)
+
+Continuação do plano `docs/superpowers/specs/2026-12-10-ux-por-aba-e-multiplas-equipes-design.md`, sem consulta (autonomia dada pelo usuário). Só interface; sem mudança de dados, motor ou IndexedDB.
+
+- Feriados (`HolidaysView.tsx`): frase-pergunta com a próxima data a decidir e botão direto; filtro padrão “Próximos 90 dias” (os testes antigos clicam “Todas as datas”).
+- Agenda: visão “Rodízio” renomeada “Folgas por semana”; subtítulo “Quem folga em cada semana”. Modelos: “Opção 1/2” e frase de apoio. O termo “Rodízio” segue em frases do app e nos testes de cabeçalho de equipe.
+- Análise gerencial: seções 2 e 5 têm botão Mostrar/Ocultar detalhes; só a 5 (rastreabilidade) começa recolhida, porque as demais têm conteúdo que os testes e o gestor consultam; a impressão expande tudo (`print()` zera `shut` e o CSS `@media screen` é quem esconde).
+- Semana: cartão de horas compacto (CSS).
+- Não feito: agenda com marcação só nos dias com problema, lista de Modelos recolhida, Planejar equipe com ações condicionais (“Revisar e salvar” continua sempre visível), tema escuro revisado visualmente.
 
 ### CLARA 2.10 — várias equipes e telas mais legíveis (10/12/2026)
 
@@ -675,6 +685,7 @@ Próximos passos sugeridos para o movimento: aprender o perfil com os registros 
 | 28/11/2026 | CLARA 2.3: domingo destravado, regra de domingo livre, sugestão de folgas, quadro do domingo, análise de domingos; identidade “folhinha” (paleta, Archivo, marca, ícones, títulos diretos, cadastro com folhinha ao vivo) | 365 testes; 64 cenários em produção; equivalência repetida; logs v23-*.log |
 | 28/11/2026 | CLARA 2.4: questionário de movimento, página Sugestões (folgas nos dias cheios, semanas que pedem reforço, hora extra × contratar × temporário, férias), cálculo de 52 semanas em Web Worker, marcas de dia e sugestão única na semana, guia rápido e primeiros passos | 405 testes; 71 cenários em produção; equivalência repetida; logs v24-*.log |
 | 29/11/2026 | CLARA 2.5: pergunta obrigatória do mínimo; conselho de cobertura (hora extra por fluxo de custo mínimo, folguista, mais dias, contratar, menos gente, reorganizar) com custos, cuidados e ações confirmadas; encargos e reflexo; questionário de sete perguntas com ramos e preferência; pacotes liberados no teste; correções na folga híbrida, na única folga da semana e na regra de domingo | 436 testes; 74 cenários em produção; equivalência repetida; logs v25-*.log |
+| 10/12/2026 | CLARA 2.11: Feriados com pergunta e janela de 90 dias, Agenda “Folgas por semana”, Gestão com seção recolhida | 518 testes; 109 cenários em produção |
 | 10/12/2026 | CLARA 2.10: várias equipes (espaços isolados), Visão geral, texto mínimo de 14 px | 518 testes; 107 cenários em produção |
 | 09/12/2026 | CLARA 2.9: cadastro guiado em linguagem simples e menu de boas-vindas | 512 testes; 102 cenários em produção |
 | 07/12/2026 | CLARA 2.8: folga avulsa, jornada própria, equipes, horas sem uso antes de contratar; revisão independente corrigida | 512 testes; 99 cenários em produção |

@@ -8,11 +8,11 @@ import {
   Plus,
 } from "lucide-react";
 import type { AppData, Holiday } from "../domain/types";
-import { getHolidays } from "../domain";
+import { addDays, getHolidays, todayCivil } from "../domain";
 import { Badge, PageHeading } from "../components/ui";
 import { fmt } from "../components/format";
 const operations = {
-  needs_review: "Revisar funcionamento",
+  needs_review: "Decidir: abre ou fecha?",
   open: "Aberta normalmente",
   closed: "Unidade fechada",
   special_hours: "Horário especial",
@@ -27,10 +27,18 @@ export default function HolidaysView({
   onEdit: (holiday: Holiday) => void;
 }) {
   const [year, setYear] = useState(initialYear);
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState("next");
   const all = getHolidays(data, year);
+  const today = todayCivil();
+  const limit = addDays(today, 90);
+  const pending = all.filter((h) => h.operation === "needs_review");
+  const upcoming = pending.filter((h) => h.date >= today);
   const holidays = all.filter(
-    (h) => filter === "all" || h.operation === "needs_review",
+    (h) =>
+      filter === "all" ||
+      (filter === "pending"
+        ? h.operation === "needs_review"
+        : h.date >= today && h.date <= limit),
   );
   const months = [...new Set(holidays.map((h) => h.date.slice(0, 7)))];
   return (
@@ -57,6 +65,28 @@ export default function HolidaysView({
           </button>
         }
       />
+      <p
+        className={`holiday-verdict ${upcoming.length ? "bad" : "ok"}`}
+        role="status"
+      >
+        {upcoming.length ? <CalendarDays size={20} /> : <Check size={20} />}
+        <span>
+          {upcoming.length
+            ? `Faltam ${upcoming.length} ${upcoming.length === 1 ? "data" : "datas"} para você decidir se a unidade abre ou fecha. A próxima é ${upcoming[0].title}, em ${fmt(upcoming[0].date, { day: "2-digit", month: "long" })}.`
+            : pending.length
+              ? "Nenhuma data a decidir daqui para a frente. As que sobraram já passaram."
+              : "Todas as datas deste ano já foram decididas."}
+        </span>
+        {upcoming.length > 0 && (
+          <button
+            type="button"
+            className="button primary small"
+            onClick={() => onEdit(upcoming[0])}
+          >
+            Decidir a próxima
+          </button>
+        )}
+      </p>
       <div className="section-toolbar">
         <div className="year-switch">
           <button
@@ -77,6 +107,12 @@ export default function HolidaysView({
         </div>
         <div className="segmented">
           <button
+            className={filter === "next" ? "active" : ""}
+            onClick={() => setFilter("next")}
+          >
+            Próximos 90 dias
+          </button>
+          <button
             className={filter === "all" ? "active" : ""}
             onClick={() => setFilter("all")}
           >
@@ -88,7 +124,7 @@ export default function HolidaysView({
           >
             Para revisar{" "}
             <span>
-              {all.filter((h) => h.operation === "needs_review").length}
+              {pending.length}
             </span>
           </button>
         </div>
@@ -176,8 +212,14 @@ export default function HolidaysView({
       {!holidays.length && (
         <div className="empty-state">
           <Check size={30} />
-          <h2>Tudo revisado por aqui.</h2>
-          <p>Não há datas pendentes neste ano.</p>
+          <h2>
+            {filter === "next" ? "Nenhuma data nos próximos 90 dias." : "Tudo revisado por aqui."}
+          </h2>
+          <p>
+            {filter === "next"
+              ? "Veja “Todas as datas” para consultar o ano inteiro."
+              : "Não há datas pendentes neste ano."}
+          </p>
           <Badge tone="green">Calendário revisado</Badge>
         </div>
       )}

@@ -64,6 +64,7 @@ export default function ManagementReport({
   const [range, setRange] = useState<AnalysisRange>("cycle");
   const [anchor, setAnchor] = useState(monday);
   const [error, setError] = useState("");
+  const [shut, setShut] = useState<Set<number>>(() => new Set([5]));
   const [printing, setPrinting] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
   // One computation of the reference week (it was repeated four times per render).
@@ -122,14 +123,37 @@ export default function ManagementReport({
     if (!reportRef.current) return;
     setPrinting(true);
     setError("");
+    // The printed report always carries every section.
+    const folded = shut;
+    setShut(new Set());
     try {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
       await printManagementReport(reportRef.current, period.start);
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
+      setShut(folded);
       setPrinting(false);
     }
   }
+  const toggle = (id: number) =>
+    setShut((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const toggleButton = (id: number) => (
+    <button
+      type="button"
+      className="management-toggle"
+      aria-expanded={!shut.has(id)}
+      onClick={() => toggle(id)}
+    >
+      {shut.has(id) ? "Mostrar detalhes" : "Ocultar detalhes"}
+    </button>
+  );
   return (
     <div className="management-page">
       <PageHeading
@@ -451,7 +475,9 @@ export default function ManagementReport({
             </p>
           )}
         </section>
-        <section className="management-section">
+        <section
+          className={`management-section ${shut.has(2) ? "collapsed" : ""}`}
+        >
           <div className="management-section-title">
             <div>
               <span className="management-kicker">2 · Horas de cada pessoa</span>
@@ -461,6 +487,7 @@ export default function ManagementReport({
                 mesmo período.
               </p>
             </div>
+            {toggleButton(2)}
           </div>
           <div className="management-hours-grid">
             <div className="management-hours-chart">
@@ -869,7 +896,9 @@ export default function ManagementReport({
             onAskSalary={onAskSalary}
           />
         </section>
-        <section className="management-section management-audit-section">
+        <section
+          className={`management-section management-audit-section ${shut.has(5) ? "collapsed" : ""}`}
+        >
           <div className="management-section-title">
             <div>
               <span className="management-kicker">5 · De onde vêm os números</span>
@@ -878,7 +907,8 @@ export default function ManagementReport({
                 Semanas publicadas usam a última versão preservada. Semanas em
                 revisão usam a prévia atual.
               </p>
-            </div>
+              {toggleButton(5)}
+          </div>
           </div>
           <div
             className="management-table-scroll"

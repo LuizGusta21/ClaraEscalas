@@ -1,5 +1,15 @@
 # Validação do CLARA — planejamento, experiência e regressão
 
+## Telas mais simples 2.11 — 10/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| Análise estática e compilação | `npm run lint` e `npm run build` aprovados |
+| Regras e integração | 518 testes aprovados |
+| Navegador, build de produção | **109 cenários aprovados**, em blocos |
+
+D01 (celular e computador): frase de resumo na Semana, pergunta de Feriados com “Decidir a próxima” abrindo o diálogo, filtro “Próximos 90 dias” ativo, seção recolhida da Análise gerencial abre e fecha, aba “Folgas por semana” e nenhuma rolagem lateral. Testes antigos de Feriados e Agenda atualizados para os novos nomes. Sem teste com pessoas reais, leitor de tela, tema escuro revisado ou aparelho físico.
+
 ## Várias equipes e telas legíveis 2.10 — 10/12/2026
 
 | Verificação | Resultado |
