@@ -55,7 +55,7 @@ Ao atualizar uma demonstração antiga ainda não configurada, o app apresenta o
 
 ## Publicar no GitHub Pages
 
-O fluxo `.github/workflows/pages.yml` roda a cada envio para `main`: lint, testes, build com `CLARA_BASE=/ClaraEscalas/` e publicação. Endereço: https://luizgusta21.github.io/ClaraEscalas/. Na primeira vez, em Settings > Pages, escolha Source: GitHub Actions. Localmente o build usa a base `/`.
+O fluxo `.github/workflows/pages.yml` (na raiz do repositório, uma pasta acima de clara-escalas) roda a cada envio para `main`: lint, testes, build com `CLARA_BASE=/ClaraEscalas/` e publicação. Endereço: https://luizgusta21.github.io/ClaraEscalas/. Na primeira vez, em Settings > Pages, escolha Source: GitHub Actions. Localmente o build usa a base `/`.
 
 ## Versão 2.11: telas mais simples
 
