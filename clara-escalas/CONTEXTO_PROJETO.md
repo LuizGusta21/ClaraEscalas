@@ -237,6 +237,7 @@ Pedido do usuário: cadastro mais guiado, redesenho visual e um modal de acesso 
 - features/guide/WelcomeMenu.tsx: aberto uma vez após o cadastro (marca `clara.welcome.seen` no navegador, fora dos dados e dos backups). O guia de 6 telas (QuickGuide) segue em “Como usar a Clara”.
 - playwright.config.ts grava essa marca em todos os testes; só `e2e/guided-signup.spec.ts` (G01, G02) parte de um navegador novo.
 - Não feito: redesenho do restante do app (semana, agenda, equipe); teste com pessoas reais.
+- Planejado, não implementado (10/12/2026): `docs/superpowers/specs/2026-12-10-ux-por-aba-e-multiplas-equipes-design.md` — revisão de UX por aba (piso de 14 px, alvo de 44 px, Semana, Planejar e Análise a redesenhar) e várias equipes por empresa (recomendado: cada equipe como espaço isolado, mais visão geral; não colocar `teamId` no motor).
 
 ### Planejamento: abas atuais
 
