@@ -29,7 +29,7 @@
   gap: 10px;
 }
 .staffing-examples .button {
-  font-size: 12px;
+  font-size: 14px;
 }
 .staffing-title-row {
   justify-content: space-between;
@@ -59,7 +59,7 @@
   min-width: 0;
 }
 .staffing-period-fields .field > span {
-  font-size: 12px;
+  font-size: 14px;
 }
 .staffing-period-fields input,
 .staffing-period-fields select {
@@ -68,7 +68,7 @@
 }
 .staffing-period p {
   margin: 7px 0 0;
-  font-size: 12px;
+  font-size: 14px;
 }
 .staffing-custom-day {
   border-bottom: 1px solid var(--border);
@@ -79,7 +79,7 @@
   display: flex;
   justify-content: space-between;
   gap: 14px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.55;
 }
 .staffing-custom-day summary span {
@@ -109,7 +109,7 @@
   background: var(--surface-neutral, #f6f5f1);
   border-radius: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .staffing-actions {
   margin-top: 20px;
@@ -151,7 +151,7 @@
 }
 .staffing-recommendation p {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 .staffing-summary {
   display: grid;
@@ -163,7 +163,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 15px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .staffing-summary strong {
@@ -182,7 +182,7 @@
 .staffing-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 14px;
   text-align: left;
 }
 .staffing-table th,
@@ -194,7 +194,7 @@
 .staffing-table thead th {
   background: var(--surface-neutral, #f6f3ec);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
 }
 .staffing-table tbody tr:last-child > * {

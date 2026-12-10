@@ -61,7 +61,7 @@
   color: #afb1a7;
 }
 .nav-label {
-  font-size: 10px;
+  font-size: 14px;
   letter-spacing: 1.5px;
   color: var(--muted, #9b9d92);
 }
@@ -72,7 +72,7 @@
   min-height: 43px;
   padding: 11px 13px;
   color: #bec0b7;
-  font-size: 12px;
+  font-size: 14px;
   border-radius: 9px;
 }
 .nav-item:hover {
@@ -131,12 +131,12 @@
 }
 .page-heading p {
   color: var(--muted, #74766d);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.7;
 }
 .eyebrow {
   color: var(--muted, #647570);
-  font-size: 10px;
+  font-size: 14px;
   letter-spacing: 1.65px;
   margin-bottom: 10px;
 }
@@ -241,7 +241,7 @@
 }
 .metric > div > span {
   color: var(--muted, #74766e);
-  font-size: 11px;
+  font-size: 14px;
 }
 .metric strong {
   font-size: 27px;
@@ -251,7 +251,7 @@
 }
 .metric strong small {
   display: block;
-  font-size: 10px;
+  font-size: 14px;
   line-height: 1.4;
   margin: 0;
   color: var(--muted, #7a7c73);
@@ -262,7 +262,7 @@
   border-radius: 12px;
 }
 .metric .badge {
-  font-size: 10px;
+  font-size: 14px;
   margin-top: 6px;
   white-space: normal;
 }
@@ -294,13 +294,13 @@
 }
 .section-toolbar p {
   margin-top: 5px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted, #7a7c75);
 }
 .mini-label {
   color: var(--muted, #83857d);
   background: var(--surface-blue, #f1eee6);
-  font-size: 9px;
+  font-size: 14px;
 }
 .week-viewbar {
   display: flex;
@@ -352,7 +352,7 @@
 }
 .day-time,
 .day-time > span {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #7a7c73);
 }
 .day-date {
@@ -367,7 +367,7 @@
 }
 .day-date small {
   display: block;
-  font-size: 9px;
+  font-size: 14px;
   font-weight: 500;
   text-transform: uppercase;
   margin-top: 3px;
@@ -379,19 +379,19 @@
 }
 .micro-label,
 .rest-area .micro-label {
-  font-size: 9px;
+  font-size: 14px;
   color: var(--muted, #7a7c73);
   letter-spacing: 1px;
 }
 .micro-label > span {
   color: var(--muted, #74766e);
-  font-size: 10px;
+  font-size: 14px;
 }
 .person {
   background: var(--surface, #fbf9f4);
   border-color: var(--border, #ece9e0);
   border-radius: 7px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ink, #57594f);
   min-height: 31px;
   padding: 4px 9px 4px 5px;
@@ -438,12 +438,12 @@
   padding: 10px 17px;
   background: var(--surface, #fbfdfc);
   color: var(--muted, #777970);
-  font-size: 10px;
+  font-size: 14px;
   border-top-color: #eeeae1;
 }
 .coverage-status {
   color: var(--tone-green, #467961);
-  font-size: 9px;
+  font-size: 14px;
 }
 .saturday {
   border-color: var(--line-violet, #b8d3c5);
@@ -465,7 +465,7 @@
   border-radius: 14px;
 }
 .team-hours > div > span {
-  font-size: 11px;
+  font-size: 14px;
 }
 .cycle-teaser {
   border-radius: 14px;
@@ -508,12 +508,12 @@
 }
 .report-destinations strong {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
 }
 .report-destinations small {
   display: block;
   margin-top: 3px;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #7a7c74);
 }
 .report-preview-area {
@@ -551,7 +551,7 @@
 }
 .report-privacy {
   color: var(--muted, #73756c);
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.6;
 }
 .week-matrix-panel {
@@ -566,7 +566,7 @@
   gap: 19px;
   padding: 17px 20px;
   color: var(--muted, #787a72);
-  font-size: 11px;
+  font-size: 14px;
 }
 .matrix-legend span {
   display: inline-flex;
@@ -607,12 +607,12 @@
 .week-matrix thead th {
   background: var(--surface, #faf8f3);
   font-weight: 450;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #787a73);
 }
 .week-matrix thead th strong {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink, #45463e);
   margin-top: 4px;
 }
@@ -633,7 +633,7 @@
 }
 .week-matrix th small {
   display: block;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #808278);
   font-weight: 400;
   margin-top: 3px;
@@ -642,7 +642,7 @@
   display: flex;
   gap: 9px;
   align-items: center;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 550;
   max-width: 190px;
   overflow-wrap: anywhere;
@@ -655,13 +655,13 @@
   min-height: 48px;
   padding: 6px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 14px;
   background: var(--surface-green, #eff6f3);
   color: var(--tone-green, #416d62);
 }
 .matrix-cell small {
   display: block;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #6f8c84);
 }
 .matrix-cell.rest {
@@ -677,14 +677,14 @@
   color: var(--muted, #7f8177);
 }
 .matrix-total {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   color: var(--ink, #44534e);
   white-space: nowrap;
 }
 .week-matrix tfoot td,
 .week-matrix tfoot th {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #777970);
   font-weight: 450;
   padding-block: 15px;
@@ -697,7 +697,7 @@
 .matrix-note {
   padding: 12px 20px;
   background: var(--surface, #fbf9f4);
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #777970);
   border-top: 1px solid var(--border, #ece8df);
 }
@@ -783,7 +783,7 @@
   }
   .sidebar .nav-item {
     min-height: 43px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .sidebar-brand {
     padding-bottom: 20px;
@@ -827,7 +827,7 @@
     letter-spacing: -1px;
   }
   .page-heading p {
-    font-size: 13px;
+    font-size: 14px;
   }
   .heading-actions {
     width: 100%;
@@ -836,7 +836,7 @@
   .heading-actions .button {
     flex: 1;
     padding: 11px;
-    font-size: 12px;
+    font-size: 14px;
   }
   .heading-actions .button.primary > svg:last-child {
     display: none;
@@ -876,10 +876,10 @@
     font-size: 25px;
   }
   .metric strong small {
-    font-size: 10px;
+    font-size: 14px;
   }
   .metric > div > span {
-    font-size: 10px;
+    font-size: 14px;
   }
   .metric-icon {
     width: 30px;
@@ -901,18 +901,18 @@
     font-size: 17px;
   }
   .section-toolbar p {
-    font-size: 11px;
+    font-size: 14px;
   }
   .week-viewbar {
     gap: 6px;
   }
   .week-viewbar .text-button {
-    font-size: 10px;
+    font-size: 14px;
     gap: 4px;
   }
   .week-viewbar .segmented button {
     padding: 8px;
-    font-size: 11px;
+    font-size: 14px;
     gap: 4px;
   }
   .day-grid {
@@ -930,28 +930,28 @@
   }
   .day-time,
   .day-time > span {
-    font-size: 11px;
+    font-size: 14px;
   }
   .person {
-    font-size: 13px;
+    font-size: 14px;
     min-height: 32px;
   }
   .rest-person {
-    font-size: 13px;
+    font-size: 14px;
   }
   .day-card footer {
-    font-size: 11px;
+    font-size: 14px;
     padding: 11px 19px;
   }
   .coverage-status {
-    font-size: 10px;
+    font-size: 14px;
   }
   .micro-label,
   .rest-area .micro-label {
-    font-size: 10px;
+    font-size: 14px;
   }
   .no-rest {
-    font-size: 12px;
+    font-size: 14px;
   }
   .report-destinations {
     width: 100%;
@@ -964,10 +964,10 @@
     flex: 1;
   }
   .report-destinations strong {
-    font-size: 11px;
+    font-size: 14px;
   }
   .report-destinations small {
-    font-size: 9px;
+    font-size: 14px;
   }
   .report-destinations svg {
     width: 17px;
@@ -982,7 +982,7 @@
   }
   .matrix-legend {
     gap: 13px;
-    font-size: 10px;
+    font-size: 14px;
     padding: 14px;
   }
   .matrix-note {
@@ -993,7 +993,7 @@
     padding-left: 12px;
   }
   .matrix-person {
-    font-size: 11px;
+    font-size: 14px;
     gap: 6px;
   }
   .matrix-person .avatar {
@@ -1001,7 +1001,7 @@
     height: 25px;
   }
   .sunday {
-    font-size: 11px;
+    font-size: 14px;
   }
 }
 @media print {

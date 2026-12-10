@@ -249,8 +249,8 @@ test("V03 · precisa de +1 pessoa: contratar × hora extra, com e sem salário",
     .getByRole("button", { name: "Comparar contratar × hora extra", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Mínimo pela conta");
-  await expect(dialog).toContainText("Plano conferido");
+  await expect(dialog).toContainText("Mínimo de pessoas");
+  await expect(dialog).toContainText("Pelo plano atual");
   await expect(dialog).toContainText("Com reserva para férias e faltas");
   // The ways to reach the minimum: one suggested, the others one tap away.
   const options = dialog.getByRole("region", { name: "Como cobrir a falta de gente" });

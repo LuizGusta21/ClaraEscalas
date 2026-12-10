@@ -20,7 +20,7 @@
 }
 .capacity-verdict p {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--ink);
 }
 .capacity-verdict-icon {
@@ -55,7 +55,7 @@
   background: var(--surface-soft, #f6f4ee);
 }
 .capacity-facts span {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -64,7 +64,7 @@
   color: var(--ink);
 }
 .capacity-facts small {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .capacity-days {
@@ -80,7 +80,7 @@
   padding: 8px 10px;
   border-radius: 10px;
   background: var(--surface-green, #ecf8f2);
-  font-size: 12px;
+  font-size: 14px;
 }
 .capacity-days > div.short {
   background: var(--surface-red, #fff0f2);
@@ -90,7 +90,7 @@
   color: var(--ink);
 }
 .capacity-days small {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted);
 }
 .capacity-days em {
@@ -105,7 +105,7 @@
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--surface-amber, #fff7ea);
-  font-size: 13px;
+  font-size: 14px;
 }
 .capacity-structural p {
   margin: 0;
@@ -159,7 +159,7 @@
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 13px;
+  font-size: 14px;
   border-bottom: 1px solid var(--border, #eeeae1);
   padding-bottom: 6px;
 }
@@ -175,7 +175,7 @@
   display: block;
   font-weight: 500;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 14px;
 }
 .scenario-cost dd {
   font-size: 15px;
@@ -186,7 +186,7 @@
   padding: 0;
   display: grid;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .scenario-people li {
   display: flex;
@@ -208,14 +208,14 @@
   border-radius: 10px;
   background: var(--surface-red, #fff0f2);
   color: var(--tone-red, #8f2232);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .capacity-note {
   display: flex;
   gap: 6px;
   align-items: flex-start;
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .capacity-actions {
@@ -231,4 +231,21 @@
   .capacity-panel {
     padding: 14px;
   }
+}
+details.capacity-note {
+  display: block;
+}
+.capacity-note summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.capacity-note p {
+  margin: 4px 0 8px;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
 }

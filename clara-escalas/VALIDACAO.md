@@ -1,5 +1,15 @@
 # Validação do CLARA — planejamento, experiência e regressão
 
+## Várias equipes e telas legíveis 2.10 — 10/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| Análise estática e compilação | `npm run lint` e `npm run build` aprovados |
+| Regras e integração | 518 testes aprovados (inclui isolamento entre equipes e Visão geral) |
+| Navegador, build de produção | **107 cenários aprovados**, em blocos |
+
+Validação como dono de padaria: T01 cria o Turno A, adiciona o Turno B pelo cartão da empresa (cadastro com nome já preenchido e botão de voltar), confere as duas equipes na lista e na Visão geral, abre cada uma e vê só as suas pessoas, no celular de 360 px e no computador de 1440 px; T02 desiste da equipe nova e volta. R01 percorre as 10 telas e exige texto de pelo menos 13 px e nenhuma rolagem lateral. A checagem inicial achou centenas de textos de 9 a 12 px. Sem teste com pessoas reais, leitor de tela ou aparelho físico.
+
 ## Cadastro guiado e boas-vindas 2.9 — 09/12/2026
 
 | Verificação | Resultado |

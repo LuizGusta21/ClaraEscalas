@@ -8,7 +8,8 @@ export { parseBackup, backupCounts } from "./schema";
 export type { BackupEnvelope } from "./schema";
 
 interface StateRecord {
-  id: "main";
+  /** "main" is the first team; later teams are "ws:<uuid>". */
+  id: string;
   data: AppData;
 }
 export interface RecoveryBackup {
@@ -80,6 +81,123 @@ export class ClaraDatabase extends Dexie {
 
 export const db = new ClaraDatabase();
 
+// Several teams (2.10): each team is its own saved workspace in the same
+// browser. The engine never knows about it: it only ever sees one AppData.
+const ACTIVE_TEAM_KEY = "clara.workspace";
+const BACK_TEAM_KEY = "clara.workspace.back";
+export const MAX_TEAMS = 5;
+const TEAM_ID = /^(main|ws:[0-9a-f-]{8,40})$/;
+let tabTeam: string | undefined;
+/**
+ * The team this tab works on. It is read once: another tab that switches team
+ * only changes which team opens next, never where this tab saves.
+ */
+export function activeWorkspaceId(): string {
+  if (tabTeam) return tabTeam;
+  try {
+    const value = localStorage.getItem(ACTIVE_TEAM_KEY);
+    tabTeam = value && TEAM_ID.test(value) ? value : "main";
+  } catch {
+    tabTeam = "main";
+  }
+  return tabTeam;
+}
+/** The team to return to if a new team's signup is abandoned. */
+export function backWorkspaceId(): string | null {
+  try {
+    const value = localStorage.getItem(BACK_TEAM_KEY);
+    return value && TEAM_ID.test(value) && value !== activeWorkspaceId()
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
+}
+/** Changes the team on screen; the caller reloads the page afterwards. */
+export function setActiveWorkspace(id: string, back?: string | null): void {
+  if (!TEAM_ID.test(id)) throw new Error("Equipe inválida.");
+  try {
+    localStorage.setItem(ACTIVE_TEAM_KEY, id);
+    tabTeam = id;
+    if (back) localStorage.setItem(BACK_TEAM_KEY, back);
+    else localStorage.removeItem(BACK_TEAM_KEY);
+  } catch {
+    throw new Error(
+      "Este navegador não deixou trocar de equipe. Libere o armazenamento e tente de novo.",
+    );
+  }
+}
+export function newWorkspaceId(): string {
+  return `ws:${crypto.randomUUID()}`;
+}
+export interface TeamSummary {
+  id: string;
+  name: string;
+  people: number;
+  active: boolean;
+}
+async function savedTeams(): Promise<
+  { id: string; data: AppData; createdAt: string }[]
+> {
+  const rows = await db.state.toArray();
+  return rows
+    .filter(
+      (row) =>
+        TEAM_ID.test(row.id) &&
+        row.data?.settings &&
+        (row.id === activeWorkspaceId() ||
+          (row.data.settings.setupCompletedAt && !row.data.settings.demo)),
+    )
+    .map((row) => ({
+      id: row.id,
+      data: row.data,
+      createdAt: row.data.settings.setupCompletedAt ?? "",
+    }))
+    .sort((a, b) =>
+      a.id === "main"
+        ? -1
+        : b.id === "main"
+          ? 1
+          : a.createdAt < b.createdAt
+            ? -1
+            : 1,
+    );
+}
+/** Teams already set up, first team first. Demonstration data only counts while it is the team on screen. */
+export async function listTeams(): Promise<TeamSummary[]> {
+  const current = activeWorkspaceId();
+  return (await savedTeams()).map(({ id, data }) => ({
+    id,
+    name: data.settings.companyName || "Equipe sem nome",
+    people: Array.isArray(data.employees)
+      ? data.employees.filter((person) => person?.active).length
+      : 0,
+    active: id === current,
+  }));
+}
+/** Every set-up team, validated, for read-only comparison (Visão geral). */
+export async function loadAllTeams(): Promise<
+  { id: string; name: string; active: boolean; data: AppData }[]
+> {
+  const current = activeWorkspaceId();
+  const teams = await savedTeams();
+  return teams.flatMap(({ id, data }) => {
+    try {
+      const valid = validateData(data);
+      return [
+        {
+          id,
+          name: valid.settings.companyName,
+          active: id === current,
+          data: valid,
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+}
+
 function storageError(error: unknown): Error {
   if (error instanceof Error && error.name === "QuotaExceededError")
     return new Error(
@@ -93,10 +211,10 @@ function storageError(error: unknown): Error {
 export async function loadData(seed: () => AppData): Promise<AppData> {
   try {
     return await db.transaction("rw", db.state, async () => {
-      const saved = await db.state.get("main");
+      const saved = await db.state.get(activeWorkspaceId());
       if (saved) return validateData(saved.data);
       const initial = validateData(seed());
-      await db.state.add({ id: "main", data: initial });
+      await db.state.add({ id: activeWorkspaceId(), data: initial });
       return initial;
     });
   } catch (error) {
@@ -107,7 +225,7 @@ export async function loadData(seed: () => AppData): Promise<AppData> {
 /** Reading an unconfigured device must never create a demonstration workspace. */
 export async function loadSavedData(): Promise<AppData | null> {
   try {
-    const saved = await db.state.get("main");
+    const saved = await db.state.get(activeWorkspaceId());
     return saved ? validateData(saved.data) : null;
   } catch (error) {
     throw storageError(error);
@@ -143,7 +261,7 @@ export async function startWorkspace(
       db.state,
       db.recoveryBackups,
       async () => {
-        const saved = await db.state.get("main");
+        const saved = await db.state.get(activeWorkspaceId());
         if (
           (expectedRevision === null && saved) ||
           (expectedRevision !== null &&
@@ -180,7 +298,7 @@ export async function startWorkspace(
             },
           ],
         };
-        await db.state.put({ id: "main", data: next });
+        await db.state.put({ id: activeWorkspaceId(), data: next });
         return next;
       },
     );
@@ -196,7 +314,7 @@ export async function saveData(
   const validated = validateData(data);
   try {
     return await db.transaction("rw", db.state, async () => {
-      const saved = await db.state.get("main");
+      const saved = await db.state.get(activeWorkspaceId());
       if (saved && saved.data.revision !== expectedRevision)
         throw new Error(
           "Os dados mudaram em outra aba. Recarregue a página e revise sua alteração antes de salvar.",
@@ -205,7 +323,7 @@ export async function saveData(
         ...validated,
         revision: (saved?.data.revision ?? expectedRevision) + 1,
       };
-      await db.state.put({ id: "main", data: next });
+      await db.state.put({ id: activeWorkspaceId(), data: next });
       return next;
     });
   } catch (error) {
@@ -222,7 +340,12 @@ export function downloadBackup(data: AppData): void {
   const date = todayCivil();
   downloadBlob(
     new Blob([exportBackup(data)], { type: "application/json;charset=utf-8" }),
-    `clara_backup_${date}.json`,
+    `clara_backup_${data.settings.companyName
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^A-Za-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 30)}_${date}.json`.replace("backup__", "backup_"),
   );
 }
 
@@ -238,7 +361,7 @@ async function replaceData(
       db.state,
       db.recoveryBackups,
       async () => {
-        const saved = await db.state.get("main");
+        const saved = await db.state.get(activeWorkspaceId());
         if (
           saved &&
           expectedRevision !== undefined &&
@@ -280,7 +403,7 @@ async function replaceData(
             },
           ],
         };
-        await db.state.put({ id: "main", data: next });
+        await db.state.put({ id: activeWorkspaceId(), data: next });
         return next;
       },
     );

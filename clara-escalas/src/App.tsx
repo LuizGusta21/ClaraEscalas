@@ -32,6 +32,8 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Users,
+  UsersRound,
+  ChevronDown,
   WifiOff,
   X,
 } from "lucide-react";
@@ -45,8 +47,25 @@ import {
   undoLast,
   updateSettings,
 } from "./domain";
-import { saveData, startWorkspace, takeSavedData } from "./data/db";
-import { Brand, Dialog, Field, Issues, Notice } from "./components/ui";
+import {
+  activeWorkspaceId,
+  backWorkspaceId,
+  listTeams,
+  newWorkspaceId,
+  saveData,
+  setActiveWorkspace,
+  startWorkspace,
+  takeSavedData,
+  type TeamSummary,
+} from "./data/db";
+import {
+  Brand,
+  Dialog,
+  Field,
+  Issues,
+  Notice,
+  PageHeading,
+} from "./components/ui";
 import { fmt } from "./components/format";
 import WeekView from "./features/WeekView";
 import type { QuickEditTarget } from "./features/QuickEditDialog";
@@ -76,6 +95,8 @@ const ProfileQuestionnaire = lazy(
 );
 const QuickGuide = lazy(() => import("./features/guide/QuickGuide"));
 const WelcomeMenu = lazy(() => import("./features/guide/WelcomeMenu"));
+const TeamSwitcher = lazy(() => import("./features/teams/TeamSwitcher"));
+const CompanyOverview = lazy(() => import("./features/teams/CompanyOverview"));
 const CapacityPanel = lazy(() => import("./features/capacity/CapacityPanel"));
 // Dialogs open on demand; keeping them out of the first download speeds up
 // startup. They are fetched while the browser is idle after the week appears,
@@ -113,7 +134,17 @@ const reportNavigation = [
   { id: "gestao", label: "Análise gerencial", icon: ChartNoAxesCombined },
   { id: "relatorio", label: "Relatório da equipe", icon: FileImage },
 ];
-const validPages = [...navigation, ...reportNavigation].map((n) => n.id);
+// Only with two or more teams (2.10): all teams side by side.
+const overviewNavigation = {
+  id: "geral",
+  label: "Visão geral das equipes",
+  icon: UsersRound,
+};
+const validPages = [
+  ...navigation,
+  ...reportNavigation,
+  overviewNavigation,
+].map((n) => n.id);
 const experienceLabels: Record<ExperienceLevel, string> = {
   essential: "Essencial",
   guided: "Guiado",
@@ -126,6 +157,7 @@ type Modal =
   | "undo"
   | "guide"
   | "welcome"
+  | "teams"
   | "profile"
   | "experience"
   | "capacity"
@@ -148,6 +180,11 @@ const flag = {
   },
 };
 const FIRST_STEPS_DAYS = 21;
+// Browser-owned values read at call time, kept out of the render function.
+const nowMs = () => Date.now();
+const setHash = (page: string) => {
+  location.hash = page;
+};
 export default function App() {
   // The install prompt arrives early; keep it for Settings, loaded on demand.
   useInstallPromptCapture();
@@ -197,6 +234,8 @@ function AppContent() {
   const [firstStepsHidden, setFirstStepsHidden] = useState(() =>
     flag.get("clara.firstSteps.hidden"),
   );
+  const activeTeam = activeWorkspaceId();
+  const [teams, setTeams] = useState<TeamSummary[]>([]);
   const lock = useRef(false);
   const notify = useCallback((message: string) => setToast(message), []);
   useEffect(() => {
@@ -223,6 +262,15 @@ function AppContent() {
       alive = false;
     };
   }, []);
+  useEffect(() => {
+    let alive = true;
+    listTeams()
+      .then((list) => alive && setTeams(list))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [loaded, data?.settings.setupCompletedAt]);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(""), 5500);
@@ -272,7 +320,7 @@ function AppContent() {
   }
   function navigateNow(next: string) {
     setPage(next);
-    location.hash = next;
+    setHash(next);
     setSidebar(false);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -365,6 +413,33 @@ function AppContent() {
     setUndoTarget(undefined);
     setUndoReason("");
   }
+  /** Each team is its own saved workspace; the page restarts on the chosen one. */
+  function openTeam(id: string, back?: string) {
+    if (planningDirty) {
+      notify("Salve ou descarte o planejamento antes de trocar de equipe.");
+      return;
+    }
+    try {
+      setActiveWorkspace(id, back);
+    } catch (cause) {
+      notify((cause as Error).message);
+      return;
+    }
+    try {
+      if (page === "geral" && id !== activeTeam) location.hash = "semana";
+      location.reload();
+    } catch {
+      /* the reload is the whole job */
+    }
+  }
+  function addTeam() {
+    try {
+      sessionStorage.setItem("clara.team.hint", data?.settings.companyName ?? "");
+    } catch {
+      /* the name just starts empty */
+    }
+    openTeam(newWorkspaceId(), activeTeam);
+  }
   function openGuide() {
     setModal("guide");
     if (!guideSeen) {
@@ -437,6 +512,23 @@ function AppContent() {
           previous={data}
           onComplete={finishSetup}
           onCancel={data ? () => setSettingUp(false) : undefined}
+          newTeam={
+            !data && backWorkspaceId()
+              ? {
+                  name:
+                    teams.find((team) => team.id === backWorkspaceId())
+                      ?.name ?? "a equipe anterior",
+                  hint: (() => {
+                    try {
+                      return sessionStorage.getItem("clara.team.hint") ?? "";
+                    } catch {
+                      return "";
+                    }
+                  })(),
+                  onBack: () => openTeam(backWorkspaceId()!),
+                }
+              : undefined
+          }
         />
       </Suspense>
     );
@@ -449,7 +541,7 @@ function AppContent() {
       undoError = (e as Error).message;
     }
   }
-  const active = [...navigation, ...reportNavigation].find(
+  const active = [...navigation, ...reportNavigation, overviewNavigation].find(
     (n) => n.id === page,
   );
   const experienceLevel = data.settings.experienceLevel ?? "complete";
@@ -460,7 +552,7 @@ function AppContent() {
     !firstStepsHidden &&
     !data.settings.demo &&
     Number.isFinite(setupAt) &&
-    Date.now() - setupAt < FIRST_STEPS_DAYS * 86_400_000 &&
+    nowMs() - setupAt < FIRST_STEPS_DAYS * 86_400_000 &&
     !(guideSeen && data.settings.demandProfile && data.publications.length);
   // Essential keeps the 60-second flow: see the week, fix it, send it.
   const visiblePage = (id: string) =>
@@ -506,14 +598,21 @@ function AppContent() {
             <PanelLeftClose size={20} />
           </button>
         </div>
-        <button className="unit-switch" onClick={() => navigate("equipe")}>
+        <button
+          className="unit-switch"
+          aria-label={`Trocar ou adicionar equipe. Equipe atual: ${data.settings.companyName}`}
+          onClick={() => setModal("teams")}
+        >
           <span className="unit-icon">
             <Users size={18} />
           </span>
           <span>
             <strong>{data.settings.companyName}</strong>
             <small>
-              {data.employees.filter((e) => e.active).length} pessoas na equipe
+              {data.employees.filter((e) => e.active).length} pessoas
+            </small>
+            <small className="unit-action">
+              {teams.length > 1 ? "Trocar de equipe" : "Adicionar turno"}
             </small>
           </span>
           <ChevronRight size={14} />
@@ -551,6 +650,18 @@ function AppContent() {
               </button>
             ))}
         </nav>
+        {teams.length > 1 && (
+          <nav aria-label="Várias equipes">
+            <button
+              className={`nav-item ${page === "geral" ? "active" : ""}`}
+              aria-current={page === "geral" ? "page" : undefined}
+              onClick={() => navigate("geral")}
+            >
+              <overviewNavigation.icon size={19} strokeWidth={1.7} />
+              <span>{overviewNavigation.label}</span>
+            </button>
+          </nav>
+        )}
         <div className="experience-controls">
           <button
             className="experience-mode-button"
@@ -605,7 +716,18 @@ function AppContent() {
             >
               <Menu size={21} />
             </button>
-            <span className="desktop-only">Meu espaço</span>
+            {teams.length > 1 ? (
+              <button
+                type="button"
+                className="team-chip"
+                onClick={() => setModal("teams")}
+              >
+                <Users size={15} /> {data.settings.companyName}
+                <ChevronDown size={14} />
+              </button>
+            ) : (
+              <span className="desktop-only">Meu espaço</span>
+            )}
             <ChevronRight className="desktop-only" size={13} />
             <strong>{active?.label ?? "Relatório semanal"}</strong>
           </div>
@@ -776,6 +898,17 @@ function AppContent() {
                 onEdit={setHoliday}
               />
             )}{" "}
+            {page === "geral" && teams.length > 1 && (
+              <>
+                <PageHeading
+                  title="Visão geral das equipes"
+                  description="Todas as equipes lado a lado, para você ver se cada turno está coberto. Aqui só se olha: para mudar uma escala, abra a equipe."
+                />
+                <Suspense fallback={null}>
+                  <CompanyOverview monday={monday} onOpen={openTeam} />
+                </Suspense>
+              </>
+            )}
             {page === "ajustes" && (
               <HistoryView
                 data={data}
@@ -845,7 +978,7 @@ function AppContent() {
           <footer className="app-footer">
             <span>
               clara<span className="brand-period">.</span>{" "}
-              <span>versão 2.9</span>
+              <span>versão 2.10</span>
             </span>
             <span>
               <HardDrive size={12} /> Dados salvos só neste navegador
@@ -1176,6 +1309,20 @@ function AppContent() {
           </div>
         </Dialog>
       )}
+      {modal === "teams" && (
+        <Suspense fallback={null}>
+          <TeamSwitcher
+            teams={teams}
+            onClose={close}
+            onOpen={(id) => openTeam(id)}
+            onAdd={addTeam}
+            onOverview={() => {
+              close();
+              navigate("geral");
+            }}
+          />
+        </Suspense>
+      )}
       {modal === "welcome" && (
         <Suspense fallback={null}>
           <WelcomeMenu
@@ -1183,6 +1330,7 @@ function AppContent() {
             onClose={close}
             onPage={navigate}
             onProfile={() => setModal("profile")}
+            onTeams={() => setModal("teams")}
             onTour={openGuide}
           />
         </Suspense>

@@ -66,6 +66,8 @@ interface Props {
   previous: AppData | null;
   onComplete: (data: AppData) => Promise<void>;
   onCancel?: () => void;
+  /** Adding another team to the same company (2.10). */
+  newTeam?: { name: string; hint: string; onBack: () => void };
 }
 const steps = ["Sua equipe", "Horários", "Folgas"];
 const titles = [
@@ -276,9 +278,13 @@ export default function OnboardingWizard({
   previous,
   onComplete,
   onCancel,
+  newTeam,
 }: Props) {
   const [step, setStep] = useState(0);
-  const [input, setInput] = useState<SetupInput>(initialInput);
+  const [input, setInput] = useState<SetupInput>(() => ({
+    ...initialInput(),
+    companyName: newTeam?.hint ?? "",
+  }));
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -651,6 +657,25 @@ export default function OnboardingWizard({
             </h1>
             <p>{descriptions[step]}</p>
           </div>
+          {newTeam && step === 0 && (
+            <div className="setup-restart-note">
+              <ShieldCheck size={20} />
+              <div>
+                <strong>Nova equipe da mesma empresa</strong>
+                <p>
+                  A escala de {newTeam.name} não muda. Dê um nome que diferencie
+                  este turno, por exemplo “Padaria · Turno da tarde”.
+                </p>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={newTeam.onBack}
+                >
+                  Voltar para {newTeam.name}
+                </button>
+              </div>
+            </div>
+          )}
           {previous && step === 0 && (
             <div className="setup-restart-note">
               <ShieldCheck size={20} />

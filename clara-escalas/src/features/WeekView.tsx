@@ -242,6 +242,25 @@ function WeekStatus({
   );
 }
 
+/** One plain sentence about the week, before any number or table. */
+function WeekVerdict({ week }: { week: Week }) {
+  const open = week.days.filter((day) => !day.closed);
+  const short = open.filter((day) => day.working.length < day.minimum);
+  if (!open.length) return null;
+  return (
+    <p
+      className={`week-verdict ${short.length ? "bad" : "ok"}`}
+      role="status"
+    >
+      {short.length ? <CircleAlert size={20} /> : <CircleCheck size={20} />}
+      <span>
+        {short.length
+          ? `Atenção: falta gente em ${short.map((day) => day.label).join(", ")}. Toque no dia para resolver.`
+          : `Esta semana está completa: os ${open.length} dias abertos têm gente suficiente.`}
+      </span>
+    </p>
+  );
+}
 export default function WeekView({
   data,
   week,
@@ -421,6 +440,7 @@ export default function WeekView({
           </div>
         }
       />
+      <WeekVerdict week={week} />
       {firstSteps && (
         <FirstSteps steps={firstSteps.steps} onHide={firstSteps.onHide} />
       )}

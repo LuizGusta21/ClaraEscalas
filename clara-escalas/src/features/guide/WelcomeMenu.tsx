@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   PlayCircle,
   Users,
+  UsersRound,
 } from "lucide-react";
 import { Dialog } from "../../components/ui";
 import type { ExperienceLevel } from "../../components/ExperiencePicker";
@@ -18,7 +19,7 @@ interface Option {
   text: string;
   /** Shown to these levels only; everyone sees the first three. */
   levels?: ExperienceLevel[];
-  run: "week" | "report" | "team" | "agenda" | "profile" | "tour";
+  run: "week" | "report" | "team" | "agenda" | "profile" | "teams" | "tour";
 }
 
 const OPTIONS: Option[] = [
@@ -59,6 +60,13 @@ const OPTIONS: Option[] = [
     run: "profile",
   },
   {
+    id: "teams",
+    icon: UsersRound,
+    title: "Tenho outro turno ou equipe",
+    text: "Cada turno ganha a sua própria escala, e você vê todos juntos numa visão geral.",
+    run: "teams",
+  },
+  {
     id: "tour",
     icon: PlayCircle,
     title: "Passeio de 1 minuto",
@@ -76,17 +84,20 @@ export default function WelcomeMenu({
   onClose,
   onPage,
   onProfile,
+  onTeams,
   onTour,
 }: {
   level: ExperienceLevel;
   onClose: () => void;
   onPage: (page: string) => void;
   onProfile: () => void;
+  onTeams: () => void;
   onTour: () => void;
 }) {
   const go = (run: Option["run"]) => {
     onClose();
     if (run === "profile") onProfile();
+    else if (run === "teams") onTeams();
     else if (run === "tour") onTour();
     else
       onPage(

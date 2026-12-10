@@ -23,11 +23,11 @@
   min-width: 0;
 }
 .app-update__message strong {
-  font-size: 13px;
+  font-size: 14px;
 }
 .app-update__message p {
   margin: 5px 0 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--muted, #55635f);
 }

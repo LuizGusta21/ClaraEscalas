@@ -25,11 +25,11 @@
   color: var(--muted, #5f6157);
   border-radius: 8px;
   padding: 9px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .management-date-control .ghost {
   padding-inline: 8px;
-  font-size: 11px;
+  font-size: 14px;
 }
 .management-document {
   border: 1px solid var(--border, #ebe7dd);
@@ -47,7 +47,7 @@
 }
 .management-kicker {
   display: block;
-  font-size: 9px;
+  font-size: 14px;
   letter-spacing: 1.5px;
   font-weight: 650;
   color: var(--muted, #798783);
@@ -62,7 +62,7 @@
 .management-document-head p {
   color: var(--muted, #7e8176);
   margin-top: 7px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .management-verdict {
   margin: 26px 30px;
@@ -98,7 +98,7 @@
   margin-bottom: 6px;
 }
 .management-verdict p {
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.8;
   max-width: 690px;
 }
@@ -113,7 +113,7 @@
 }
 .management-verdict-number small {
   display: block;
-  font-size: 10px;
+  font-size: 14px;
   letter-spacing: 0;
   font-weight: 450;
   line-height: 1.5;
@@ -133,7 +133,7 @@
   border: 0;
 }
 .management-metrics > div > span {
-  font-size: 11px;
+  font-size: 14px;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -147,7 +147,7 @@
   margin-top: 10px;
 }
 .management-metrics strong small {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #7c7e74);
   font-weight: 400;
   letter-spacing: 0;
@@ -157,7 +157,7 @@
 }
 .management-metrics p {
   margin-top: 4px;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #7e8077);
   line-height: 1.7;
 }
@@ -178,13 +178,13 @@
   letter-spacing: -0.4px;
 }
 .management-section-title p {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted, #7f8177);
   line-height: 1.8;
   margin-top: 6px;
 }
 .management-section-total {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #73756c);
   white-space: nowrap;
 }
@@ -196,7 +196,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #808278);
   margin-bottom: 14px;
 }
@@ -236,13 +236,13 @@
 }
 .management-coverage-table { table-layout: fixed; }
 .management-coverage-table th:first-child { width: 130px; }
-.management-detail-table tbody td,.management-detail-table tbody th { font-size: 12px; }
-.management-detail-table small { font-size: 10px; }
+.management-detail-table tbody td,.management-detail-table tbody th { font-size: 14px; }
+.management-detail-table small { font-size: 14px; }
 .management-table-note,.management-document-footer p { color: var(--muted, #74756c); }
 .management-coverage-table th {
   padding: 8px;
   text-align: center;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #83857c);
   font-weight: 500;
 }
@@ -256,7 +256,7 @@
 }
 .management-coverage-table tbody th small {
   display: block;
-  font-size: 9px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--muted, #8e9087);
 }
@@ -268,7 +268,7 @@
   border: 0;
   color: var(--tone-violet, #4c625b);
   padding: 7px 0;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 .management-day {
@@ -295,7 +295,7 @@
 }
 .management-day > small {
   display: block;
-  font-size: 9px;
+  font-size: 14px;
   opacity: 0.85;
   margin-bottom: 3px;
 }
@@ -304,16 +304,16 @@
   font-weight: 600;
 }
 .management-day strong > span {
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 400;
 }
 .management-day.closed > strong {
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 500;
 }
 .management-day-note {
   display: block;
-  font-size: 8px;
+  font-size: 14px;
   margin-top: 4px;
 }
 .management-day.outside {
@@ -323,7 +323,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 11px;
+  font-size: 14px;
   margin-top: 15px;
   color: var(--tone-amber, #916746);
 }
@@ -350,7 +350,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
+  font-size: 14px;
   margin-bottom: 8px;
 }
 .management-person-bar > div > span {
@@ -359,13 +359,13 @@
   gap: 7px;
 }
 .management-person-bar strong {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 550;
   white-space: nowrap;
 }
 .management-person-bar strong small {
   font-weight: 400;
-  font-size: 9px;
+  font-size: 14px;
   color: var(--muted, #86887e);
   margin-left: 4px;
 }
@@ -397,12 +397,12 @@
   color: var(--muted, #667671);
 }
 .management-hours-explanation h4 {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted, #505e59);
   margin: 10px 0;
 }
 .management-hours-explanation p {
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.85;
   margin-top: 10px;
 }
@@ -412,18 +412,18 @@
   padding-top: 14px;
 }
 .management-hours-explanation strong {
-  font-size: 11px;
+  font-size: 14px;
 }
 .management-detail-table th,
 .management-detail-table td {
   text-align: left;
   padding: 13px 11px;
   border-bottom: 1px solid var(--border, #ece8df);
-  font-size: 11px;
+  font-size: 14px;
 }
 .management-detail-table thead th {
   font-weight: 500;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #82847a);
   background: var(--surface, #faf9f6);
   white-space: nowrap;
@@ -438,7 +438,7 @@
 .management-detail-table small {
   display: block;
   color: var(--muted, #92948b);
-  font-size: 9px;
+  font-size: 14px;
   margin-top: 3px;
 }
 .management-detail-table .management-value-different {
@@ -455,7 +455,7 @@
 }
 .management-table-note {
   margin-top: 12px;
-  font-size: 10px;
+  font-size: 14px;
   line-height: 1.8;
   color: var(--muted, #87897f);
 }
@@ -469,7 +469,7 @@
   background: var(--surface, #f6faf8);
   color: var(--muted, #677772);
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.8;
 }
 .management-equity-note.balanced {
@@ -505,14 +505,14 @@
 }
 .management-issue-list strong {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.7;
   color: var(--muted, #5f6158);
 }
 .management-issue-list small {
   display: block;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #90928a);
   margin-top: 4px;
 }
@@ -528,7 +528,7 @@
   background: var(--surface-green, #f0f8f4);
   color: var(--muted, #4e806a);
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .management-compensations {
   margin-top: 22px;
@@ -538,7 +538,7 @@
 }
 .management-compensations h4 {
   margin: 0 0 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .management-compensations > div {
   display: flex;
@@ -549,10 +549,10 @@
   border-top: 1px solid var(--border, #e5ebe8);
 }
 .management-compensations strong {
-  font-size: 12px;
+  font-size: 14px;
 }
 .management-compensations p {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #80827a);
   margin-top: 5px;
 }
@@ -572,14 +572,14 @@
 }
 .management-document-footer > strong > span {
   display: block;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 400;
   letter-spacing: 0;
   margin-top: 3px;
 }
 .management-document-footer p {
   max-width: 630px;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #8e9086);
   line-height: 1.8;
 }
@@ -617,7 +617,7 @@
   }
   .management-export-actions .button {
     flex: 1;
-    font-size: 12px;
+    font-size: 14px;
     padding: 11px;
   }
   .management-controls .segmented {
@@ -627,7 +627,7 @@
   .management-controls .segmented button {
     flex: 1;
     padding: 8px;
-    font-size: 11px;
+    font-size: 14px;
   }
   .management-date-control {
     gap: 4px;
@@ -639,7 +639,7 @@
   }
   .management-date-control input {
     width: 124px;
-    font-size: 11px;
+    font-size: 14px;
   }
   .management-date-control .ghost {
     width: 100%;
@@ -652,14 +652,14 @@
     font-size: 17px;
   }
   .management-document-head .badge {
-    font-size: 9px;
+    font-size: 14px;
     white-space: nowrap;
   }
   .management-document-head .badge svg {
     display: none;
   }
   .management-kicker {
-    font-size: 8px;
+    font-size: 14px;
   }
   .management-verdict {
     margin: 16px;
@@ -675,7 +675,7 @@
     font-size: 18px;
   }
   .management-verdict p {
-    font-size: 11px;
+    font-size: 14px;
   }
   .management-verdict-number {
     margin: 0;
@@ -689,7 +689,7 @@
     border-top: 1px solid #a38b6326;
   }
   .management-verdict-number small {
-    font-size: 10px;
+    font-size: 14px;
     margin: 0;
   }
   .management-metrics {
@@ -706,14 +706,14 @@
     padding-right: 7px;
   }
   .management-metrics > div > span {
-    font-size: 10px;
+    font-size: 14px;
     gap: 4px;
   }
   .management-metrics > div > span svg {
     width: 13px;
   }
   .management-metrics p {
-    font-size: 10px;
+    font-size: 14px;
   }
   .management-section {
     padding: 23px 16px;
@@ -722,11 +722,11 @@
     font-size: 18px;
   }
   .management-section-title p {
-    font-size: 11px;
+    font-size: 14px;
   }
   .management-coverage-legend {
     gap: 10px;
-    font-size: 9px;
+    font-size: 14px;
   }
   .management-hours-grid {
     grid-template-columns: 1fr;

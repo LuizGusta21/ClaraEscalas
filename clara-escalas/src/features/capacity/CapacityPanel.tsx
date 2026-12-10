@@ -81,24 +81,23 @@ export default function CapacityPanel({
       </div>
       <div className="capacity-facts">
         <div>
-          <span>Mínimo pela conta</span>
+          <span>Mínimo de pessoas</span>
           <strong>{people(diagnosis.mathMinimum)}</strong>
           <small>
-            Maior mínimo diário ({diagnosis.peakMinimum}) e{" "}
-            {diagnosis.requiredPersonDays} dias de trabalho ÷{" "}
-            {diagnosis.workDays} dias por pessoa.
+            O dia mais cheio pede {diagnosis.peakMinimum}. Somando a semana são{" "}
+            {diagnosis.requiredPersonDays} dias de trabalho, e cada pessoa faz{" "}
+            {diagnosis.workDays}.
           </small>
         </div>
         <div>
-          <span>Plano conferido</span>
+          <span>Pelo plano atual</span>
           <strong>
             {diagnosis.verifiedPeople === null
               ? "—"
               : people(diagnosis.verifiedPeople)}
           </strong>
           <small>
-            Folgas distribuídas e conferidas dia a dia, sem hora extra
-            estrutural de cobertura.
+            Folgas conferidas dia a dia, sem precisar de hora extra para cobrir.
             {diagnosis.weekendTurn
               ? diagnosis.weekendTurn.days.length === 2
                 ? " Conta o fim de semana livre que gira."
@@ -114,8 +113,8 @@ export default function CapacityPanel({
           <strong>{people(diagnosis.withReserve)}</strong>
           <small>
             +{diagnosis.reservePeople} de reserva (
-            {Math.round(diagnosis.reserveFraction * 100)}%). É folga de
-            capacidade, não garantia contra todas as faltas.
+            {Math.round(diagnosis.reserveFraction * 100)}%). Ajuda em férias e
+            faltas, mas não cobre todas.
           </small>
         </div>
       </div>
@@ -187,16 +186,19 @@ export default function CapacityPanel({
           onOpenTeam={onOpenTeam}
         />
       )}
-      <p className="capacity-note">
-        <Info size={14} /> Estimativa gerencial de planejamento sobre horas
-        previstas.{" "}
-        {costs.chargesPercent
-          ? `Inclui encargos de ${costs.chargesPercent}%${costs.overtimeReflex ? " e o reflexo da hora extra no descanso semanal" : ""}; `
-          : "Sem encargos (INSS, FGTS) nem reflexos; "}
-        não inclui adicional noturno, ponto eletrônico nem regras da convenção.
-        Salários e custos aparecem só para a gestão, nunca no relatório da
-        equipe.
-      </p>
+      <details className="capacity-note">
+        <summary>Como esta estimativa é calculada</summary>
+        <p>
+          <Info size={14} /> Estimativa gerencial de planejamento sobre horas
+          previstas.{" "}
+          {costs.chargesPercent
+            ? `Inclui encargos de ${costs.chargesPercent}%${costs.overtimeReflex ? " e o reflexo da hora extra no descanso semanal" : ""}; `
+            : "Sem encargos (INSS, FGTS) nem reflexos; "}
+          não inclui adicional noturno, ponto eletrônico nem regras da
+          convenção. Salários e custos aparecem só para a gestão, nunca no
+          relatório da equipe.
+        </p>
+      </details>
       {(onAdjustRules || (!hasSalary && onAskSalary)) && (
         <div className="capacity-actions">
           {onAdjustRules && (

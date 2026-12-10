@@ -8,7 +8,7 @@
 
 ## 1. Localização e leitura inicial
 
-- Produto: **CLARA — escala da equipe** (antes “Escalas inteligentes”); pacote clara-escalas, versão declarada 2.9.0 (interface: “CLARA 2.9”).
+- Produto: **CLARA — escala da equipe** (antes “Escalas inteligentes”); pacote clara-escalas, versão declarada 2.10.0 (interface: “CLARA 2.10”).
 - Pasta externa: C:/Users/biras/OneDrive/Área de Trabalho/APP_Escala_Loterica.
 - Raiz do código: C:/Users/biras/OneDrive/Área de Trabalho/APP_Escala_Loterica/clara-escalas.
 - Execute os comandos na raiz do código. O iniciador fica em ../Iniciar CLARA.cmd.
@@ -228,6 +228,15 @@ O usuário delegou as decisões (“sem me perguntar”) para os itens 2 a 5 da 
 - Não feito: dias e regime de folga próprios por equipe (exige mudar o motor), dimensionamento por faixa de horário com jornadas individuais, redesenho do cadastro e do visual (precisa da avaliação do usuário).
 
 Esquema 2 e IndexedDB 3 inalterados; campos opcionais novos. Uma versão anterior do app não abre backup que contenha folga avulsa.
+
+### CLARA 2.10 — várias equipes e telas mais legíveis (10/12/2026)
+
+Pedido do usuário: ter mais de uma equipe por empresa (turnos A e B de uma padaria) avaliadas separadamente, e refazer o visual para leigos. Plano: `docs/superpowers/specs/2026-12-10-ux-por-aba-e-multiplas-equipes-design.md` (opção C: equipes como espaços isolados + visão geral).
+
+- **Equipe = espaço isolado.** Cada equipe é um registro próprio na tabela `state` do IndexedDB (`main` para a primeira, `ws:<uuid>` para as demais). O motor, o esquema `AppData` (2) e o IndexedDB (versão 3) não mudaram; a base existente é a equipe 1. `src/data/db.ts`: `activeWorkspaceId()` (lida uma vez por aba, para outra aba não desviar o salvamento), `setActiveWorkspace`, `listTeams`, `loadAllTeams`, `MAX_TEAMS = 5`. Trocar de equipe grava a escolha em `localStorage` (`clara.workspace`, `clara.workspace.back`) e recarrega a página. Equipe nova usa o mesmo cadastro (`OnboardingWizard`, prop `newTeam`) e tem botão “Voltar para …”; o nome da equipe anterior vem preenchido (`sessionStorage clara.team.hint`).
+- **Visão geral** (`domain/overview.ts`, `features/teams/CompanyOverview.tsx`, página `#geral`, só com 2+ equipes): lê todas as equipes sem escrever, resume cobertura das 4 próximas semanas, hora extra, envio da semana e acha intervalos do dia sem nenhuma equipe (`companyGaps`).
+- **Legibilidade**: nenhum `font-size` declarado abaixo de 14 px no CSS do app (exceto a folha do relatório exportado e iniciais dos avatares); regras `max(14px, …)` para texto sem classe. Resumo em uma frase no alto da Semana; Planejar equipe sem jargão (“Mínimo de pessoas”, “Pelo plano atual”; nota de custos recolhida); rótulos da Análise gerencial em frase normal.
+- **Limites desta versão**: uma pessoa pertence a uma equipe só (quem trabalha nos dois turnos fica duplicada); feriados e nome da empresa não são herdados entre equipes; backup e restauração valem para a equipe aberta (o arquivo leva o nome dela); “Apagar tudo e recomeçar” também só atinge a equipe aberta. Não redesenhados nesta versão: estrutura de Agenda, Feriados e Modelos (só ganharam o texto maior), o termo “Rodízio” continua.
 
 ### CLARA 2.9 — cadastro guiado e boas-vindas (09/12/2026)
 
@@ -463,6 +472,7 @@ src/components/PatternFields.tsx não é mais importado desde a 2.1 (o editor de
 39. O painel de horas é gerencial: o máximo é a soma das cargas semanais cadastradas (não diminui com falta ou feriado), quem não tem carga fica fora, e nada dele entra no relatório da equipe ou em snapshots.
 40. Folga avulsa é um único evento; nunca recai sobre quem já folgava, está ausente ou em dia fechado, e a compensação fica na mesma semana.
 41. Jornadas próprias nunca são apagadas nem reescritas: voltar ao horário da unidade acrescenta uma linha, para que publicações antigas continuem válidas. Salvar outras preferências não pode removê-las.
+43. Equipes são espaços isolados: nada lê ou grava dados de outra equipe, exceto a Visão geral, que só lê. Cada aba salva sempre na equipe com que abriu.
 42. As marcas de tela do navegador (`clara.welcome.seen`, `clara.guide.seen`, `clara.firstSteps.hidden`, `clara.keepload.hidden`) nunca entram nos dados salvos nem em backups.
 
 ## 8. Execução e verificações
@@ -665,6 +675,7 @@ Próximos passos sugeridos para o movimento: aprender o perfil com os registros 
 | 28/11/2026 | CLARA 2.3: domingo destravado, regra de domingo livre, sugestão de folgas, quadro do domingo, análise de domingos; identidade “folhinha” (paleta, Archivo, marca, ícones, títulos diretos, cadastro com folhinha ao vivo) | 365 testes; 64 cenários em produção; equivalência repetida; logs v23-*.log |
 | 28/11/2026 | CLARA 2.4: questionário de movimento, página Sugestões (folgas nos dias cheios, semanas que pedem reforço, hora extra × contratar × temporário, férias), cálculo de 52 semanas em Web Worker, marcas de dia e sugestão única na semana, guia rápido e primeiros passos | 405 testes; 71 cenários em produção; equivalência repetida; logs v24-*.log |
 | 29/11/2026 | CLARA 2.5: pergunta obrigatória do mínimo; conselho de cobertura (hora extra por fluxo de custo mínimo, folguista, mais dias, contratar, menos gente, reorganizar) com custos, cuidados e ações confirmadas; encargos e reflexo; questionário de sete perguntas com ramos e preferência; pacotes liberados no teste; correções na folga híbrida, na única folga da semana e na regra de domingo | 436 testes; 74 cenários em produção; equivalência repetida; logs v25-*.log |
+| 10/12/2026 | CLARA 2.10: várias equipes (espaços isolados), Visão geral, texto mínimo de 14 px | 518 testes; 107 cenários em produção |
 | 09/12/2026 | CLARA 2.9: cadastro guiado em linguagem simples e menu de boas-vindas | 512 testes; 102 cenários em produção |
 | 07/12/2026 | CLARA 2.8: folga avulsa, jornada própria, equipes, horas sem uso antes de contratar; revisão independente corrigida | 512 testes; 99 cenários em produção |
 | 05 a 07/12/2026 | CLARA 2.7: manter carga cheia e painel de horas semana/mês; projeto passou a ter Git com remoto no GitHub | 494 testes; 95 cenários em produção |

@@ -75,7 +75,7 @@
   background: var(--surface, #fff);
   color: var(--ink);
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 550;
 }
 .theme-toggle:hover {

@@ -1,6 +1,6 @@
 # Revisão de UX por aba e várias equipes por empresa (planejamento)
 
-Data: 10/12/2026 · Estado: **proposta, nada implementado** · Público: dono de pequeno negócio, pouca familiaridade com tecnologia.
+Data: 10/12/2026 · Estado: **etapas B e C e a legibilidade entregues na 2.10**; Agenda, Feriados e Modelos só ganharam texto maior · Público: dono de pequeno negócio, pouca familiaridade com tecnologia.
 
 ## Parte 1. Análise de cada aba
 

@@ -55,7 +55,7 @@
 .hours-panel table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
 }
 .hours-panel th,
 .hours-panel td {
@@ -74,11 +74,11 @@
   text-align: left;
   background: var(--sheet);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .hours-panel thead th {
-  font-size: 12px;
+  font-size: 14px;
 }
 .hours-panel td.short {
   background: var(--warn-soft);

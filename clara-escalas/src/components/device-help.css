@@ -35,7 +35,7 @@
 .device-help__eyebrow {
   display: block;
   margin-bottom: 5px;
-  font-size: 9px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--muted, #72746a);
@@ -50,7 +50,7 @@
 }
 .device-help__card p {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.65;
   color: var(--muted, #6c6d65);
 }
@@ -63,7 +63,7 @@
 .device-help__detail > strong {
   display: block;
   margin-bottom: 6px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 650;
   color: var(--tone-blue, #404239);
 }
@@ -86,7 +86,7 @@
   margin-top: 14px;
   padding-top: 13px;
   border-top: 1px solid var(--border, #edeae1);
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #7f8177);
 }
 .device-help__feedback:empty {
@@ -112,7 +112,7 @@
 }
 .device-help__install-steps strong {
   display: block;
-  font-size: 11px;
+  font-size: 14px;
   color: var(--tone-blue, #404239);
 }
 @media (max-width: 800px) {

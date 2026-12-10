@@ -12,33 +12,33 @@
   --muted: #b9bbb2;
 }
 .button {
-  font-size: 13px;
+  font-size: 14px;
 }
 .button.small {
-  font-size: 12px;
+  font-size: 14px;
 }
 .text-button {
-  font-size: 13px;
+  font-size: 14px;
 }
 .day-time,
 .day-time > span {
-  font-size: 12px;
+  font-size: 14px;
 }
 .micro-label,
 .rest-area .micro-label {
-  font-size: 10.5px;
+  font-size: 14px;
 }
 .person {
-  font-size: 13px;
+  font-size: 14px;
 }
 .day-card footer {
-  font-size: 12px;
+  font-size: 14px;
 }
 .coverage-status {
-  font-size: 11px;
+  font-size: 14px;
 }
 .section-title > span {
-  font-size: 11px;
+  font-size: 14px;
 }
 button:focus-visible,
 a:focus-visible,
@@ -119,7 +119,7 @@ button.status-tile:hover {
   min-width: 0;
 }
 .status-tile > div > span {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -130,7 +130,7 @@ button.status-tile:hover {
   line-height: 1.25;
 }
 .status-tile small {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -195,7 +195,7 @@ button.status-tile:hover {
 }
 .diagnosis-card p {
   margin: 3px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
 }
 /* 2.5: the suggested way to reach the minimum, in one line. */
@@ -235,7 +235,7 @@ button.status-tile:hover {
   border-radius: 10px;
   background: var(--surface-amber, #fffaf1);
   color: var(--tone-amber, #7a4a07);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .rhythm-line {
@@ -244,14 +244,14 @@ button.status-tile:hover {
   gap: 6px;
   flex-wrap: wrap;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* ---------- Direct editing on the cards ---------- */
 .person-button {
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   min-height: 34px;
   text-align: left;
 }
@@ -265,7 +265,7 @@ button.status-tile:hover {
   border-radius: 999px;
   background: var(--surface-blue, #f2ede3);
   color: var(--tone-blue, #4e5145);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
 }
 .day-head-side {
@@ -290,7 +290,7 @@ button.status-tile:hover {
   min-height: 30px;
   background: var(--surface-red, #fbe9ec);
   color: var(--tone-red, #a3283a);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 650;
   cursor: pointer;
 }
@@ -322,7 +322,7 @@ button.status-tile:hover {
 .team-hours-person > span {
   display: grid;
   gap: 2px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 .team-hours-person strong {
@@ -334,7 +334,7 @@ button.matrix-cell {
   border: 1px solid transparent;
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
 }
 button.matrix-cell:hover {
   border-color: var(--purple, #1f5f4f);
@@ -365,14 +365,14 @@ button.matrix-cell:hover {
 .quick-protected p {
   flex: 1 1 220px;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 .quick-person-line {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 .quick-actions {
@@ -405,7 +405,7 @@ button.matrix-cell:hover {
   color: var(--ink);
 }
 .quick-actions small {
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--muted);
 }
 .quick-people {
@@ -448,7 +448,7 @@ button.matrix-cell:hover {
   background: var(--surface-soft, #f6f4ee);
 }
 .quick-hours-facts span {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .quick-hours-facts strong {
@@ -471,7 +471,7 @@ button.matrix-cell:hover {
   justify-content: space-between;
   padding: 8px 10px;
   border-bottom: 1px solid var(--border, #eeeae1);
-  font-size: 13px;
+  font-size: 14px;
 }
 .quick-hours-days em {
   font-style: normal;
@@ -495,7 +495,7 @@ button.matrix-cell:hover {
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--surface-soft, #f6f4ee);
-  font-size: 13px;
+  font-size: 14px;
 }
 .before-after-days span {
   display: inline-flex;
@@ -505,7 +505,7 @@ button.matrix-cell:hover {
 .before-after table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
 }
 .before-after th,
 .before-after td {
@@ -515,11 +515,11 @@ button.matrix-cell:hover {
   vertical-align: top;
 }
 .before-after th {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
 }
 .before-after thead th {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .before-after td small {
@@ -571,7 +571,7 @@ button.matrix-cell:hover {
 .schedule-editor-head p {
   margin: 2px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 .schedule-row {
   padding: 12px 14px;
@@ -601,7 +601,7 @@ button.matrix-cell:hover {
   font-size: 14px;
 }
 .schedule-open small {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .schedule-row-fields {
@@ -618,7 +618,7 @@ button.matrix-cell:hover {
   margin: 0;
 }
 .field.compact > span {
-  font-size: 12px;
+  font-size: 14px;
 }
 .field.compact input,
 .field.compact select {
@@ -642,7 +642,7 @@ button.matrix-cell:hover {
 .rest-editor--simple p {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 .rest-options {
   display: grid;
@@ -688,7 +688,7 @@ button.matrix-cell:hover {
   color: var(--ink);
 }
 .rest-option small {
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--muted);
 }
 .rest-option-icon {
@@ -706,7 +706,7 @@ button.matrix-cell:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .rest-period.hybrid {
   display: grid;
@@ -732,7 +732,7 @@ button.matrix-cell:hover {
 .rest-preview {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
 }
 .rest-compare th,
 .rest-compare td,
@@ -745,7 +745,7 @@ button.matrix-cell:hover {
 }
 .rest-compare th,
 .rest-preview th {
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ink);
 }
@@ -767,7 +767,7 @@ button.matrix-cell:hover {
   display: block;
   font-weight: 500;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 14px;
 }
 .rest-chip {
   display: inline-block;
@@ -775,7 +775,7 @@ button.matrix-cell:hover {
   padding: 2px 6px;
   border-radius: 6px;
   background: var(--surface-soft, #f5f3ed);
-  font-size: 12px;
+  font-size: 14px;
 }
 .rest-chip.sat {
   background: var(--surface-violet, #deede6);
@@ -838,7 +838,7 @@ button.matrix-cell:hover {
   font-size: 15px;
 }
 .regime-option small {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .agreements {
@@ -855,7 +855,7 @@ button.matrix-cell:hover {
   cursor: pointer;
 }
 .agreements p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 .agreement-row {
@@ -869,7 +869,7 @@ button.matrix-cell:hover {
 .agreement-row > span {
   min-width: 120px;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
 }
 .agreement-row > div {
   display: flex;
@@ -882,7 +882,7 @@ button.matrix-cell:hover {
   border: 1px solid var(--border, #e2dccf);
   border-radius: 8px;
   background: var(--surface, #fff);
-  font-size: 12px;
+  font-size: 14px;
 }
 .agreement-row button.selected {
   border-color: var(--purple, #1f5f4f);
@@ -905,7 +905,7 @@ button.matrix-cell:hover {
   margin: 8px 0;
   display: grid;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .current-rhythm {
   display: grid;
@@ -928,7 +928,7 @@ button.matrix-cell:hover {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 4px 12px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .current-rhythm .footnote {
   grid-column: 1 / -1;
@@ -955,7 +955,7 @@ button.matrix-cell:hover {
   gap: 2px;
 }
 .rhythm-banner span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
 }
 .equity-sundays {
@@ -964,7 +964,7 @@ button.matrix-cell:hover {
 .equity-next {
   display: block;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .sunday-col {
@@ -988,7 +988,7 @@ button.matrix-cell:hover {
   cursor: pointer;
 }
 .setup-minimums p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 .setup-capacity {
@@ -999,7 +999,7 @@ button.matrix-cell:hover {
   border-radius: 12px;
   border-left: 4px solid #1f8a5b;
   background: var(--surface-green, #ecf8f2);
-  font-size: 13px;
+  font-size: 14px;
 }
 .setup-capacity.warn {
   border-left-color: #c27a12;
@@ -1016,7 +1016,7 @@ button.matrix-cell:hover {
 /* ---------- Management additions ---------- */
 .management-rhythm {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 14px;
 }
 @media print {
   .capacity-actions,
@@ -1133,7 +1133,7 @@ button.matrix-cell:hover {
   padding: 0;
   display: grid;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .keep-load-preview li {
   display: flex;
@@ -1191,4 +1191,106 @@ button.matrix-cell:hover {
   min-height: 44px;
   display: flex;
   align-items: center;
+}
+
+/* ---------- Several teams (2.10) ---------- */
+.team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 60vw;
+  padding: 0 14px;
+  border: 1px solid var(--pine-line, var(--border));
+  border-radius: 999px;
+  background: var(--pine-soft, transparent);
+  color: var(--pine-strong, var(--ink));
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-chip:hover {
+  border-color: var(--purple);
+}
+.breadcrumb {
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  /* The page has its own big title; the team name needs the room. */
+  .breadcrumb:has(.team-chip) > strong,
+  .breadcrumb:has(.team-chip) > svg {
+    display: none;
+  }
+  .team-chip {
+    max-width: calc(100vw - 150px);
+  }
+}
+.unit-switch > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.unit-switch small {
+  white-space: normal;
+}
+
+/* ---------- Readable text floor (2.11) ----------
+ * Unclassed text keeps at least 14px; classed text was raised in its own rule.
+ */
+main small:not([data-x]),
+.dialog small:not([data-x]),
+main summary:not([data-x]),
+.dialog summary:not([data-x]) {
+  font-size: max(14px, 0.8333em);
+}
+main p:not([class]),
+.dialog p:not([class]) {
+  font-size: max(14px, 1em);
+}
+.report-preview-label {
+  font-size: 13px;
+}
+.unit-switch small {
+  display: block;
+}
+.unit-switch .unit-action {
+  color: var(--pine-strong, var(--purple));
+  font-weight: 600;
+}
+
+/* ---------- One sentence about the week (2.11) ---------- */
+.week-verdict {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0 0 16px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.week-verdict.ok {
+  background: var(--ok-soft, #e6f2e7);
+  color: var(--ok, #2e7a3f);
+}
+.week-verdict.bad {
+  background: var(--warn-soft, #fff1d1);
+  color: var(--warn, #8a5a00);
+}
+.week-verdict svg {
+  flex: none;
+}
+/* The hours card keeps its content but takes less room. */
+.hours-totals {
+  gap: 4px;
+}
+@media (min-width: 900px) {
+  .hours-panel .hours-big {
+    margin: 0;
+  }
+}
+.management-kicker {
+  letter-spacing: 0;
+  text-transform: none;
 }

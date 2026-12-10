@@ -214,7 +214,7 @@ export default function ManagementReport({
         <div className="management-document-head">
           <div>
             <span className="management-kicker">
-              CLARA / RELATÓRIO GERENCIAL
+              Relatório para a gestão
             </span>
             <h2>{data.settings.companyName}</h2>
             <p>{periodText}</p>
@@ -243,7 +243,7 @@ export default function ManagementReport({
             )}
           </span>
           <div>
-            <span className="management-kicker">LEITURA DO PERÍODO</span>
+            <span className="management-kicker">Resumo do período</span>
             <h3>{conclusion}</h3>
             <p>{conclusionDescription}</p>
           </div>
@@ -330,7 +330,7 @@ export default function ManagementReport({
         <section className="management-section">
           <div className="management-section-title">
             <div>
-              <span className="management-kicker">01 / OPERAÇÃO</span>
+              <span className="management-kicker">1 · Cobertura dos dias</span>
               <h3>Cobertura, dia a dia</h3>
               <p>
                 Pessoas em serviço / mínimo configurado. Fechamentos ficam fora
@@ -454,7 +454,7 @@ export default function ManagementReport({
         <section className="management-section">
           <div className="management-section-title">
             <div>
-              <span className="management-kicker">02 / EQUIPE</span>
+              <span className="management-kicker">2 · Horas de cada pessoa</span>
               <h3>Horas de cada pessoa no período</h3>
               <p>
                 Horas previstas na escala comparadas com o rodízio original do
@@ -691,7 +691,7 @@ export default function ManagementReport({
         <section className="management-section">
           <div className="management-section-title">
             <div>
-              <span className="management-kicker">03 / PRÓXIMAS DECISÕES</span>
+              <span className="management-kicker">3 · O que decidir agora</span>
               <h3>
                 {analysis.issues.length
                   ? "O que merece sua atenção"
@@ -779,7 +779,7 @@ export default function ManagementReport({
           <div className="management-section-title">
             <div>
               <span className="management-kicker">
-                04 / HORAS EXTRAS E CUSTO
+                4 · Horas extras e custo
               </span>
               <h3>
                 {analysis.overtime.overtimeMinutes
@@ -872,7 +872,7 @@ export default function ManagementReport({
         <section className="management-section management-audit-section">
           <div className="management-section-title">
             <div>
-              <span className="management-kicker">05 / RASTREABILIDADE</span>
+              <span className="management-kicker">5 · De onde vêm os números</span>
               <h3>De onde vêm estes números</h3>
               <p>
                 Semanas publicadas usam a última versão preservada. Semanas em

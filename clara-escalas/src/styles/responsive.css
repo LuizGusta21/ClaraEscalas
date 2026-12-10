@@ -9,14 +9,14 @@
   padding-bottom: 0;
 }
 .revision-diff-row strong {
-  font-size: 11px;
+  font-size: 14px;
   display: block;
   color: var(--muted, #526761);
   margin-bottom: 5px;
 }
 .revision-diff-row > span {
   display: block;
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #818377);
   line-height: 1.8;
 }
@@ -37,7 +37,7 @@
   color: var(--muted, #59716a);
 }
 .solution-panel p {
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.8;
   color: var(--muted, #758c85);
   margin: 8px 0 13px;
@@ -54,88 +54,88 @@
   flex: 1;
 }
 .suggestion-list strong {
-  font-size: 13px;
+  font-size: 14px;
   display: block;
   color: var(--muted, #5f756e);
 }
 .suggestion-list small {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #879b95);
   display: block;
   margin-top: 3px;
 }
 .nav-item {
-  font-size: 13px;
+  font-size: 14px;
   min-height: 48px;
 }
 .unit-switch strong {
-  font-size: 12px;
+  font-size: 14px;
 }
 .unit-switch small {
-  font-size: 10px;
+  font-size: 14px;
 }
 .breadcrumb {
-  font-size: 12px;
+  font-size: 14px;
 }
 .demo-badge,
 .saved-label {
-  font-size: 11px;
+  font-size: 14px;
 }
 .local-status strong,
 .help-button {
-  font-size: 11px;
+  font-size: 14px;
 }
 .local-status small {
-  font-size: 10px;
+  font-size: 14px;
 }
 .eyebrow {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #7e8076);
 }
 .page-heading p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted, #75776d);
 }
 .button {
-  font-size: 13px;
+  font-size: 14px;
 }
 .button.small {
-  font-size: 12px;
+  font-size: 14px;
   min-height: 42px;
 }
 .text-button {
-  font-size: 12px;
+  font-size: 14px;
 }
 .week-label > div > span {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted, #84867a);
 }
 .date-jump input {
-  font-size: 12px;
+  font-size: 14px;
   width: 126px;
 }
 .metric > div > span {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #7e8075);
 }
 .metric strong small {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #84867b);
 }
 .badge,
 .metric .badge {
-  font-size: 10px;
+  font-size: 14px;
 }
 .holiday-banner strong {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--tone-amber, #8b682e);
 }
 .holiday-banner > div > span {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--tone-amber, #92743e);
 }
 .holiday-banner button {
-  font-size: 11px;
+  font-size: 14px;
   min-height: 44px;
 }
 .day-title h3 {
@@ -143,20 +143,20 @@
 }
 .day-time,
 .day-time > span {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #85887c);
 }
 .day-date {
-  font-size: 13px;
+  font-size: 14px;
 }
 .micro-label,
 .rest-area .micro-label {
-  font-size: 9px;
+  font-size: 14px;
   color: var(--muted, #84867b);
   letter-spacing: 0.9px;
 }
 .person {
-  font-size: 12px;
+  font-size: 14px;
   padding: 4px 8px 4px 4px;
   min-height: 29px;
   color: var(--muted, #65675d);
@@ -172,12 +172,12 @@
 }
 .rest-person {
   padding: 4px 9px;
-  font-size: 12px;
+  font-size: 14px;
   min-height: 28px;
   color: var(--muted, #5e756e);
 }
 .no-rest {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #8e9185);
 }
 .day-people {
@@ -188,44 +188,44 @@
   padding-bottom: 15px;
 }
 .day-card footer {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #8a8c81);
 }
 .coverage-status {
-  font-size: 9px;
+  font-size: 14px;
   color: var(--muted, #59846f);
 }
 .holiday-label {
-  font-size: 9px;
+  font-size: 14px;
   color: var(--tone-amber, #7c6d45);
 }
 .holiday-label > span {
-  font-size: 8px;
+  font-size: 14px;
 }
 .holiday-label.pending {
   color: var(--tone-amber, #9b7d3e);
 }
 .unavailable {
-  font-size: 12px;
+  font-size: 14px;
 }
 .sunday,
 .sunday > span:last-child {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #909287);
 }
 .section-title h3 {
-  font-size: 12px;
+  font-size: 14px;
 }
 .section-title > span {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #96988d);
 }
 .team-hours > div > span {
-  font-size: 10px;
+  font-size: 14px;
   max-width: 76px;
 }
 .team-hours strong {
-  font-size: 12px;
+  font-size: 14px;
 }
 .team-hours .avatar {
   width: 29px;
@@ -237,36 +237,36 @@
   color: var(--muted, #587169);
 }
 .cycle-teaser small {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #6c817b);
 }
 .week-caption {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #96998d);
 }
 .app-footer > span:first-child > span:last-child,
 .app-footer > span:last-child {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted, #939689);
 }
 .panel > p,
 .field input,
 .field select,
 .field textarea {
-  font-size: 13px;
+  font-size: 14px;
 }
 .field > span {
-  font-size: 12px;
+  font-size: 14px;
 }
 .field small,
 .footnote {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted, #8e9084);
 }
 .notice,
 .info-strip,
 .checkbox {
-  font-size: 13px;
+  font-size: 14px;
 }
 .checkbox {
   color: var(--muted, #77796e);
@@ -275,119 +275,119 @@
 .preview-box h3,
 .change-row,
 .dialog-body > p {
-  font-size: 13px;
+  font-size: 14px;
 }
 .change-row > small {
-  font-size: 12px;
+  font-size: 14px;
 }
 .dialog-head p {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted, #8e9084);
 }
 .dialog-actions .button {
-  font-size: 13px;
+  font-size: 14px;
 }
 .dialog-head .eyebrow {
-  font-size: 9px;
+  font-size: 14px;
 }
 .cycle-table td,
 .table-names,
 .cycle-table td strong {
-  font-size: 12px;
+  font-size: 14px;
 }
 .cycle-table th,
 .table-meta {
-  font-size: 10px;
+  font-size: 14px;
 }
 .segmented button {
-  font-size: 12px;
+  font-size: 14px;
   min-height: 36px;
 }
 .equity-person > strong small,
 .equity-person > span,
 .slot-dots > span {
-  font-size: 10px;
+  font-size: 14px;
 }
 .model-number {
-  font-size: 10px;
+  font-size: 14px;
 }
 .model-card > p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted, #7f8176);
 }
 .model-benefits li,
 .model-main-stat span,
 .model-sequence > span {
-  font-size: 12px;
+  font-size: 14px;
 }
 .version-list p {
-  font-size: 11px;
+  font-size: 14px;
 }
 .holiday-info h3 {
-  font-size: 13px;
+  font-size: 14px;
 }
 .holiday-info > div,
 .holiday-info a {
-  font-size: 11px;
+  font-size: 14px;
 }
 .operation-button {
-  font-size: 12px;
+  font-size: 14px;
   min-height: 44px;
 }
 .action-cards strong {
-  font-size: 13px;
+  font-size: 14px;
 }
 .action-cards small {
-  font-size: 11px;
+  font-size: 14px;
 }
 .audit-list strong {
-  font-size: 13px;
+  font-size: 14px;
 }
 .audit-list article > div > span {
-  font-size: 11px;
+  font-size: 14px;
 }
 .settings-tabs button {
-  font-size: 13px;
+  font-size: 14px;
 }
 .local-panel p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted, #6a7b76);
 }
 .settings-save > span,
 .settings-info {
-  font-size: 11px;
+  font-size: 14px;
 }
 .backup-panel > small,
 .recovery-panel p {
-  font-size: 11px;
+  font-size: 14px;
 }
 .recovery-panel h3 {
-  font-size: 13px;
+  font-size: 14px;
 }
 .report-actions-panel p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted, #898b7f);
 }
 .report-privacy {
-  font-size: 11px;
+  font-size: 14px;
 }
 .publish-section p {
-  font-size: 12px;
+  font-size: 14px;
 }
 .back-link {
-  font-size: 12px;
+  font-size: 14px;
 }
 .toast {
-  font-size: 13px;
+  font-size: 14px;
 }
 .success-line {
-  font-size: 13px;
+  font-size: 14px;
 }
 .help-steps strong {
   font-size: 14px;
 }
 .help-steps p {
-  font-size: 13px;
+  font-size: 14px;
 }
 @media (max-width: 1250px) {
   .sidebar {
@@ -437,10 +437,10 @@
   }
   .day-card footer {
     padding: 9px 12px;
-    font-size: 9px;
+    font-size: 14px;
   }
   .coverage-status {
-    font-size: 8px;
+    font-size: 14px;
   }
   .week-bottom {
     gap: 14px;
@@ -456,10 +456,10 @@
     padding: 17px 13px;
   }
   .cycle-teaser strong {
-    font-size: 12px;
+    font-size: 14px;
   }
   .cycle-teaser small {
-    font-size: 10px;
+    font-size: 14px;
   }
   .teaser-icon {
     height: 35px;
@@ -510,7 +510,7 @@
     padding: 0 22px;
   }
   .nav-item {
-    font-size: 12px;
+    font-size: 14px;
     padding: 12px 10px;
     gap: 10px;
   }
@@ -533,7 +533,7 @@
     max-width: 360px;
   }
   .page-heading > .button {
-    font-size: 12px;
+    font-size: 14px;
     padding: 12px;
   }
   .page-heading > .button > svg:last-child {
@@ -547,7 +547,7 @@
   }
   .date-jump input {
     width: 114px;
-    font-size: 11px;
+    font-size: 14px;
   }
   .week-controls {
     gap: 6px;
@@ -571,23 +571,23 @@
     height: 31px;
   }
   .metric > div > span {
-    font-size: 10px;
+    font-size: 14px;
   }
   .metrics .metric strong {
     font-size: 22px;
   }
   .metric .badge {
-    font-size: 9px;
+    font-size: 14px;
   }
   .holiday-banner {
     padding: 12px;
     gap: 9px;
   }
   .holiday-banner > div > span {
-    font-size: 10px;
+    font-size: 14px;
   }
   .holiday-banner button {
-    font-size: 10px;
+    font-size: 14px;
   }
   .day-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -601,10 +601,10 @@
     min-height: 139px;
   }
   .coverage-status {
-    font-size: 9px;
+    font-size: 14px;
   }
   .day-card footer {
-    font-size: 10px;
+    font-size: 14px;
   }
   .mini-label {
     display: none;
@@ -613,7 +613,7 @@
     font-size: 14px;
   }
   .actions-inline .button {
-    font-size: 11px;
+    font-size: 14px;
     padding: 10px;
   }
   .week-bottom {
@@ -629,7 +629,7 @@
     font-size: 14px;
   }
   .cycle-teaser small {
-    font-size: 11px;
+    font-size: 14px;
   }
   .equity-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -644,7 +644,7 @@
     font-size: 20px;
   }
   .model-benefits li {
-    font-size: 11px;
+    font-size: 14px;
     flex-wrap: wrap;
   }
   .settings-grid {
@@ -657,7 +657,7 @@
     gap: 10px;
   }
   .settings-tabs button {
-    font-size: 12px;
+    font-size: 14px;
     padding: 12px 7px;
   }
   .report-layout {
@@ -681,13 +681,13 @@
     padding: 25px;
   }
   .holiday-info > div {
-    font-size: 10px;
+    font-size: 14px;
   }
   .holiday-row {
     gap: 10px;
   }
   .operation-button {
-    font-size: 10px;
+    font-size: 14px;
   }
   .action-cards {
     grid-template-columns: 1fr;
@@ -696,7 +696,7 @@
     padding: 15px 20px;
   }
   .action-cards strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   .toast {
     left: calc(50% + 100px);
@@ -752,7 +752,7 @@
   }
   .breadcrumb {
     gap: 8px;
-    font-size: 12px;
+    font-size: 14px;
   }
   .desktop-only {
     display: none;
@@ -761,7 +761,7 @@
     gap: 10px;
   }
   .demo-badge {
-    font-size: 10px;
+    font-size: 14px;
     padding: 4px 7px;
   }
   .notifications {
@@ -770,7 +770,7 @@
   .profile {
     height: 31px;
     width: 31px;
-    font-size: 12px;
+    font-size: 14px;
   }
   .main-content {
     padding: 28px 24px 85px;
@@ -802,7 +802,7 @@
     min-height: 47px;
     min-width: 65px;
     color: var(--muted, #97998e);
-    font-size: 10px;
+    font-size: 14px;
   }
   .mobile-nav button.active {
     color: var(--tone-blue, #4b7e6e);
@@ -817,19 +817,19 @@
   .toast {
     left: 50%;
     bottom: 80px;
-    font-size: 12px;
+    font-size: 14px;
   }
   .unit-switch strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   .local-status strong {
-    font-size: 12px;
+    font-size: 14px;
   }
   .local-status small {
-    font-size: 11px;
+    font-size: 14px;
   }
   .help-button {
-    font-size: 12px;
+    font-size: 14px;
   }
   .app-footer {
     padding-bottom: 5px;
@@ -841,7 +841,7 @@
     gap: 18px;
   }
   .settings-tabs button {
-    font-size: 13px;
+    font-size: 14px;
   }
   .button.small {
     min-height: 44px;
@@ -885,7 +885,7 @@
     margin-top: 3px;
   }
   .page-heading p {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.8;
     max-width: none;
   }
@@ -899,7 +899,7 @@
     display: block;
   }
   .eyebrow {
-    font-size: 9px;
+    font-size: 14px;
   }
   .week-toolbar {
     flex-wrap: wrap;
@@ -915,10 +915,10 @@
     letter-spacing: -0.35px;
   }
   .week-label h2 .year {
-    font-size: 12px;
+    font-size: 14px;
   }
   .week-label > div > span {
-    font-size: 12px;
+    font-size: 14px;
   }
   .calendar-tile {
     height: 42px;
@@ -932,7 +932,7 @@
     gap: 8px;
   }
   .date-jump input {
-    font-size: 12px;
+    font-size: 14px;
     width: 121px;
     min-height: 44px;
   }
@@ -950,7 +950,7 @@
     width: 35px;
   }
   .week-controls .button {
-    font-size: 12px;
+    font-size: 14px;
     min-height: 40px;
   }
   .metrics {
@@ -977,7 +977,7 @@
     border-radius: 10px;
   }
   .metric > div > span {
-    font-size: 10px;
+    font-size: 14px;
     margin-bottom: 4px;
   }
   .metric strong {
@@ -985,13 +985,13 @@
   }
   .metric strong small {
     display: inline;
-    font-size: 9px;
+    font-size: 14px;
   }
   .publication-metric .metric-icon {
     display: grid;
   }
   .metric .badge {
-    font-size: 9px;
+    font-size: 14px;
   }
   .holiday-banner {
     flex-wrap: wrap;
@@ -1004,15 +1004,15 @@
     min-width: 200px;
   }
   .holiday-banner strong {
-    font-size: 12px;
+    font-size: 14px;
   }
   .holiday-banner > div > span {
-    font-size: 11px;
+    font-size: 14px;
     line-height: 1.8;
     margin-top: 4px;
   }
   .holiday-banner button {
-    font-size: 12px;
+    font-size: 14px;
     min-height: 34px;
     margin-left: 30px;
   }
@@ -1031,7 +1031,7 @@
     gap: 8px;
   }
   .section-toolbar > .actions-inline .button {
-    font-size: 11px;
+    font-size: 14px;
     min-height: 43px;
     padding: 10px 8px;
     gap: 6px;
@@ -1054,7 +1054,7 @@
   }
   .day-time,
   .day-time > span {
-    font-size: 11px;
+    font-size: 14px;
     color: var(--muted, #7a7c72);
     margin-top: 5px;
   }
@@ -1073,13 +1073,13 @@
   }
   .micro-label,
   .rest-area .micro-label {
-    font-size: 10px;
+    font-size: 14px;
   }
   .micro-label > span {
-    font-size: 10px;
+    font-size: 14px;
   }
   .person {
-    font-size: 13px;
+    font-size: 14px;
     min-height: 32px;
     padding: 4px 10px 4px 5px;
     gap: 6px;
@@ -1102,27 +1102,27 @@
     padding-bottom: 17px;
   }
   .no-rest {
-    font-size: 12px;
+    font-size: 14px;
   }
   .day-card footer {
     min-height: 40px;
     padding: 10px 18px;
-    font-size: 11px;
+    font-size: 14px;
   }
   .coverage-status {
-    font-size: 10px;
+    font-size: 14px;
   }
   .holiday-label {
-    font-size: 10px;
+    font-size: 14px;
     padding: 7px 9px;
     margin: 0 18px 14px;
   }
   .holiday-label > span {
-    font-size: 9px;
+    font-size: 14px;
   }
   .sunday {
     display: block;
-    font-size: 11px;
+    font-size: 14px;
     line-height: 1.8;
     padding: 17px 0;
   }
@@ -1141,10 +1141,10 @@
     padding: 18px 16px;
   }
   .section-title h3 {
-    font-size: 12px;
+    font-size: 14px;
   }
   .section-title > span {
-    font-size: 9px;
+    font-size: 14px;
   }
   .team-hours {
     gap: 12px;
@@ -1157,11 +1157,11 @@
     min-width: 42px;
   }
   .team-hours > div > span {
-    font-size: 11px;
+    font-size: 14px;
     max-width: 72px;
   }
   .team-hours strong {
-    font-size: 12px;
+    font-size: 14px;
   }
   .team-hours .avatar {
     width: 29px;
@@ -1172,14 +1172,14 @@
     gap: 12px;
   }
   .cycle-teaser strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   .cycle-teaser small {
-    font-size: 10px;
+    font-size: 14px;
   }
   .week-caption {
     flex-wrap: wrap;
-    font-size: 9px;
+    font-size: 14px;
     gap: 8px;
     margin-bottom: 5px;
   }
@@ -1188,11 +1188,11 @@
     padding-top: 24px;
   }
   .app-footer > span:first-child > span:last-child {
-    font-size: 9px;
+    font-size: 14px;
   }
   .publication-strip {
     flex-wrap: wrap;
-    font-size: 12px;
+    font-size: 14px;
     padding: 13px;
   }
   .publication-strip > span {
@@ -1205,7 +1205,7 @@
     border-radius: 10px;
   }
   .segmented button {
-    font-size: 12px;
+    font-size: 14px;
     padding: 8px 12px;
   }
   .equity-grid {
@@ -1218,7 +1218,7 @@
   .equity-person > span,
   .equity-person > strong small,
   .slot-dots > span {
-    font-size: 10px;
+    font-size: 14px;
   }
   .model-grid {
     grid-template-columns: 1fr;
@@ -1235,7 +1235,7 @@
     line-height: 1.9;
   }
   .model-benefits li {
-    font-size: 13px;
+    font-size: 14px;
     margin: 14px 0;
   }
   .model-main-stat span {
@@ -1245,15 +1245,15 @@
     font-size: 50px;
   }
   .model-sequence > span {
-    font-size: 13px;
+    font-size: 14px;
   }
   .model-card .text-button {
-    font-size: 13px;
+    font-size: 14px;
     min-height: 44px;
   }
   .notice,
   .info-strip {
-    font-size: 12px;
+    font-size: 14px;
     padding: 14px;
   }
   .panel {
@@ -1283,23 +1283,23 @@
     line-height: 1.5;
   }
   .holiday-info > div {
-    font-size: 10px;
+    font-size: 14px;
     gap: 5px;
   }
   .operation-button {
     margin-left: 47px;
-    font-size: 12px;
+    font-size: 14px;
     min-height: 41px;
   }
   .holiday-info a {
-    font-size: 11px;
+    font-size: 14px;
   }
   .settings-tabs {
     gap: 5px;
     justify-content: space-between;
   }
   .settings-tabs button {
-    font-size: 11px;
+    font-size: 14px;
     flex-direction: column;
     gap: 7px;
     padding: 12px 6px;
@@ -1319,10 +1319,10 @@
     font-size: 18px;
   }
   .panel > p {
-    font-size: 13px;
+    font-size: 14px;
   }
   .field > span {
-    font-size: 12px;
+    font-size: 14px;
   }
   .field input,
   .field select,
@@ -1331,10 +1331,10 @@
     min-height: 46px;
   }
   .field small {
-    font-size: 11px;
+    font-size: 14px;
   }
   .checkbox {
-    font-size: 13px;
+    font-size: 14px;
   }
   .coverage-fields {
     gap: 6px;
@@ -1344,18 +1344,18 @@
     padding: 7px;
   }
   .form-grid.three .field > span {
-    font-size: 10px;
+    font-size: 14px;
   }
   .form-grid.three .field input {
     padding: 9px 7px;
-    font-size: 12px;
+    font-size: 14px;
   }
   .settings-save {
     flex-direction: column;
     align-items: stretch;
   }
   .settings-save > span {
-    font-size: 11px;
+    font-size: 14px;
     justify-content: center;
     order: 1;
     margin-top: 5px;
@@ -1377,14 +1377,14 @@
     font-size: 18px;
   }
   .local-panel p {
-    font-size: 12px;
+    font-size: 14px;
   }
   .backup-panel .button {
     width: 100%;
     font-size: 14px;
   }
   .backup-panel > small {
-    font-size: 11px;
+    font-size: 14px;
   }
   .recovery-panel .actions-inline {
     flex-direction: column;
@@ -1392,12 +1392,12 @@
     width: 100%;
   }
   .recovery-panel .button {
-    font-size: 12px;
+    font-size: 14px;
   }
   .settings-info {
     flex-wrap: wrap;
     gap: 10px;
-    font-size: 10px;
+    font-size: 14px;
   }
   .report-layout {
     grid-template-columns: 1fr;
@@ -1434,14 +1434,14 @@
     font-size: 14px;
   }
   .report-privacy {
-    font-size: 11px;
+    font-size: 14px;
     margin-top: 16px;
   }
   .report-buttons {
     gap: 12px;
   }
   .publish-section p {
-    font-size: 13px;
+    font-size: 14px;
   }
   .action-cards > button {
     padding: 18px 17px;
@@ -1450,7 +1450,7 @@
     font-size: 14px;
   }
   .action-cards small {
-    font-size: 12px;
+    font-size: 14px;
   }
   .audit-list {
     padding: 0 16px;
@@ -1461,13 +1461,13 @@
     flex-wrap: wrap;
   }
   .audit-list strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   .audit-list article > .badge {
     margin-left: 45px;
   }
   .audit-list article > div > span {
-    font-size: 10px;
+    font-size: 14px;
   }
   .dialog {
     max-width: calc(100vw - 20px);
@@ -1481,7 +1481,7 @@
     font-size: 21px;
   }
   .dialog-head p {
-    font-size: 12px;
+    font-size: 14px;
   }
   .dialog-body {
     padding: 3px 19px 21px;
@@ -1490,7 +1490,7 @@
     gap: 8px;
   }
   .dialog-actions .button {
-    font-size: 12px;
+    font-size: 14px;
     padding: 12px;
     min-height: 46px;
   }
@@ -1499,13 +1499,13 @@
   }
   .change-row {
     flex-wrap: wrap;
-    font-size: 12px;
+    font-size: 14px;
   }
   .change-row > strong {
     min-width: 70px;
   }
   .change-row > small {
-    font-size: 11px;
+    font-size: 14px;
     margin-left: 0;
   }
   .preview-box {
@@ -1513,22 +1513,22 @@
   }
   .preview-box p,
   .preview-box h3 {
-    font-size: 12px;
+    font-size: 14px;
   }
   .checkbox {
     line-height: 1.8;
   }
   .help-steps strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   .help-steps p {
-    font-size: 12px;
+    font-size: 14px;
   }
   .toast {
     max-width: calc(100vw - 24px);
     padding: 12px;
     gap: 8px;
-    font-size: 12px;
+    font-size: 14px;
   }
   .toast .icon-button {
     width: 26px;

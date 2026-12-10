@@ -150,7 +150,7 @@
   border-radius: 10px;
   padding: 14px;
   background: var(--surface-neutral, #f9f7f2);
-  font-size: 12px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 .planning-record {
@@ -188,7 +188,7 @@
   border-collapse: collapse;
   width: 100%;
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
 }
 .planning-table caption {
   text-align: left;
@@ -202,17 +202,17 @@
 }
 .planning-table thead th {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 14px;
   text-transform: uppercase;
   background: var(--surface-neutral, #f6f3ec);
 }
 .planning-table td small {
   display: block;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted);
 }
 .planning-explanations {
-  font-size: 12px;
+  font-size: 14px;
   margin-bottom: 18px;
 }
 .planning-metrics {
@@ -226,7 +226,7 @@
   border-radius: 14px;
   background: var(--surface-violet, #ecf5f0);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .planning-metrics strong {
   display: block;
@@ -250,7 +250,7 @@
 }
 .planning-person .planning-days button {
   padding: 8px 9px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .planning-person details {
   margin-top: 20px;
@@ -260,7 +260,7 @@
 }
 .planning-person p,
 .planning-person summary {
-  font-size: 12px;
+  font-size: 14px;
 }
 .planning-suggestions article {
   margin-top: 16px;
@@ -306,7 +306,7 @@
   }
   .planning-tabs button {
     flex-direction: column;
-    font-size: 11px;
+    font-size: 14px;
     padding: 11px 5px;
     gap: 6px;
   }

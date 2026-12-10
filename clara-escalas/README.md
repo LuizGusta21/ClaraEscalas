@@ -53,6 +53,15 @@ Para recomeçar, abra **Equipe e preferências → Dados e backup → Começar n
 
 Ao atualizar uma demonstração antiga ainda não configurada, o app apresenta o cadastro inicial sem apagar a base anterior antes da confirmação. A opção de voltar permite consultar a configuração antiga. Cenários de exemplo agora são usados explicitamente apenas nos testes.
 
+## Versão 2.10: várias equipes e telas mais legíveis
+
+Entregue em 10/12/2026.
+
+- **Várias equipes na mesma empresa.** Cada turno (por exemplo, padaria: Turno A e Turno B) é uma equipe com a sua própria escala, folgas, feriados, histórico e relatório. Uma equipe nunca altera a outra. No menu lateral, o cartão da empresa abre **Suas equipes**: trocar, ou **Adicionar outra equipe ou turno** (o mesmo cadastro simples, com um botão para voltar). Até 5 equipes por navegador.
+- **Visão geral das equipes** (aparece com 2 ou mais equipes): uma frase sobre cada turno, falta de gente nas próximas 4 semanas, hora extra prevista, se a semana já foi enviada e o horário de cada equipe em cada dia, com destaque para intervalos em que nenhuma equipe trabalha. Só leitura.
+- **Texto mínimo de 14 px em todas as telas** (antes havia centenas de trechos de 9 a 12 px), uma frase de resumo no alto da Semana ("Esta semana está completa" / "Atenção: falta gente em…"), linguagem mais simples em Planejar equipe (as contas ficam em "Como esta estimativa é calculada") e na Análise gerencial.
+- Novo teste automático `readable-pages` percorre as 10 telas no celular e no computador e falha se houver texto pequeno ou rolagem lateral.
+
 ## Versão 2.9: cadastro guiado e boas-vindas
 
 Entregue em 09/12/2026, pensando em quem não é de tecnologia.
