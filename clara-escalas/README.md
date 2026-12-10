@@ -53,6 +53,10 @@ Para recomeçar, abra **Equipe e preferências → Dados e backup → Começar n
 
 Ao atualizar uma demonstração antiga ainda não configurada, o app apresenta o cadastro inicial sem apagar a base anterior antes da confirmação. A opção de voltar permite consultar a configuração antiga. Cenários de exemplo agora são usados explicitamente apenas nos testes.
 
+## Publicar no GitHub Pages
+
+O fluxo `.github/workflows/pages.yml` roda a cada envio para `main`: lint, testes, build com `CLARA_BASE=/ClaraEscalas/` e publicação. Endereço: https://luizgusta21.github.io/ClaraEscalas/. Na primeira vez, em Settings > Pages, escolha Source: GitHub Actions. Localmente o build usa a base `/`.
+
 ## Versão 2.11: telas mais simples
 
 Entregue em 10/12/2026.
