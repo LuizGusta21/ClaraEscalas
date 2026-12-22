@@ -244,3 +244,12 @@ describe("Análise gerencial e calendário", () => {
     expect(csv).toContain('"Dias cobertos";"30"');
   });
 });
+
+describe("período semanal", () => {
+  it("cobre de segunda a domingo e anda uma semana", () => {
+    const period = analysisPeriod("2026-12-17", "week");
+    expect(period).toEqual({ start: "2026-12-14", end: "2026-12-20", range: "week" });
+    expect(shiftAnalysisPeriod(period, 1)).toBe("2026-12-21");
+    expect(shiftAnalysisPeriod(period, -1)).toBe("2026-12-07");
+  });
+});

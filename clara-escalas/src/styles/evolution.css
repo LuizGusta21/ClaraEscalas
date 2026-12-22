@@ -170,61 +170,6 @@ button.status-tile:hover {
   color: var(--tone-violet, #184a3e);
 }
 
-.diagnosis-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0 0 16px;
-  padding: 16px 18px;
-  border-radius: 14px;
-  border: 1px solid var(--line-amber, #f2d7a7);
-  background: var(--surface-amber, #fff7ea);
-}
-.diagnosis-card.bad {
-  border-color: var(--line-red, #f0c4cb);
-  background: var(--surface-red, #fff2f4);
-}
-.diagnosis-card > div:not(.diagnosis-actions) {
-  flex: 1;
-  min-width: 0;
-}
-.diagnosis-card strong {
-  display: block;
-  font-size: 15px;
-  color: var(--ink);
-}
-.diagnosis-card p {
-  margin: 3px 0 0;
-  font-size: 14px;
-  color: var(--ink);
-}
-/* 2.5: the suggested way to reach the minimum, in one line. */
-.diagnosis-card p.diagnosis-suggestion {
-  margin-top: 6px;
-  font-weight: 500;
-}
-.diagnosis-card p.diagnosis-suggestion b {
-  font-weight: 700;
-}
-.diagnosis-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--surface, #fff);
-  color: var(--tone-amber, #8a5208);
-}
-.diagnosis-card.bad .diagnosis-icon {
-  color: var(--tone-red, #a3283a);
-}
-.diagnosis-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-}
 .warnings-toggle {
   display: inline-flex;
   align-items: center;
@@ -975,44 +920,6 @@ button.matrix-cell:hover {
   min-height: 36px;
 }
 
-/* ---------- Onboarding additions ---------- */
-.setup-minimums {
-  border: 1px solid var(--border, #e2dccf);
-  border-radius: 12px;
-  padding: 12px 14px;
-  margin: 12px 0;
-}
-.setup-minimums summary {
-  min-height: 36px;
-  font-weight: 650;
-  cursor: pointer;
-}
-.setup-minimums p {
-  font-size: 14px;
-  color: var(--muted);
-}
-.setup-capacity {
-  display: grid;
-  gap: 3px;
-  margin: 12px 0;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border-left: 4px solid #1f8a5b;
-  background: var(--surface-green, #ecf8f2);
-  font-size: 14px;
-}
-.setup-capacity.warn {
-  border-left-color: #c27a12;
-  background: var(--surface-amber, #fff7ea);
-}
-.setup-capacity.bad {
-  border-left-color: #c2394a;
-  background: var(--surface-red, #fff2f4);
-}
-.setup-capacity strong {
-  font-size: 14px;
-}
-
 /* ---------- Management additions ---------- */
 .management-rhythm {
   margin-top: 4px;
@@ -1140,59 +1047,10 @@ button.matrix-cell:hover {
   flex-wrap: wrap;
   gap: 4px 10px;
 }
-.keep-load-notice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 14px;
-  padding: 12px 14px;
-  border: 1px solid currentColor;
-  border-radius: 12px;
-}
-.keep-load-notice p {
-  display: grid;
-  flex: 1 1 240px;
-  margin: 0;
-}
 .quick-dayoff {
   display: grid;
   gap: 14px;
 }
-.person-schedules ul {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.person-schedules li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 180px);
-  gap: 12px;
-  align-items: center;
-}
-.person-schedules li small {
-  display: block;
-  color: var(--muted);
-}
-.person-schedules-times {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-}
-.person-schedules-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.person-schedules summary {
-  cursor: pointer;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-}
-
 /* ---------- Several teams (2.10) ---------- */
 .team-chip {
   display: inline-flex;
@@ -1259,28 +1117,6 @@ main p:not([class]),
   font-weight: 600;
 }
 
-/* ---------- One sentence about the week (2.11) ---------- */
-.week-verdict {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin: 0 0 16px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  font-size: 16px;
-  font-weight: 600;
-}
-.week-verdict.ok {
-  background: var(--ok-soft, #e6f2e7);
-  color: var(--ok, #2e7a3f);
-}
-.week-verdict.bad {
-  background: var(--warn-soft, #fff1d1);
-  color: var(--warn, #8a5a00);
-}
-.week-verdict svg {
-  flex: none;
-}
 /* The hours card keeps its content but takes less room. */
 .hours-totals {
   gap: 4px;
@@ -1361,4 +1197,148 @@ main p:not([class]),
     align-items: center;
     column-gap: 24px;
   }
+}
+
+/* ---------- Holidays: the year calendar and one decision for many (2.14) ---------- */
+.holiday-verdict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.holiday-calendar-tip {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--muted, #5f635c);
+}
+.holiday-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--muted, #5f635c);
+}
+.holiday-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.holiday-legend li::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--border, #e2ded3);
+}
+.holiday-legend .pending::before,
+.holiday-calendar-grid .day.pending {
+  background: var(--surface-amber, #fff1d1);
+  border-color: var(--line-amber, #ecd9a8);
+  color: var(--tone-amber, #7a5200);
+}
+.holiday-legend .open::before,
+.holiday-calendar-grid .day.open {
+  background: var(--surface-green, #e6f2e7);
+  border-color: var(--line-green, #b9dcc0);
+  color: var(--tone-green, #2e7a3f);
+}
+.holiday-legend .closed::before,
+.holiday-calendar-grid .day.closed {
+  background: var(--surface-red, #fbe9ec);
+  border-color: var(--line-red, #efc3cc);
+  color: var(--tone-red, #9c4257);
+}
+.holiday-legend .special_hours::before,
+.holiday-calendar-grid .day.special_hours {
+  background: var(--surface-blue, #e3eef9);
+  border-color: var(--line-blue, #b9d2ea);
+  color: var(--tone-blue, #2a5a86);
+}
+.holiday-calendar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 16px;
+}
+.holiday-calendar-month {
+  padding: 12px;
+  border: 1px solid var(--border, #eeeae0);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+.holiday-calendar-month h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  text-transform: capitalize;
+  color: var(--ink, #2b2d27);
+}
+.holiday-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.holiday-calendar-grid .weekday {
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted, #5f635c);
+  padding-bottom: 2px;
+}
+.holiday-calendar-grid .day {
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink, #2b2d27);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.holiday-calendar-grid .day:hover {
+  border-color: var(--border, #d9d5c9);
+}
+.holiday-calendar-grid .day.pending,
+.holiday-calendar-grid .day.open,
+.holiday-calendar-grid .day.closed,
+.holiday-calendar-grid .day.special_hours {
+  font-weight: 700;
+}
+.holiday-calendar-grid .day.today {
+  outline: 2px solid var(--line-blue, #7fb8a6);
+  outline-offset: -2px;
+}
+.holiday-bulk-list {
+  display: grid;
+  gap: 6px;
+  max-height: 50vh;
+  margin: 0 0 12px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.holiday-bulk-list .checkbox {
+  align-items: flex-start;
+}
+.holiday-bulk-list small {
+  display: block;
+  font-size: 14px;
+  color: var(--muted, #5f635c);
+}
+@media (max-width: 640px) {
+  .holiday-calendar-grid .day {
+    min-height: 40px;
+    font-size: 14px;
+  }
+}
+/* Holidays (2.14): the four filters wrap on narrow screens instead of
+   scrolling the page sideways. */
+.holiday-filters {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.holiday-filters button {
+  flex: 1 1 auto;
 }

@@ -9,7 +9,28 @@ export const dayNames = [
 ];
 export const shortDays = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 export { MODEL_LABELS as modelNames } from "../domain/rotation";
-import { restDays } from "../domain/rotation";
+import { MODEL_LABELS, restDays } from "../domain/rotation";
+import type { Week, WeekRestInfo } from "../domain/types";
+/**
+ * How the regime of a week is called. In a schedule composed from the need of
+ * each day (2.15) the days a week are a ceiling, so no "5×2" is promised.
+ */
+export const regimeLabel = (
+  week: Pick<Week, "model"> & {
+    restRhythm?: Pick<WeekRestInfo, "composed" | "workDays">;
+  },
+): string =>
+  week.restRhythm?.composed
+    ? `Até ${week.restRhythm.workDays} ${week.restRhythm.workDays === 1 ? "dia" : "dias"} de trabalho por pessoa`
+    : `Modelo ${MODEL_LABELS[week.model]}`;
+export const regimeShortLabel = (
+  week: Pick<Week, "model"> & {
+    restRhythm?: Pick<WeekRestInfo, "composed" | "workDays">;
+  },
+): string =>
+  week.restRhythm?.composed
+    ? `Até ${week.restRhythm.workDays} ${week.restRhythm.workDays === 1 ? "dia" : "dias"}`
+    : MODEL_LABELS[week.model];
 export const restLabel = (assignment: number | undefined) =>
   assignment === undefined
     ? "—"
@@ -50,3 +71,11 @@ export const restingOnly = (day: {
   off: readonly string[];
   unavailable: readonly string[];
 }) => day.off.filter((id) => !day.unavailable.includes(id));
+
+/**
+ * How a person is called in a sentence: the first name, and both words when
+ * the second is a number ("Pessoa 2", "Folguista 1") and the first alone would
+ * point to anybody.
+ */
+export const firstName = (name: string): string =>
+  /^\S+\s+\d+/.exec(name.trim())?.[0] ?? name.trim().split(/\s+/)[0];

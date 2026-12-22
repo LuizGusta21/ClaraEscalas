@@ -13,8 +13,10 @@ import {
   useState,
 } from "react";
 import {
+  ArrowLeft,
   ArrowLeftRight,
   Bell,
+  CalendarCog,
   ChartNoAxesCombined,
   CalendarDays,
   Check,
@@ -30,7 +32,6 @@ import {
   PanelLeftClose,
   Settings2,
   ShieldCheck,
-  SlidersHorizontal,
   Users,
   UsersRound,
   ChevronDown,
@@ -47,6 +48,7 @@ import {
   undoLast,
   updateSettings,
 } from "./domain";
+import { isCoverageIssue } from "./domain/dayTurns";
 import {
   activeWorkspaceId,
   backWorkspaceId,
@@ -69,16 +71,18 @@ import {
 import { fmt } from "./components/format";
 import WeekView from "./features/WeekView";
 import type { QuickEditTarget } from "./features/QuickEditDialog";
+import type { EditorPart, ScheduleProposal } from "./features/schedule/answers";
 import type { QuestionnaireExtras } from "./features/suggestions/ProfileQuestionnaire";
 import ReportNavigation from "./features/report/ReportNavigation";
 import AppUpdateNotice from "./components/AppUpdateNotice";
 import { useInstallPromptCapture } from "./components/installation";
+import { APP_VERSION } from "./version";
 
 const CycleView = lazy(() => import("./features/CycleView"));
-const ModelsView = lazy(() => import("./features/ModelsView"));
 const HolidaysView = lazy(() => import("./features/HolidaysView"));
 const HistoryView = lazy(() => import("./features/HistoryView"));
 const SettingsView = lazy(() => import("./features/SettingsView"));
+const ScheduleEditor = lazy(() => import("./features/schedule/ScheduleEditor"));
 const OnboardingWizard = lazy(
   () => import("./features/onboarding/OnboardingWizard"),
 );
@@ -106,6 +110,13 @@ const loadQuickEditDialog = () => import("./features/QuickEditDialog");
 const AdjustmentDialog = lazy(loadAdjustmentDialog);
 const QuickEditDialog = lazy(loadQuickEditDialog);
 const HolidayDialog = lazy(() => import("./features/HolidayDialog"));
+const LawAdaptationDialog = lazy(
+  () => import("./features/law/LawAdaptationDialog"),
+);
+const DayMapDialog = lazy(() => import("./features/DayMapDialog"));
+const PersonRoutineDialog = lazy(
+  () => import("./features/team/PersonRoutineDialog"),
+);
 function prefetchWhenIdle(): () => void {
   const load = () => {
     void loadQuickEditDialog();
@@ -120,31 +131,73 @@ function prefetchWhenIdle(): () => void {
   return () => window.clearTimeout(id);
 }
 
-const navigation = [
-  { id: "semana", label: "Semana", icon: CalendarDays },
-  { id: "sugestoes", label: "Sugestões", icon: Lightbulb },
-  { id: "planejamento", label: "Planejar equipe", icon: Compass },
-  { id: "ciclo", label: "Agenda e ciclo", icon: LayoutGrid },
-  { id: "modelos", label: "Modelos de escala", icon: SlidersHorizontal },
-  { id: "ajustes", label: "Ajustes e histórico", icon: ArrowLeftRight },
-  { id: "feriados", label: "Feriados", icon: Coffee },
-  { id: "equipe", label: "Equipe e preferências", icon: Users },
+// The menu follows the manager's tasks (CLARA 2.14): run the week, decide,
+// set up. Each setting has one home; hours, need, people and rules are all in
+// "Montar escala" (2.15), beside the schedule they give.
+const navigationGroups = [
+  {
+    label: "Escala",
+    items: [
+      { id: "semana", label: "Semana", icon: CalendarDays },
+      { id: "ciclo", label: "Agenda e ciclo", icon: LayoutGrid },
+      { id: "ajustes", label: "Ajustes e histórico", icon: ArrowLeftRight },
+      { id: "relatorio", label: "Relatório da equipe", icon: FileImage },
+    ],
+  },
+  {
+    label: "Análise",
+    items: [
+      { id: "sugestoes", label: "Sugestões", icon: Lightbulb },
+      { id: "planejamento", label: "Planejar equipe", icon: Compass },
+      { id: "gestao", label: "Análise gerencial", icon: ChartNoAxesCombined },
+    ],
+  },
+  {
+    label: "Configurar",
+    items: [
+      { id: "escala", label: "Montar escala", icon: CalendarCog },
+      { id: "equipe", label: "Equipe e preferências", icon: Users },
+      { id: "feriados", label: "Feriados", icon: Coffee },
+    ],
+  },
 ];
-const reportNavigation = [
-  { id: "gestao", label: "Análise gerencial", icon: ChartNoAxesCombined },
-  { id: "relatorio", label: "Relatório da equipe", icon: FileImage },
-];
+const navigation = navigationGroups.flatMap((group) => group.items);
 // Only with two or more teams (2.10): all teams side by side.
 const overviewNavigation = {
   id: "geral",
   label: "Visão geral das equipes",
   icon: UsersRound,
 };
-const validPages = [
-  ...navigation,
-  ...reportNavigation,
-  overviewNavigation,
-].map((n) => n.id);
+const validPages = [...navigation, overviewNavigation].map((n) => n.id);
+/**
+ * Old or shortcut addresses: #modelos and #regras open Montar escala, where
+ * those answers live now (2.15), and #custos a tab of Equipe e preferências.
+ */
+const PAGE_ALIASES: Record<string, { page: string; tab?: string }> = {
+  modelos: { page: "escala" },
+  regras: { page: "escala" },
+  custos: { page: "equipe", tab: "costs" },
+};
+/** Pages where the manager changes settings, opened from other pages. */
+const SETTINGS_PAGES = ["escala", "equipe", "feriados"];
+/** Pages with a draft that leaving would lose, and how the warning names it. */
+const DRAFT_PAGES: Record<string, string> = {
+  planejamento: "Seu planejamento ainda não foi salvo",
+  escala: "A escala nova ainda não foi salva",
+};
+/** How the way back reads ("Voltar para a análise gerencial"). */
+const RETURN_LABELS: Record<string, string> = {
+  semana: "a semana",
+  ciclo: "a agenda",
+  ajustes: "os ajustes",
+  relatorio: "o relatório da equipe",
+  sugestoes: "as sugestões",
+  planejamento: "o planejamento",
+  gestao: "a análise gerencial",
+  geral: "a visão geral",
+};
+const routeOf = (hash: string): { page: string; tab?: string } | null =>
+  PAGE_ALIASES[hash] ?? (validPages.includes(hash) ? { page: hash } : null);
 const experienceLabels: Record<ExperienceLevel, string> = {
   essential: "Essencial",
   guided: "Guiado",
@@ -161,6 +214,7 @@ type Modal =
   | "profile"
   | "experience"
   | "capacity"
+  | "law"
   | null;
 /** UI-only flags of this browser (never part of the saved data or backups). */
 const flag = {
@@ -196,10 +250,8 @@ function AppContent() {
   const [loaded, setLoaded] = useState(false);
   const [settingUp, setSettingUp] = useState(false);
   const [monday, setMonday] = useState(() => mondayOf(todayCivil()));
-  const [page, setPage] = useState(() =>
-    validPages.includes(location.hash.slice(1))
-      ? location.hash.slice(1)
-      : "semana",
+  const [page, setPage] = useState(
+    () => routeOf(location.hash.slice(1))?.page ?? "semana",
   );
   const [sidebar, setSidebar] = useState(false);
   const [showAllTools, setShowAllTools] = useState(false);
@@ -212,18 +264,35 @@ function AppContent() {
   );
   const [holiday, setHoliday] = useState<Holiday | null>(null);
   const [quickEdit, setQuickEdit] = useState<QuickEditTarget | null>(null);
+  // CLARA 2.12: one person's usual hours, and one day hour by hour.
+  const [routineFor, setRoutineFor] = useState<string | null>(null);
+  const [dayMapAt, setDayMapAt] = useState<{
+    monday: string;
+    date: string;
+  } | null>(null);
   const [initialSwap, setInitialSwap] = useState<SwapInput | undefined>();
   const [initialAbsence, setInitialAbsence] = useState<
     Pick<AbsenceInput, "employeeId" | "start" | "end"> | undefined
   >();
-  const [settingsTab, setSettingsTab] = useState<string | undefined>();
+  const [settingsTab, setSettingsTab] = useState<string | undefined>(
+    () => routeOf(location.hash.slice(1))?.tab,
+  );
+  // Where Montar escala opens: a part of it, or a way out chosen elsewhere.
+  const [scheduleAt, setScheduleAt] = useState<{
+    focus?: EditorPart;
+    apply?: ScheduleProposal;
+    /** Grows at every link followed, even with the page already open. */
+    visit: number;
+  }>({ visit: 0 });
+  // The page a settings link was followed from, for the way back (2.14).
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [undoReason, setUndoReason] = useState("");
   // A chosen adjustment to undo (from a person or day); none = the last one.
   const [undoTarget, setUndoTarget] = useState<string | undefined>();
   const [toast, setToast] = useState("");
   const [saving, setSaving] = useState(false);
-  const [planningDirty, setPlanningDirty] = useState(false);
+  const [draftDirty, setDraftDirty] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<string | null>(
     null,
   );
@@ -277,12 +346,24 @@ function AppContent() {
     return () => clearTimeout(id);
   }, [toast]);
   useEffect(() => {
+    // An old address (#modelos) opens its new place and shows that address.
+    const hash = location.hash.slice(1);
+    if (PAGE_ALIASES[hash])
+      history.replaceState(null, "", `#${PAGE_ALIASES[hash].page}`);
+  }, []);
+  useEffect(() => {
     const sync = () => {
       const hashPage = location.hash.slice(1);
-      if (hashPage && !validPages.includes(hashPage)) return;
-      const next = hashPage || "semana";
-      if (page === "planejamento" && planningDirty && next !== page) {
-        history.replaceState(null, "", "#planejamento");
+      const route = hashPage ? routeOf(hashPage) : null;
+      if (hashPage && !route) return;
+      const next = route?.page ?? "semana";
+      if (route?.tab) setSettingsTab(route.tab);
+      else if (page === "equipe" && next !== page) setSettingsTab(undefined);
+      if (hashPage !== next) history.replaceState(null, "", `#${next}`);
+      if (page === "escala" && next !== page && !draftDirty)
+        setScheduleAt({ visit: 0 });
+      if (DRAFT_PAGES[page] && draftDirty && next !== page) {
+        history.replaceState(null, "", `#${page}`);
         setPendingNavigation(next);
       } else setPage(next);
     };
@@ -295,30 +376,53 @@ function AppContent() {
       window.removeEventListener("online", network);
       window.removeEventListener("offline", network);
     };
-  }, [page, planningDirty]);
+  }, [page, draftDirty]);
   useEffect(() => {
-    if (!planningDirty) return;
+    if (!draftDirty) return;
     const protectDraft = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", protectDraft);
     return () => window.removeEventListener("beforeunload", protectDraft);
-  }, [planningDirty]);
+  }, [draftDirty]);
   const week = useMemo(
     () => (data ? getWeek(data, monday) : null),
     [data, monday],
   );
   const ready = loaded && !settingUp && Boolean(data);
   useEffect(() => (ready ? prefetchWhenIdle() : undefined), [ready]);
-  function navigate(next: string) {
-    if (page === "planejamento" && planningDirty && next !== page) {
+  /**
+   * Links inside a page. A link to a settings page (Montar escala, Equipe e
+   * preferências, Feriados) remembers where it came from, so the way back is
+   * one tap.
+   * The tab a link chose lasts while the page is open: leaving it, or coming
+   * from the menu, opens Equipe e preferências on its first tab again.
+   */
+  function navigate(target: string, fromMenu = false) {
+    const alias = PAGE_ALIASES[target];
+    const next = alias?.page ?? target;
+    if (alias) setSettingsTab(alias.tab);
+    else if (fromMenu && next !== page) setSettingsTab(undefined);
+    if (fromMenu || !SETTINGS_PAGES.includes(next)) setReturnTo(null);
+    else if (!SETTINGS_PAGES.includes(page) && next !== page) setReturnTo(page);
+    if (DRAFT_PAGES[page] && draftDirty && next !== page) {
       setPendingNavigation(next);
       return;
     }
     navigateNow(next);
   }
+  /** Montar escala at the part that answers what the other page showed. */
+  function openSchedule(focus?: EditorPart, apply?: ScheduleProposal) {
+    setModal(null);
+    setScheduleAt(({ visit }) => ({ focus, apply, visit: visit + 1 }));
+    navigate("escala");
+  }
+  /** The menu, the bottom bar and the top bar: no way back to offer. */
+  const navigateFromMenu = (next: string) => navigate(next, true);
   function navigateNow(next: string) {
+    if (page === "equipe" && next !== page) setSettingsTab(undefined);
+    if (page === "escala" && next !== page) setScheduleAt({ visit: 0 });
     setPage(next);
     setHash(next);
     setSidebar(false);
@@ -415,8 +519,12 @@ function AppContent() {
   }
   /** Each team is its own saved workspace; the page restarts on the chosen one. */
   function openTeam(id: string, back?: string) {
-    if (planningDirty) {
-      notify("Salve ou descarte o planejamento antes de trocar de equipe.");
+    if (draftDirty) {
+      notify(
+        page === "escala"
+          ? "Salve ou desfaça as mudanças da escala antes de trocar de equipe."
+          : "Salve ou descarte o planejamento antes de trocar de equipe.",
+      );
       return;
     }
     try {
@@ -432,9 +540,15 @@ function AppContent() {
       /* the reload is the whole job */
     }
   }
-  function addTeam() {
+  async function addTeam() {
     try {
       sessionStorage.setItem("clara.team.hint", data?.settings.companyName ?? "");
+      if (data) {
+        const { rememberTeam } = await import(
+          "./features/onboarding/teamStarter"
+        );
+        rememberTeam(data);
+      }
     } catch {
       /* the name just starts empty */
     }
@@ -541,9 +655,12 @@ function AppContent() {
       undoError = (e as Error).message;
     }
   }
-  const active = [...navigation, ...reportNavigation, overviewNavigation].find(
-    (n) => n.id === page,
-  );
+  const active = [...navigation, overviewNavigation].find((n) => n.id === page);
+  // The way back after following a settings link from another page.
+  const backTo =
+    returnTo && SETTINGS_PAGES.includes(page) && returnTo !== page
+      ? returnTo
+      : null;
   const experienceLevel = data.settings.experienceLevel ?? "complete";
   // First steps: only for a workspace set up in the last few weeks, until
   // hidden or done. Demonstrations never show them.
@@ -559,14 +676,14 @@ function AppContent() {
     showAllTools ||
     experienceLevel === "complete" ||
     id === page ||
-    ["semana", "sugestoes", "equipe", "relatorio"].includes(id) ||
+    ["semana", "sugestoes", "escala", "equipe", "relatorio"].includes(id) ||
     (experienceLevel === "guided" && id !== "gestao");
   const mobileShortcuts =
     experienceLevel === "essential"
       ? [
           { id: "semana", label: "Semana", icon: CalendarDays },
           { id: "relatorio", label: "Enviar", icon: FileImage },
-          { id: "equipe", label: "Equipe", icon: Users },
+          { id: "escala", label: "Escala", icon: CalendarCog },
         ]
       : [
           { id: "semana", label: "Semana", icon: CalendarDays },
@@ -607,55 +724,75 @@ function AppContent() {
             <Users size={18} />
           </span>
           <span>
+            <small className="unit-kind">
+              {teams.length > 1 ? "Equipe" : "Sua equipe"}
+            </small>
             <strong>{data.settings.companyName}</strong>
             <small>
               {data.employees.filter((e) => e.active).length} pessoas
             </small>
             <small className="unit-action">
-              {teams.length > 1 ? "Trocar de equipe" : "Adicionar turno"}
+              {teams.length > 1 ? "Trocar ou criar equipe" : "Criar outra equipe"}
             </small>
           </span>
           <ChevronRight size={14} />
         </button>
-        <span className="nav-label">Organizar</span>
-        <nav aria-label="Navegação principal">
-          {navigation
-            .filter((item) => visiblePage(item.id))
-            .map((item) => (
-              <button
-                key={item.id}
-                className={`nav-item ${page === item.id ? "active" : ""}`}
-                aria-current={page === item.id ? "page" : undefined}
-                onClick={() => navigate(item.id)}
+        <nav aria-label="Navegação principal" className="task-nav">
+          {navigationGroups.map((group) => {
+            const items = group.items.filter((item) => visiblePage(item.id));
+            if (!items.length) return null;
+            const labelId = `nav-group-${group.label.toLowerCase()}`;
+            return (
+              <div
+                className="nav-group"
+                role="group"
+                aria-labelledby={labelId}
+                key={group.label}
               >
-                <item.icon size={19} strokeWidth={1.7} />
-                <span>{item.label}</span>
-                {item.id === "semana" && <span className="nav-active-dot" />}
-              </button>
-            ))}
-        </nav>
-        <span className="nav-label nav-label-reports">Acompanhar</span>
-        <nav aria-label="Relatórios">
-          {reportNavigation
-            .filter((item) => visiblePage(item.id))
-            .map((item) => (
-              <button
-                key={item.id}
-                className={`nav-item ${page === item.id ? "active" : ""}`}
-                aria-current={page === item.id ? "page" : undefined}
-                onClick={() => navigate(item.id)}
-              >
-                <item.icon size={19} strokeWidth={1.7} />
-                <span>{item.label}</span>
-              </button>
-            ))}
+                <span className="nav-label" id={labelId}>
+                  {group.label}
+                </span>
+                {items.map((item) => {
+                  const essential =
+                    item.id === "sugestoes" &&
+                    week.issues.some(
+                      (issue) =>
+                        !issue.authorized &&
+                        (issue.severity === "error" ||
+                          issue.code === "coverage" ||
+                          issue.code === "turn_coverage"),
+                    );
+                  return (
+                    <button
+                      key={item.id}
+                      className={`nav-item ${page === item.id ? "active" : ""} ${essential ? "nav-essential" : ""}`}
+                      aria-current={page === item.id ? "page" : undefined}
+                      onClick={() => navigateFromMenu(item.id)}
+                    >
+                      <item.icon size={19} strokeWidth={1.7} />
+                      <span>{item.label}</span>
+                      {essential && (
+                        <span
+                          className="nav-essential-dot"
+                          aria-label="Atenção essencial"
+                        />
+                      )}
+                      {item.id === "semana" && (
+                        <span className="nav-active-dot" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
         </nav>
         {teams.length > 1 && (
           <nav aria-label="Várias equipes">
             <button
               className={`nav-item ${page === "geral" ? "active" : ""}`}
               aria-current={page === "geral" ? "page" : undefined}
-              onClick={() => navigate("geral")}
+              onClick={() => navigateFromMenu("geral")}
             >
               <overviewNavigation.icon size={19} strokeWidth={1.7} />
               <span>{overviewNavigation.label}</span>
@@ -688,7 +825,10 @@ function AppContent() {
           )}
         </div>
         <div className="sidebar-bottom">
-          <button className="local-status" onClick={() => navigate("equipe")}>
+          <button
+            className="local-status"
+            onClick={() => navigateFromMenu("equipe")}
+          >
             <HardDrive size={18} />
             <span>
               <strong>Salvo neste navegador</strong>
@@ -742,7 +882,7 @@ function AppContent() {
               <Check size={13} />
               {saving
                 ? "Salvando…"
-                : planningDirty
+                : draftDirty
                   ? "Alterações não salvas"
                   : "Tudo salvo"}
             </span>
@@ -752,7 +892,7 @@ function AppContent() {
               onClick={() => {
                 navigate("semana");
                 document
-                  .querySelector(".holiday-banner,.issue-list")
+                  .querySelector(".wk-status,.holiday-banner,.issue-list")
                   ?.scrollIntoView({ block: "center", behavior: "smooth" });
                 if (!week.issues.length)
                   notify("Nenhum ponto de atenção nesta semana.");
@@ -764,18 +904,30 @@ function AppContent() {
             <button
               className="profile"
               aria-label="Preferências do gestor"
-              onClick={() => navigate("equipe")}
+              onClick={() => navigateFromMenu("equipe")}
             >
               G
             </button>
           </div>
         </header>
         <main className="main-content" id="main-content" tabIndex={-1}>
-          <AppUpdateNotice saving={saving || planningDirty} />
+          <AppUpdateNotice saving={saving || draftDirty} />
           {offline && (
             <div className="offline-banner">
               <WifiOff size={15} /> Você está offline. As alterações continuam
               salvas neste navegador.
+            </div>
+          )}
+          {backTo && (
+            <div className="return-bar">
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => navigate(backTo)}
+              >
+                <ArrowLeft size={16} /> Voltar para {RETURN_LABELS[backTo]}
+              </button>
+              <span>O que você salvar aqui já vale lá.</span>
             </div>
           )}
           <Suspense
@@ -800,15 +952,9 @@ function AppContent() {
                 }}
                 onQuickEdit={setQuickEdit}
                 onCapacity={() => setModal("capacity")}
-                onOpenRules={() => {
-                  setSettingsTab("rules");
-                  navigate("equipe");
-                }}
+                onLaw={() => setModal("law")}
+                onSchedule={openSchedule}
                 onProfile={() => setModal("profile")}
-                onKeepLoad={() => {
-                  setSettingsTab("keep-load");
-                  navigate("equipe");
-                }}
                 firstSteps={
                   showFirstSteps
                     ? {
@@ -821,18 +967,18 @@ function AppContent() {
                             onAction: () => undefined,
                           },
                           {
-                            id: "guide",
-                            label: "Conhecer a Clara em 1 minuto",
-                            done: guideSeen,
-                            action: "Ver o guia",
-                            onAction: openGuide,
-                          },
-                          {
                             id: "profile",
                             label: "Contar como é o movimento",
                             done: Boolean(data.settings.demandProfile),
                             action: "Responder",
                             onAction: () => setModal("profile"),
+                          },
+                          {
+                            id: "guide",
+                            label: "Conhecer a Clara em 1 minuto",
+                            done: guideSeen,
+                            action: "Ver o guia",
+                            onAction: openGuide,
                           },
                           {
                             id: "send",
@@ -867,6 +1013,29 @@ function AppContent() {
                   setInitialAbsence(undefined);
                   edit("absence");
                 }}
+                onOpenReport={(date) => {
+                  setMonday(date);
+                  navigate("relatorio");
+                }}
+                onOpenHolidays={(date) => {
+                  setMonday(date);
+                  navigate("feriados");
+                }}
+                onOpenTeam={(tab) => {
+                  if (tab === "team") return openSchedule("team");
+                  setSettingsTab(tab);
+                  navigate("equipe");
+                }}
+                onSchedule={openSchedule}
+              />
+            )}
+            {page === "escala" && (
+              <ScheduleEditor
+                data={data}
+                onSave={commit}
+                {...scheduleAt}
+                onDirtyChange={setDraftDirty}
+                onPersonHours={setRoutineFor}
               />
             )}
             {page === "ciclo" && (
@@ -886,16 +1055,17 @@ function AppContent() {
                 monday={monday}
                 onSave={commit}
                 onNavigate={navigate}
-                onDirtyChange={setPlanningDirty}
+                onDirtyChange={setDraftDirty}
                 onAskSalary={askSalary}
+                onSchedule={openSchedule}
               />
             )}
-            {page === "modelos" && <ModelsView data={data} onSave={commit} />}{" "}
             {page === "feriados" && (
               <HolidaysView
                 data={data}
                 year={Number(monday.slice(0, 4))}
                 onEdit={setHoliday}
+                onSave={commit}
               />
             )}{" "}
             {page === "geral" && teams.length > 1 && (
@@ -936,6 +1106,8 @@ function AppContent() {
                   setSidebar(false);
                   window.scrollTo(0, 0);
                 }}
+                onTeams={() => setModal("teams")}
+                onSchedule={openSchedule}
                 notify={notify}
               />
             )}{" "}
@@ -954,6 +1126,7 @@ function AppContent() {
                   navigate("semana");
                 }}
                 onAskSalary={askSalary}
+                onSchedule={openSchedule}
               />
             )}
             {page === "relatorio" && (
@@ -967,7 +1140,7 @@ function AppContent() {
               />
             )}
           </Suspense>
-          {page === "semana" && data.settings.showInsights !== false && (
+          {page === "sugestoes" && data.settings.showInsights !== false && (
             <DailyInsight
               week={week}
               onNavigate={navigate}
@@ -978,7 +1151,7 @@ function AppContent() {
           <footer className="app-footer">
             <span>
               clara<span className="brand-period">.</span>{" "}
-              <span>versão 2.11</span>
+              <span>versão {APP_VERSION}</span>
             </span>
             <span>
               <HardDrive size={12} /> Dados salvos só neste navegador
@@ -991,7 +1164,7 @@ function AppContent() {
           <button
             key={item.id}
             className={page === item.id ? "active" : ""}
-            onClick={() => navigate(item.id)}
+            onClick={() => navigateFromMenu(item.id)}
           >
             <item.icon size={20} />
             {item.label}
@@ -1007,6 +1180,18 @@ function AppContent() {
             <Check size={17} />
           </span>
           {toast}
+          {backTo && (
+            <button
+              type="button"
+              className="text-button toast-back"
+              onClick={() => {
+                setToast("");
+                navigate(backTo);
+              }}
+            >
+              Voltar para {RETURN_LABELS[backTo]}
+            </button>
+          )}
           <button
             className="icon-button"
             aria-label="Fechar aviso"
@@ -1018,7 +1203,7 @@ function AppContent() {
       )}
       {pendingNavigation && (
         <Dialog
-          title="Seu planejamento ainda não foi salvo"
+          title={DRAFT_PAGES[page] ?? "Há alterações que ainda não foram salvas"}
           subtitle="Há alterações ou registros digitados nesta tela. Volte para revisar e salvar antes de sair."
           onClose={() => setPendingNavigation(null)}
         >
@@ -1028,7 +1213,7 @@ function AppContent() {
               onClick={() => {
                 const next = pendingNavigation;
                 setPendingNavigation(null);
-                setPlanningDirty(false);
+                setDraftDirty(false);
                 navigateNow(next);
               }}
             >
@@ -1088,6 +1273,46 @@ function AppContent() {
               setUndoTarget(eventId);
               setModal("undo");
             }}
+            onRoutine={(employeeId) => {
+              setQuickEdit(null);
+              setRoutineFor(employeeId);
+            }}
+            onDayMap={() => {
+              setQuickEdit(null);
+              setDayMapAt({ monday: quickEdit.monday, date: quickEdit.date });
+            }}
+          />
+        </Suspense>
+      )}
+      {modal === "law" && (
+        <Suspense fallback={null}>
+          <LawAdaptationDialog
+            data={data}
+            monday={monday}
+            onClose={close}
+            onSave={commit}
+            onCapacity={() => setModal("capacity")}
+          />
+        </Suspense>
+      )}
+      {routineFor && (
+        <Suspense fallback={null}>
+          <PersonRoutineDialog
+            data={data}
+            employeeId={routineFor}
+            onClose={() => setRoutineFor(null)}
+            onSave={commit}
+          />
+        </Suspense>
+      )}
+      {dayMapAt && (
+        <Suspense fallback={null}>
+          <DayMapDialog
+            data={data}
+            monday={dayMapAt.monday}
+            date={dayMapAt.date}
+            onClose={() => setDayMapAt(null)}
+            onSave={commit}
           />
         </Suspense>
       )}
@@ -1108,16 +1333,7 @@ function AppContent() {
                 await commit(next, message);
                 setModal(null);
               }}
-              onOpenTeam={() => {
-                setModal(null);
-                setSettingsTab("team");
-                navigate("equipe");
-              }}
-              onAdjustRules={() => {
-                setModal(null);
-                setSettingsTab("rules");
-                navigate("equipe");
-              }}
+              onSchedule={openSchedule}
             />
           </Suspense>
         </Dialog>
@@ -1262,7 +1478,7 @@ function AppContent() {
                 </button>
               )}
               {undo.issues.some(
-                (i) => i.code === "coverage" && !i.authorized,
+                (i) => isCoverageIssue(i) && !i.authorized,
               ) && (
                 <Field label="Justificativa para a cobertura após desfazer">
                   <textarea
@@ -1288,7 +1504,7 @@ function AppContent() {
                 undo.blocked ||
                 saving ||
                 (undo.issues.some(
-                  (i) => i.code === "coverage" && !i.authorized,
+                  (i) => isCoverageIssue(i) && !i.authorized,
                 ) &&
                   undoReason.trim().length < 5)
               }
@@ -1315,10 +1531,14 @@ function AppContent() {
             teams={teams}
             onClose={close}
             onOpen={(id) => openTeam(id)}
-            onAdd={addTeam}
+            onAdd={() => void addTeam()}
             onOverview={() => {
               close();
               navigate("geral");
+            }}
+            onSchedule={(part) => {
+              close();
+              openSchedule(part);
             }}
           />
         </Suspense>

@@ -18,7 +18,7 @@ for (const viewport of [
     await expect(
       page
         .getByRole("status")
-        .filter({ hasText: /Esta semana está completa|Atenção: falta gente/ }),
+        .filter({ hasText: /Semana completa|dias cobertos/ }),
     ).toBeVisible();
 
     // Feriados: one question first, the next 90 days by default.

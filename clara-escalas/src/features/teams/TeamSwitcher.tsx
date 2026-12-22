@@ -1,28 +1,42 @@
-import { Check, LayoutGrid, Plus, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  Check,
+  Clock3,
+  LayoutGrid,
+  Plus,
+  Store,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { Dialog } from "../../components/ui";
 import { MAX_TEAMS, type TeamSummary } from "../../data/db";
+import type { EditorPart } from "../schedule/answers";
 import "./teams.css";
 
-/** Who is on which turn: switch teams, or add one for another shift. */
+/** Switch teams, or clarify whether another team or an edit here is better. */
 export default function TeamSwitcher({
   teams,
   onClose,
   onOpen,
   onAdd,
   onOverview,
+  onSchedule,
 }: {
   teams: TeamSummary[];
   onClose: () => void;
   onOpen: (id: string) => void;
   onAdd: () => void;
   onOverview: () => void;
+  onSchedule?: (part: EditorPart) => void;
 }) {
   const full = teams.length >= MAX_TEAMS;
   return (
     <Dialog
       title="Suas equipes"
-      subtitle="Cada equipe tem a sua própria escala, folgas e relatório. Use uma por turno, por exemplo “Turno da manhã” e “Turno da tarde”."
+      subtitle="Cada equipe tem escala, folgas, mínimo de pessoas e relatório próprios. Mexer em uma nunca muda as outras."
       onClose={onClose}
+      wide
     >
       <ul className="team-list">
         {teams.map((team) => (
@@ -53,6 +67,85 @@ export default function TeamSwitcher({
           </li>
         ))}
       </ul>
+      <section className="team-choices" aria-label="O que você precisa?">
+        <h3>O que você precisa?</h3>
+        <div className="team-choice-grid">
+          <button
+            type="button"
+            className="team-choice"
+            disabled={full}
+            onClick={onAdd}
+          >
+            <span className="team-choice-icon" aria-hidden="true">
+              <Store size={19} />
+            </span>
+            <span>
+              <strong>Outra loja ou unidade</strong>
+              <small>
+                Cria uma escala independente, já trazendo os horários e feriados
+                desta equipe como ponto de partida.
+              </small>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="team-choice"
+            disabled={full}
+            onClick={onAdd}
+          >
+            <span className="team-choice-icon" aria-hidden="true">
+              <Building2 size={19} />
+            </span>
+            <span>
+              <strong>Setor com escala própria</strong>
+              <small>
+                Ex.: Cozinha, Caixa ou Noite — com dias, folgas e mínimo
+                próprios. A visão geral junta tudo.
+              </small>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+          {onSchedule && (
+            <>
+              <button
+                type="button"
+                className="team-choice same"
+                onClick={() => onSchedule("team")}
+              >
+                <span className="team-choice-icon" aria-hidden="true">
+                  <UserPlus size={19} />
+                </span>
+                <span>
+                  <strong>Só entrou ou saiu gente aqui</strong>
+                  <small>
+                    Continue nesta equipe: adicione ou remova pessoas direto em
+                    Montar escala.
+                  </small>
+                </span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="team-choice same"
+                onClick={() => onSchedule("hours")}
+              >
+                <span className="team-choice-icon" aria-hidden="true">
+                  <Clock3 size={19} />
+                </span>
+                <span>
+                  <strong>Turnos diferentes no mesmo dia</strong>
+                  <small>
+                    Manhã, tarde ou noite na mesma equipe: divida os turnos em
+                    Montar escala.
+                  </small>
+                </span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
+      </section>
       <div className="team-actions">
         {teams.length > 1 && (
           <button
@@ -69,13 +162,13 @@ export default function TeamSwitcher({
           onClick={onAdd}
           disabled={full}
         >
-          <Plus size={17} /> Adicionar outra equipe ou turno
+          <Plus size={17} /> Criar outra equipe
         </button>
       </div>
       <p className="team-note">
         {full
           ? `Limite de ${MAX_TEAMS} equipes neste navegador.`
-          : "Mexer na escala de uma equipe nunca muda a das outras. Cada pessoa fica em uma equipe só."}
+          : "Cada pessoa fica em uma equipe só. Ideias de nomes: Loja 2, Cozinha, Caixa, Noite."}
       </p>
     </Dialog>
   );

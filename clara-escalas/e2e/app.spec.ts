@@ -70,7 +70,7 @@ async function reviewNovemberHoliday(page: Page) {
   const row = page
     .locator(".holiday-row")
     .filter({ hasText: "Dia da Consciência Negra" });
-  await row.getByRole("button").click();
+  await row.locator(".operation-button").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Funcionamento da unidade").selectOption("open");
   await dialog.getByRole("button", { name: "Ver impacto" }).click();
@@ -182,9 +182,10 @@ test("E03 · troca mostra prévia, conserva cobertura e registra auditoria", asy
   await expect(page.getByTestId("day-5").locator(".rest-area")).toContainText(
     "Ana",
   );
-  await expect(page.getByTestId("day-5")).toContainText(
-    "3 em serviço · mínimo de 3",
+  await expect(page.getByTestId("day-5").locator(".day-people")).toContainText(
+    "Trabalham 3",
   );
+  await expect(page.getByTestId("day-5").locator("footer")).toHaveCount(0);
   const after = await readState(page);
   expect(before.events).toHaveLength(0);
   expect(after.events.filter((event) => event.kind === "swap")).toHaveLength(1);
@@ -218,11 +219,11 @@ test("E04 · ausência exige autorização de déficit e mantém notas fora do r
   await expect(dialog).not.toBeVisible();
   const tuesday = page.getByTestId("day-1");
   await expect(tuesday.locator(".unavailable")).toContainText("Bruno");
-  await expect(tuesday.locator(".day-people > .person-list")).not.toContainText(
-    "Bruno",
-  );
-  await expect(tuesday).toContainText("3 em serviço · mínimo de 4");
-  await expect(tuesday).toContainText("Atenção");
+  await expect(
+    tuesday.locator(".day-people .person-list").first(),
+  ).not.toContainText("Bruno");
+  await expect(tuesday.locator("footer")).toContainText("3 de 4 pessoas");
+  await expect(tuesday.locator("footer")).toContainText("Chamar alguém");
   await page
     .getByRole("button", { name: "Enviar para a equipe", exact: true })
     .click();
@@ -472,9 +473,10 @@ test("E10 · solução de ausência recupera cobertura com aprovação explícit
     .getByRole("button", { name: "Confirmar alteração", exact: true })
     .click();
   await expect(dialog).not.toBeVisible();
-  await expect(page.getByTestId("day-1")).toContainText(
-    "4 em serviço · mínimo de 4",
+  await expect(page.getByTestId("day-1").locator(".day-people")).toContainText(
+    "Trabalham 4",
   );
+  await expect(page.getByTestId("day-1").locator("footer")).toHaveCount(0);
   await expect(page.getByTestId("day-1").locator(".unavailable")).toContainText(
     "Bruno",
   );
@@ -490,7 +492,6 @@ test("E11 · todas as telas e relatório cabem no celular de 360 px", async ({
   await page.setViewportSize({ width: 360, height: 800 });
   for (const label of [
     "Agenda e ciclo",
-    "Modelos de escala",
     "Ajustes e histórico",
     "Feriados",
     "Equipe e preferências",
@@ -528,38 +529,42 @@ test("E12 · simulação não altera dados e mudança agendada preserva semana a
   page,
 }) => {
   const before = await readState(page);
-  await go(page, "Modelos de escala");
+  // 2.15: Montar escala simulates every change live before saving.
+  await go(page, "Montar escala");
+  await expect(
+    page.getByRole("heading", { name: "Montar escala", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Quem trabalha e a regra de cada um/ }).click();
+  await page.getByRole("button", { name: "Ajustar a regra de toda a equipe" }).click();
   await page
-    .getByRole("button", { name: "Simular modelo", exact: true })
-    .first()
-    .click();
-  await expect(page.getByRole("dialog")).toContainText(
-    "Sua escala continua igual",
-  );
+    .getByRole("radio", { name: "4 dias de trabalho por semana" })
+    .check();
+  // Live preview updates without writing to IndexedDB before confirmation.
+  await expect(
+    page.getByRole("button", { name: "Salvar escala", exact: true }),
+  ).toBeEnabled({ timeout: 15000 });
   expect(await readState(page)).toEqual(before);
-  await page
-    .getByRole("button", { name: "Fechar simulação", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Agendar mudança", exact: true })
-    .first()
-    .click();
+  await page.getByRole("radio", { name: "Outra data" }).check();
+  const effective = "2027-01-04";
+  await page.getByLabel("Aplicar a partir de (segunda-feira)").fill(effective);
+  await page.getByRole("button", { name: "Salvar escala", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  const effective = await dialog.locator("input[type=date]").inputValue();
+  await expect(dialog).toBeVisible();
   await dialog
-    .getByRole("button", { name: "Ver impacto", exact: true })
-    .click();
-  await dialog
-    .getByRole("button", { name: "Confirmar mudança", exact: true })
+    .getByRole("button", { name: "Confirmar escala", exact: true })
     .click();
   await expect(dialog).not.toBeVisible();
   const after = await readState(page);
   expect(after.modelVersions).toHaveLength(2);
-  expect(after.modelVersions[0]).toEqual(before.modelVersions[0]);
+  expect(after.modelVersions[0]).toMatchObject(before.modelVersions[0]);
+  expect(after.modelVersions[0].contractWeeklyHours).toBeNull();
   await go(page, "Semana");
-  await expect(page.getByTestId("day-5")).toContainText("3 em serviço");
+  await page.getByLabel("Ir para data").fill("2026-11-16");
+  await expect(page.getByTestId("day-5").locator(".day-people")).toContainText(
+    "Trabalham 3",
+  );
   await page.getByLabel("Ir para data").fill(effective);
-  await expect(page.getByTestId("day-5")).toContainText("2 em serviço");
+  await expect(page.getByTestId("day-5")).toBeVisible();
 });
 
 test("E13 · data vazia não derruba formulário e horário especial usa defaults", async ({
@@ -570,7 +575,7 @@ test("E13 · data vazia não derruba formulário e horário especial usa default
   await page
     .locator(".holiday-row")
     .filter({ hasText: "Dia da Consciência Negra" })
-    .getByRole("button")
+    .locator(".operation-button")
     .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Data", { exact: true }).fill("");

@@ -1,9 +1,9 @@
 import { addDays, mondayOf, todayCivil } from "./dates";
-import type { RestAvoid } from "./restPlan";
+import { slotRestDays, type RestAvoid } from "./restPlan";
 import { engineIndex, getHolidays, getWeek } from "./engine";
 import type { EngineIndex } from "./engine";
 import { liquidMinutes } from "./hours";
-import { costSettings } from "./overtime";
+import { costSettings, isOfficialHoliday } from "./overtime";
 import { earliestRuleChangeDate } from "./mutations";
 import {
   dayShiftsOf,
@@ -13,6 +13,7 @@ import {
   modelForWeek,
   rotationSequence,
   shiftForWeekday,
+  weeklyLimitFor,
 } from "./rotation";
 import { sundayRuleWeeks } from "./sundayRules";
 import {
@@ -24,7 +25,13 @@ import {
 } from "./demandProfile";
 import { ANALYSIS_WEEKS, rotationAsPlan } from "./fitPlan";
 import type { FitInput, FitPerson, RebalanceResult } from "./profileFit";
-import type { AppData, RuleChange, Week } from "./types";
+import type {
+  AppData,
+  ModelVersion,
+  RestPlan,
+  RuleChange,
+  Week,
+} from "./types";
 
 /**
  * Bridges between saved data and the movement profile: builds the small input
@@ -100,7 +107,56 @@ export function restAvoidAt(
   return avoid;
 }
 
-/** Holidays of the years a period touches: closed, open and their eves. */
+type RuleRest = Pick<
+  ModelVersion,
+  "mode" | "weeklyPattern" | "restPlan" | "startingPositions"
+>;
+
+/** The rest plan of a rule; rotations 01/02 read as the equivalent weekly plan. */
+export function rulePlanOf(version: RuleRest): RestPlan {
+  const count = Object.keys(version.startingPositions).length;
+  return isWeeklyModel(version.mode)
+    ? effectivePlan(version)!
+    : rotationAsPlan(rotationSequence(version.mode, count));
+}
+
+/**
+ * Open-day rest days of each position today, in a fixed or hybrid rule (the
+ * rotating rhythm moves everyone anyway): what a reorganization keeps.
+ */
+export function currentRestDays(version: RuleRest): number[][] | null {
+  const plan = effectivePlan(version);
+  return plan && plan.rhythm !== "rotating" ? slotRestDays(plan) : null;
+}
+
+/**
+ * restAvoidAt plus today's rest days (CLARA 2.14): a rule rebuilt from the
+ * coverage advice moves only the rests a minimum needs.
+ */
+export function reorganizeAvoidAt(
+  data: AppData,
+  monday: string,
+  version: RuleRest,
+): (RestAvoid | undefined)[] {
+  const avoid = restAvoidAt(data, monday, version.startingPositions);
+  const keep = currentRestDays(version);
+  if (!keep) return avoid;
+  return avoid.map((row, position) =>
+    keep[position]?.length
+      ? {
+          unavailableDays: row?.unavailableDays ?? [],
+          preferredOffDays: row?.preferredOffDays ?? [],
+          keepRestDays: keep[position],
+        }
+      : row,
+  );
+}
+
+/**
+ * Holidays of the years a period touches: the dates the business closes,
+ * the official holidays it opens (overtime there uses the holiday premium; a
+ * ponto facultativo or a company date is a normal day for pay) and the eves.
+ */
 export function holidayDays(
   data: AppData,
   first: string,
@@ -119,7 +175,10 @@ export function holidayDays(
       .filter((holiday) => holiday.operation === "closed")
       .map((holiday) => holiday.date),
     open: holidays
-      .filter((holiday) => holiday.operation !== "closed")
+      .filter(
+        (holiday) =>
+          holiday.operation !== "closed" && isOfficialHoliday(holiday),
+      )
       .map((holiday) => holiday.date),
     eves: holidayEveDates(holidays),
   };
@@ -150,7 +209,7 @@ export function fitInputFor(
       [...row.preferredOffDays],
     ]),
   );
-  const contract = data.settings.contractWeeklyHours;
+  const contract = weeklyLimitFor(data, version);
   const people: FitPerson[] = Array.from({ length: count }, () => ({
     id: "",
     name: "",
@@ -158,7 +217,7 @@ export function fitInputFor(
     preferred: [],
   }));
   for (const employee of team) {
-    const hours = employee.maxWeeklyHours ?? contract;
+    const hours = weeklyLimitFor(data, version, employee.id);
     people[version.startingPositions[employee.id]] = {
       id: employee.id,
       name: employee.name,
@@ -196,6 +255,10 @@ export function fitInputFor(
     closedDates: holidays.closed,
     holidayDates: holidays.open,
     eveDates: [...holidays.eves],
+    ...(version.brief ? { composed: true } : {}),
+    ...(data.settings.laborAgreement?.sixDays
+      ? { sixDaysAgreement: true }
+      : {}),
   };
 }
 
@@ -233,16 +296,27 @@ export function weekNeeds(
   profile: DemandProfile,
   eves: ReadonlySet<string>,
 ): DayNeed[] {
+  const composed = Boolean(week.restRhythm?.composed);
   return week.days
     .filter((day) => !day.closed)
     .map((day) => {
-      const kind = dayKind(profile, day.date, eves.has(day.date));
+      const eve = eves.has(day.date);
+      const kind = dayKind(profile, day.date, eve);
+      const dayOfMonth = Number(day.date.slice(8, 10));
+      const monthPart = dayOfMonth <= 10 ? 0 : dayOfMonth <= 20 ? 1 : 2;
+      const month = Number(day.date.slice(5, 7)) - 1;
+      const seasonal =
+        profile.monthParts[monthPart] +
+        profile.months[month] +
+        (eve && profile.holidayEves ? 1 : 0);
       return {
         date: day.date,
         weekday: day.weekday,
         label: day.label,
         kind,
-        need: peopleFor(profile, kind),
+        need: composed
+          ? Math.max(1, day.minimum + Math.max(-1, Math.min(2, seasonal)))
+          : peopleFor(profile, kind),
         working: day.working.length,
         minimum: day.minimum,
       };

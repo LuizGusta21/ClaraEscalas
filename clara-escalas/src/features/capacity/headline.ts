@@ -46,7 +46,7 @@ export function capacityHeadline(diagnosis: CapacityDiagnosis): {
       tone: "bad",
       title:
         "Com estes dias de trabalho e este jeito de folgar, falta gente em algum dia, mesmo contratando",
-      detail: `Os mínimos pedem ${diagnosis.requiredPersonDays} dias de trabalho por semana; nem uma equipe de ${diagnosis.noPlanWithin} pessoas cumpre todos os dias com ${diagnosis.workDays} ${diagnosis.workDays === 1 ? "dia" : "dias"} de trabalho por pessoa e esse jeito de folgar. Mude os dias de trabalho ou o jeito de folgar em Equipe → Horários e regras. ${covered} de ${open.length} dias abertos ficam cobertos.`,
+      detail: `Os mínimos pedem ${diagnosis.requiredPersonDays} dias de trabalho por semana; nem uma equipe de ${diagnosis.noPlanWithin} pessoas cumpre todos os dias com ${diagnosis.workDays} ${diagnosis.workDays === 1 ? "dia" : "dias"} de trabalho por pessoa e esse jeito de folgar. Mude os dias de trabalho ou o jeito de folgar em Montar escala. ${covered} de ${open.length} dias abertos ficam cobertos.`,
     };
   if (diagnosis.extraPeople > 0)
     return {

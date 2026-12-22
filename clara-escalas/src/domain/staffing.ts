@@ -298,8 +298,18 @@ function candidatesFor(input: StaffingInput, need: number[]): Candidate[] {
   );
   for (let start = 0; start < WEEK; start++)
     for (let net = pause ? 2 : 1; net <= largest; net++) {
+      const mid = Math.floor(net / 2);
+      const clt =
+        pause && net >= 4
+          ? [Math.min(net - 2, 12), mid, Math.max(2, net - 12)].filter(
+              (pos) =>
+                pos >= 2 && pos <= net - 2 && pos <= 12 && net - pos <= 12,
+            )
+          : [];
       const positions: (number | null)[] = pause
-        ? [...new Set([net - 1, Math.floor(net / 2), 1])]
+        ? [...new Set([...clt, mid, net - 1, 1])].filter(
+            (pos) => pos >= 1 && pos <= net - 1,
+          )
         : [null];
       for (const before of positions) {
         const end = start + net + pause;
@@ -522,31 +532,84 @@ export function planStaffing(input: StaffingInput): StaffingResult {
         input.weeklyHoursPerPerson * 2,
       );
       const pause = input.breakMinutes / SLOT;
-      for (
-        let step = net + pause;
-        step >= Math.max(1, Math.floor(net / 2));
-        step--
-      ) {
-        const duties: Candidate[] = [];
-        for (let start = 0; start < WEEK; start += step) {
-          const candidate = candidates.find(
-            (item) =>
-              item.start === start &&
-              item.net === net &&
-              item.pause === (pause ? start + net - 1 : null),
-          );
-          if (candidate)
-            for (let post = 0; post < need[0]; post++) duties.push(candidate);
-        }
-        const covered = Array<number>(WEEK).fill(0);
-        for (const duty of duties)
-          for (const slot of duty.slots) covered[slot]++;
+      // Paired CLT art. 71 compliant pattern: alternating breaks within <= 6h
+      // continuous work cover each other without pushing breaks to the very end.
+      if (pause > 0 && net >= 2 * pause) {
+        const b1 = Math.min(12, net - pause);
+        const b2 = Math.min(12, net - b1);
         if (
-          duties.length &&
-          covered.every((value, slot) => value >= need[slot])
-        )
-          alternatives.push(duties);
+          b1 >= 1 &&
+          b1 <= net - 1 &&
+          b2 >= pause &&
+          b2 <= net - 1 &&
+          b1 + b2 <= net &&
+          net - b1 <= 12 &&
+          net - b2 <= 12
+        ) {
+          const pairStep = b1 + net + pause;
+          const duties: Candidate[] = [];
+          for (let start = 0; start < WEEK; start += pairStep) {
+            const first = candidates.find(
+              (item) =>
+                item.start === start &&
+                item.net === net &&
+                item.pause === start + b1,
+            );
+            if (first)
+              for (let post = 0; post < need[0]; post++) duties.push(first);
+            if (start + b1 < WEEK) {
+              const secondStart = mod(start + b1);
+              const second = candidates.find(
+                (item) =>
+                  item.start === secondStart &&
+                  item.net === net &&
+                  item.pause === secondStart + b2,
+              );
+              if (second)
+                for (let post = 0; post < need[0]; post++) duties.push(second);
+            }
+          }
+          const covered = Array<number>(WEEK).fill(0);
+          for (const duty of duties)
+            for (const slot of duty.slots) covered[slot]++;
+          if (
+            duties.length &&
+            covered.every((value, slot) => value >= need[slot])
+          )
+            alternatives.push(duties);
+        }
       }
+      const preferredPause = pause
+        ? Math.min(net - 1, Math.max(Math.floor(net / 2), Math.min(12, net - 2)))
+        : null;
+      for (const offset of pause
+        ? [...new Set([preferredPause!, Math.floor(net / 2), net - 1])]
+        : [null])
+        for (
+          let step = net + pause;
+          step >= Math.max(1, Math.floor(net / 2));
+          step--
+        ) {
+          const duties: Candidate[] = [];
+          for (let start = 0; start < WEEK; start += step) {
+            const candidate = candidates.find(
+              (item) =>
+                item.start === start &&
+                item.net === net &&
+                item.pause === (offset === null ? null : start + offset),
+            );
+            if (candidate)
+              for (let post = 0; post < need[0]; post++) duties.push(candidate);
+          }
+          const covered = Array<number>(WEEK).fill(0);
+          for (const duty of duties)
+            for (const slot of duty.slots) covered[slot]++;
+          if (
+            duties.length &&
+            covered.every((value, slot) => value >= need[slot])
+          )
+            alternatives.push(duties);
+        }
     }
     for (const overhead of [1000, 40, 10, 4, 1]) {
       const duties = coverDemand(
@@ -558,6 +621,21 @@ export function planStaffing(input: StaffingInput): StaffingResult {
       );
       if (duties) alternatives.push(duties);
     }
+    const badBreaksOf = (rows: readonly Candidate[]) =>
+      rows.filter((duty) => {
+        if (duty.pause === null) return false;
+        const before = duty.pause - duty.start;
+        const after = duty.net - before;
+        return before > 12 || after > 12 || before < 2 || after < 2;
+      }).length;
+    const shiftBadBreaks = (rows: readonly StaffingShift[]) =>
+      rows.filter((row) => {
+        if (row.breakStartMinute === null || row.breakEndMinute === null)
+          return false;
+        const before = row.breakStartMinute - row.startMinute;
+        const after = row.endMinute - row.breakEndMinute;
+        return before > 360 || after > 360 || before < 60 || after < 60;
+      }).length;
     alternatives.sort((a, b) => {
       const size = (rows: Candidate[]) =>
         Math.max(
@@ -569,12 +647,14 @@ export function planStaffing(input: StaffingInput): StaffingResult {
         );
       return (
         size(a) - size(b) ||
+        badBreaksOf(a) - badBreaksOf(b) ||
         a.reduce((sum, duty) => sum + duty.net, 0) -
           b.reduce((sum, duty) => sum + duty.net, 0)
       );
     });
     for (const duties of alternatives) {
       const netSlots = duties.reduce((sum, duty) => sum + duty.net, 0);
+      const candBad = badBreaksOf(duties);
       const start = Math.max(
         lowerBound,
         ceil(netSlots / (input.weeklyHoursPerPerson * 2)),
@@ -583,6 +663,7 @@ export function planStaffing(input: StaffingInput): StaffingResult {
       const previous = best
         ? new Set(best.map((row) => row.person)).size
         : MAX_PEOPLE + 1;
+      const previousBad = best ? shiftBadBreaks(best) : Infinity;
       const previousMinutes =
         best?.reduce(
           (sum, row) =>
@@ -594,7 +675,12 @@ export function planStaffing(input: StaffingInput): StaffingResult {
         people <= previous && people <= MAX_PEOPLE;
         people++
       ) {
-        if (people === previous && netSlots * SLOT >= previousMinutes) break;
+        if (
+          people === previous &&
+          (candBad > previousBad ||
+            (candBad === previousBad && netSlots * SLOT >= previousMinutes))
+        )
+          break;
         attempts++;
         const assignment = assignDuties(input, duties, people, 50000);
         if (
@@ -605,7 +691,11 @@ export function planStaffing(input: StaffingInput): StaffingResult {
           break;
         }
       }
-      if (best && new Set(best.map((row) => row.person)).size === lowerBound)
+      if (
+        best &&
+        new Set(best.map((row) => row.person)).size === lowerBound &&
+        shiftBadBreaks(best) === 0
+      )
         break;
     }
   }

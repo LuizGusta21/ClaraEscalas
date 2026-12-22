@@ -5,12 +5,12 @@ import { addDays } from "../domain/dates";
 import { getWeek, getLiveWeek, compensationUnsafe } from "../domain/engine";
 import {
   changeModel,
-  changeTeam,
   previewAbsence,
   applyAbsence,
   startRevision,
   undoLast,
 } from "../domain/mutations";
+import { changeTeam } from "../domain/ruleChanges";
 import { previewSwap, applySwap } from "../domain/optimizer";
 import { defaultPattern, restDays, defaultCoverage } from "../domain/rotation";
 import { publishWeek } from "../domain/publication";

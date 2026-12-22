@@ -1,8 +1,9 @@
 import { analysisPeriod, analyzeSchedule } from "../domain/analytics";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createWorkspace } from "../domain/setup";
 import { getWeek } from "../domain/engine";
-import { changeTeam, updateSettings } from "../domain/mutations";
+import { updateSettings } from "../domain/mutations";
+import { changeTeam } from "../domain/ruleChanges";
 import { publishWeek } from "../domain/publication";
 import { setStandingShift, setTeams } from "../domain/standingShifts";
 import { monthHoursSummary, weekHoursSummary } from "../domain/hoursPanel";
@@ -12,6 +13,14 @@ import { validateData } from "../data/schema";
 const start = "2027-01-04";
 const shift = { start: "08:00", end: "17:00", breakMinutes: 60 };
 const half = { start: "08:00", end: "12:00", breakMinutes: 0 };
+
+// Dated hours start after the current week (2.14): a fixed "today" keeps
+// these dates in the future whenever the suite runs.
+beforeAll(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-19T15:00:00Z"));
+});
+afterAll(() => vi.useRealTimers());
 function team() {
   const data = createWorkspace({
     companyName: "Loja",

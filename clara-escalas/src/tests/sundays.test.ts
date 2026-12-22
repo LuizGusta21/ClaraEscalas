@@ -242,7 +242,8 @@ describe("domingos: sugestão do jeito de folgar", () => {
           `${workDays} dias, ${count} pessoas`,
         ).toBeLessThanOrEqual(6);
       }
-  });
+    // 87 teams: about 0.6 s alone, slower when the whole suite runs at once.
+  }, 30_000);
 });
 
 describe("domingos: acompanhamento por pessoa", () => {

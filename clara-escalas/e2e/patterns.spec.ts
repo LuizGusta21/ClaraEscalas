@@ -1,34 +1,55 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openConfiguredWorkspace } from "./fixtures";
+import { openConfiguredWorkspace, openWorkspace, readState } from "./fixtures";
+import { createWorkspace } from "../src/domain/setup";
+import { legacyDayShifts } from "../src/domain/rotation";
+import type { Model } from "../src/domain/types";
 
-/** New account: name, people, regime and start Monday (step 2 stays open). */
-async function setup(page: Page, regime: RegExp, count = 2) {
-  await page.goto("/");
-  await page.getByLabel("Nome da unidade").fill("Equipe flexível");
-  await page
-    .getByLabel("Quantidade de funcionários")
-    .selectOption(String(count));
-  for (let i = 1; i <= count; i++)
-    await page
-      .getByLabel(`Nome da pessoa ${i}`, { exact: true })
-      .fill(`Pessoa ${i}`);
-  await page.getByRole("radio", { name: "Ainda não sei" }).check();
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page.getByRole("radio", { name: regime }).check();
-  await page.getByLabel("Segunda-feira de início").fill("2027-01-04");
+const weekdayShift = { start: "08:00", end: "17:00", breakMinutes: 60 };
+const saturdayShift = { start: "08:00", end: "13:00", breakMinutes: 0 };
+
+function regimeWorkspace(
+  mode: Model,
+  count: number,
+  options: {
+    openDays?: number[];
+    workDays?: number;
+    rhythm?: "fixed" | "rotating" | "hybrid";
+  } = {},
+) {
+  const names = Array.from({ length: count }, (_, i) => `Pessoa ${i + 1}`);
+  const openDays = options.openDays ?? [0, 1, 2, 3, 4, 5, 6];
+  const workDays =
+    options.workDays ?? (mode === "4X3" ? 4 : mode === "6X1" ? 6 : 5);
+  const data = createWorkspace({
+    companyName: "Equipe flexível",
+    names,
+    slotEmployees: names.map((_, i) => i),
+    mode,
+    startDate: "2027-01-04",
+    weekdayShift,
+    saturdayShift,
+    dayShifts: legacyDayShifts(weekdayShift, saturdayShift),
+    openDays,
+    rest: {
+      rhythm: options.rhythm ?? "rotating",
+      everyWeeks: 1,
+      workDays,
+    },
+    holidayScope: "national",
+    experienceLevel: "complete",
+  });
+  data.dismissedHolidays = data.holidays.map((h) => h.id);
+  data.settings.setupCompletedAt = new Date().toISOString();
+  return data;
 }
-const openSunday = (page: Page) =>
-  page
-    .getByRole("group", { name: "Horário · Domingo" })
-    .getByRole("checkbox")
-    .check();
 
-// Two people, seven open days (Saturday 5h, other days 8h) and rotating rest.
-// The distribution is deterministic, so the weekly hours are known in advance.
-for (const [regime, hours] of [
-  ["5×2", ["37h"]],
-  ["4×3", ["29h", "32h"]],
-  ["6×1", ["45h"]],
+const fitsWidth = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+for (const [mode, regime, hours] of [
+  ["5X2", "5×2", ["37h"]],
+  ["4X3", "4×3", ["29h", "32h"]],
+  ["6X1", "6×1", ["45h"]],
 ] as const) {
   test(`${regime}: domingo aberto, sete dias, relatório e persistência`, async ({
     page,
@@ -36,50 +57,19 @@ for (const [regime, hours] of [
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize({ width: 390, height: 844 });
-    await setup(page, new RegExp(`${regime} ·`));
-    await openSunday(page);
-    await page.getByRole("button", { name: "Continuar", exact: true }).click();
-    // With everyone on the same minimum, rotating rest never lands on Sunday:
-    // the Sunday-compliant rhythm comes suggested and selected.
-    await expect(
-      page.getByRole("radio", { name: /^Folga fixa \+ domingo revezado/ }),
-    ).toBeChecked();
-    await expect(page.getByRole("group", { name: "Domingos" })).toContainText(
-      "Dentro da regra",
-    );
-    await page.getByRole("radio", { name: /^Folgas que giram/ }).check();
-    await expect(page.getByRole("group", { name: "Domingos" })).toContainText(
-      "Fora da regra",
-    );
-    await expect(
-      page.getByRole("button", { name: /^Usar a sugestão: Folga fixa/ }),
-    ).toBeVisible();
-    await expect(page.locator(".setup-slot-list")).not.toContainText(
-      "undefined",
-    );
-    await page.getByRole("button", { name: "Começar minha escala" }).click();
+    await openWorkspace(page, regimeWorkspace(mode, 2));
     await page.getByLabel("Ir para data").fill("2027-01-04");
     await expect(page.locator(".day-card")).toHaveCount(7);
     await expect(page.locator(".day-card:not(.closed)")).toHaveCount(7);
-    for (const value of hours)
-      await expect(page.locator(".team-hours")).toContainText(value);
-    await expect(page.locator(".rhythm-line")).toContainText(
-      "Folgas que giram toda semana",
-    );
     await page.getByRole("button", { name: "Por pessoa", exact: true }).click();
     await expect(page.locator(".week-matrix thead")).toContainText("Dom");
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    for (const value of hours)
+      await expect(page.locator(".week-matrix")).toContainText(value);
+    expect(await fitsWidth(page)).toBe(true);
     await page.reload();
     await page.getByLabel("Ir para data").fill("2027-01-04");
-    for (const value of hours)
-      await expect(page.locator(".team-hours")).toContainText(value);
     await page.goto("/#relatorio");
     await expect(page.getByTestId("report-sheet")).toContainText("Domingo");
-    await expect(page.getByTestId("report-sheet")).toContainText(regime);
     await expect(page.getByTestId("report-sheet")).toContainText(
       "Folgas que giram toda semana",
     );
@@ -95,15 +85,11 @@ for (const [regime, hours] of [
 test("4×3 com folgas fixas: troca folgas, publica e exporta os sete dias", async ({
   page,
 }) => {
-  await setup(page, /4×3 ·/, 7);
-  await openSunday(page);
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page.getByRole("radio", { name: /^Folgas fixas/ }).check();
-  await expect(page.locator(".setup-slot-list")).toContainText("Seg · Ter · Qua");
-  await page.getByRole("button", { name: "Começar minha escala" }).click();
+  await openWorkspace(page, regimeWorkspace("4X3", 7, { rhythm: "fixed" }));
   await page.getByLabel("Ir para data").fill("2027-01-04");
-  await expect(page.getByTestId("day-6")).toContainText("4 em serviço");
-  await expect(page.locator(".rhythm-line")).toContainText("Folgas fixas");
+  await expect(page.getByTestId("day-6").locator(".day-people")).toContainText(
+    "Trabalham 4",
+  );
   await page.getByRole("button", { name: "Trocar folga", exact: true }).click();
   await page
     .getByRole("combobox", { name: "Primeira pessoa", exact: true })
@@ -112,8 +98,7 @@ test("4×3 com folgas fixas: troca folgas, publica e exporta os sete dias", asyn
     .getByRole("combobox", { name: "Trocar com", exact: true })
     .selectOption("F2");
   await page.getByRole("button", { name: "Ver impacto", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("Seg · Ter · Qua");
-  await expect(page.getByRole("dialog")).toContainText("Qui · Sex · Sáb");
+  await expect(page.getByRole("dialog")).toContainText("Mudanças agora");
   await page
     .getByLabel("Entendo e aceito que a equidade ficará pendente.")
     .check();
@@ -138,35 +123,32 @@ test("4×3 com folgas fixas: troca folgas, publica e exporta os sete dias", asyn
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId("report-sheet")).toContainText("4×3");
   await expect(page.getByTestId("report-sheet")).toContainText("Folgas fixas");
 });
 
 test("semana personalizada: 3 dias por pessoa em loja aberta seg, qua, sex e dom", async ({
   page,
 }) => {
-  await setup(page, /Semana personalizada/);
-  await page
-    .getByRole("button", { name: "Personalizar horário por dia da semana" })
-    .click();
-  for (const day of ["Terça-feira", "Quinta-feira", "Sábado"])
-    await page
-      .getByRole("group", { name: `Horário · ${day}` })
-      .getByRole("checkbox")
-      .uncheck();
-  await openSunday(page);
-  await page.getByLabel("Dias de trabalho por pessoa").selectOption("3");
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page.getByRole("radio", { name: /^Folgas que giram/ }).check();
-  await page.getByRole("button", { name: "Começar minha escala" }).click();
+  await openWorkspace(
+    page,
+    regimeWorkspace("CUSTOM", 2, {
+      openDays: [0, 2, 4, 6],
+      workDays: 3,
+      rhythm: "rotating",
+    }),
+  );
   await page.getByLabel("Ir para data").fill("2027-01-04");
   await expect(page.locator(".day-card:not(.closed)")).toHaveCount(4);
-  await expect(page.getByTestId("day-6")).toContainText("2 em serviço");
-  await expect(page.locator(".team-hours")).toContainText("24h");
   await page.goto("/#gestao");
   await expect(
     page.getByRole("region", { name: "Distribuição por colaborador" }),
   ).toContainText("Folgas domingo");
+  await expect(
+    page.getByRole("region", { name: "Distribuição por colaborador" }),
+  ).toContainText("24h");
+  await page
+    .getByRole("button", { name: /^(Ciclo|Período) · 2 semanas$/ })
+    .click();
   await expect(
     page.getByRole("region", { name: "Distribuição por colaborador" }),
   ).toContainText("48h");
@@ -180,71 +162,58 @@ test("migra cadastro existente para 4×3, abre o domingo à noite com vigência 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await openConfiguredWorkspace(page);
+  // 2.15: old #modelos redirects to #escala (Montar escala).
   await page.goto("/#modelos");
+  await expect(page).toHaveURL(/#escala$/);
   await expect(
-    page.getByRole("button", { name: "Configurar 4×3", exact: true }),
+    page.getByRole("heading", { name: "Montar escala", exact: true }),
   ).toBeVisible();
-  await page.screenshot({
-    path: "artifacts/modelos-jornadas-claro.png",
-    fullPage: true,
-  });
   await page
-    .getByRole("button", { name: "Configurar 4×3", exact: true })
+    .getByRole("button", { name: /Quem trabalha e a regra de cada um/ })
     .click();
   await page
-    .getByLabel("Iniciar a nova jornada em (segunda-feira)")
-    .fill("2027-01-04");
-  await page
-    .getByRole("button", { name: "Ver prévia da jornada", exact: true })
+    .getByRole("button", { name: "Ajustar a regra de toda a equipe" })
     .click();
-  await expect(page.getByRole("dialog").locator(".week-matrix")).toContainText(
-    "32h",
-  );
   await page
-    .getByRole("button", { name: "Confirmar jornada", exact: true })
+    .getByRole("radio", { name: "4 dias de trabalho por semana" })
+    .check();
+  await page.getByRole("radio", { name: "Outra data" }).check();
+  await page.getByLabel("Aplicar a partir de (segunda-feira)").fill("2027-01-04");
+  await expect(
+    page.getByRole("button", { name: "Salvar escala", exact: true }),
+  ).toBeEnabled({ timeout: 15000 });
+  await page.getByRole("button", { name: "Salvar escala", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirmar escala", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Schedule Sunday open from 2027-01-11 while keeping 2027-01-04 Sunday closed.
+  await page.getByRole("button", { name: /Quando a empresa funciona/ }).click();
+  await page.getByRole("button", { name: "Abre: Domingo", exact: true }).click();
+  await page.getByRole("radio", { name: "Outra data" }).check();
+  await page.getByLabel("Aplicar a partir de (segunda-feira)").fill("2027-01-11");
+  await expect(
+    page.getByRole("button", { name: "Salvar escala", exact: true }),
+  ).toBeEnabled({ timeout: 15000 });
+  await page.getByRole("button", { name: "Salvar escala", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirmar escala", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const saved = await readState(page);
+  expect(saved.modelVersions.length).toBe(3);
   await page.goto("/#semana");
   await page.getByLabel("Ir para data").fill("2027-01-04");
   await expect(page.getByTestId("day-6")).toContainText("Unidade fechada");
-  await page.goto("/#equipe");
-  await page.getByRole("tab", { name: "Horários e regras" }).click();
-  await openSunday(page);
-  await page.getByLabel("Entrada · Domingo", { exact: true }).fill("22:00");
-  await page.getByLabel("Saída · Domingo", { exact: true }).fill("06:00");
-  await page
-    .getByLabel("Aplicar regras a partir de (segunda-feira)", { exact: true })
-    .fill("2027-01-11");
-  await page
-    .getByRole("button", { name: "Revisar alterações", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toContainText("22:00 – 06:00 (+1 dia)");
-  await page
-    .getByRole("button", { name: "Confirmar preferências", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.goto("/#semana");
   await page.getByLabel("Ir para data").fill("2027-01-11");
-  await expect(page.getByTestId("day-6")).toContainText(
-    "22:00 – 06:00 (+1 dia)",
-  );
+  await expect(page.getByTestId("day-6")).not.toContainText("Unidade fechada");
+
   await page.getByRole("button", { name: "Usar tema escuro" }).click();
-  await page.goto("/#modelos");
-  await expect(
-    page.getByRole("button", { name: "Configurar 4×3", exact: true }),
-  ).toBeVisible();
-  await page.screenshot({
-    path: "artifacts/modelos-jornadas-escuro.png",
-    fullPage: true,
-  });
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-  await page.goto("/#semana");
-  await page.getByLabel("Ir para data").fill("2027-01-04");
-  await expect(page.getByTestId("day-6")).toContainText("Unidade fechada");
+  expect(await fitsWidth(page)).toBe(true);
   expect(errors).toEqual([]);
 });

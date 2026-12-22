@@ -55,6 +55,10 @@ test("E22 · telas carregadas sob demanda também abrem offline", async ({ page,
   await page.getByRole("button", { name: "Abrir agenda", exact: true }).click();
   await expect(page.getByRole("gridcell")).toHaveCount(42);
   await page.getByRole("button", { name: "Análise gerencial", exact: true }).click();
+  // Since 19/12/2026 the analysis opens on one week (as in E18); the cycle
+  // still adds up to 955h, offline too.
+  await expect(page.locator(".management-metrics")).toContainText("191h");
+  await page.getByRole("button", { name: /^(Ciclo|Período) · \d+ semanas$/ }).click();
   await expect(page.locator(".management-metrics")).toContainText("955h");
   await page.getByRole("button", { name: "Relatório da equipe", exact: true }).click();
   await expect(page.getByTestId("report-sheet")).toContainText("ESCALA DA SEMANA");
@@ -172,6 +176,18 @@ test("E18 · relatório gerencial explica pendências, filtra mês e exporta CSV
   await page
     .getByRole("button", { name: "Análise gerencial", exact: true })
     .click();
+  // Weekly hours are the main criterion: the analysis opens on one week.
+  await expect(
+    page
+      .getByLabel("Período da análise gerencial")
+      .getByRole("button", { name: "Semana", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".management-coverage-table tbody tr")).toHaveCount(
+    1,
+  );
+  await page
+    .getByRole("button", { name: /^(Ciclo|Período) · \d+ semanas$/ })
+    .click();
   await expect(page.locator(".management-verdict")).toContainText(
     "A escala precisa de confirmações",
   );
@@ -277,7 +293,7 @@ test("E21 · compartilhar publicação reutiliza PNG original em outra largura",
   await page
     .locator(".holiday-row")
     .filter({ hasText: "Dia da Consciência Negra" })
-    .getByRole("button")
+    .locator(".operation-button")
     .click();
   await page
     .getByRole("dialog")

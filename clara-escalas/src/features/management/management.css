@@ -111,7 +111,7 @@
   text-align: right;
   white-space: nowrap;
 }
-.management-verdict-number small {
+.management-verdict .management-verdict-number small {
   display: block;
   font-size: 14px;
   letter-spacing: 0;
@@ -146,7 +146,7 @@
   letter-spacing: -0.8px;
   margin-top: 10px;
 }
-.management-metrics strong small {
+.management-page .management-metrics strong small {
   font-size: 14px;
   color: var(--muted, #7c7e74);
   font-weight: 400;

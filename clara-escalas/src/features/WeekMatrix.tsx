@@ -1,6 +1,8 @@
 import { isWeeklyModel } from "../domain/rotation";
 import { shiftEnd } from "../domain/hours";
 import { shiftOfPerson } from "../domain/engine";
+import { missingPeople } from "../domain/dayTurns";
+import { personDayPlanned } from "../domain/overtime";
 import { Coffee, Clock3, CircleMinus, PhoneCall } from "lucide-react";
 import type { Week } from "../domain/types";
 import { Avatar } from "../components/ui";
@@ -141,18 +143,25 @@ export default function WeekMatrix({
                 })}
                 <td className="matrix-total">
                   {hours(week.minutes[employee.id] ?? 0)}
-                  {week.weeklyLimits?.[employee.id] !== undefined && (
-                    <small
-                      className={
-                        week.minutes[employee.id] >
-                        week.weeklyLimits[employee.id] * 60
-                          ? "hours-over-limit"
-                          : ""
-                      }
-                    >
-                      máx. {week.weeklyLimits[employee.id]}h
-                    </small>
-                  )}
+                  {week.weeklyLimits?.[employee.id] !== undefined &&
+                    (() => {
+                      const agreed = week.days.reduce(
+                        (sum, d) => sum + personDayPlanned(d, employee.id),
+                        0,
+                      );
+                      const regular = (week.minutes[employee.id] ?? 0) - agreed;
+                      return (
+                        <small
+                          className={
+                            regular > week.weeklyLimits[employee.id] * 60
+                              ? "hours-over-limit"
+                              : ""
+                          }
+                        >
+                          máx. {week.weeklyLimits[employee.id]}h
+                        </small>
+                      );
+                    })()}
                 </td>
               </tr>
             ))}
@@ -166,7 +175,7 @@ export default function WeekMatrix({
                 <td
                   key={day.date}
                   className={
-                    !day.closed && day.working.length < day.minimum
+                    !day.closed && missingPeople(day) > 0
                       ? "matrix-deficit"
                       : ""
                   }

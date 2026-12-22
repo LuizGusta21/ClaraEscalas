@@ -27,11 +27,23 @@ import {
   overtimeCost,
 } from "../domain/overtime";
 import { CHARGE_PRESETS, chargePresetOf } from "../domain/laborRules";
-import { applySegment, SEGMENTS, segmentOf, weekdayPriority } from "../domain/segments";
+import {
+  applySegment,
+  SEGMENTS,
+  segmentOf,
+  weekdayPriority,
+} from "../domain/segments";
 import { startingProfile } from "../domain/demandProfile";
 import { validateData } from "../data/schema";
 import { publishWeek } from "../domain/publication";
-import { canUse, FEATURE_TIERS, featureLabel, type Feature } from "../domain/plans";
+import {
+  canUse,
+  EXPERT_HELP,
+  expertHelpOffer,
+  FEATURE_TIERS,
+  featureLabel,
+  type Feature,
+} from "../domain/plans";
 import type { AppData, Model, RestRhythm } from "../domain/types";
 
 const START = "2027-01-04";
@@ -74,7 +86,9 @@ function workspace(
           rest: {
             rhythm,
             everyWeeks:
-              rhythm === "fixed" ? 1 : (options.everyWeeks ?? (rhythm === "hybrid" ? 3 : 1)),
+              rhythm === "fixed"
+                ? 1
+                : (options.everyWeeks ?? (rhythm === "hybrid" ? 3 : 1)),
             workDays: options.workDays ?? 5,
             ...(rhythm === "hybrid" ? { weekendDays: [6] } : {}),
           },
@@ -122,7 +136,9 @@ describe("O caso relatado: 2 pessoas que precisam trabalhar juntas", () => {
     const hire = advice.strategies.find((s) => s.kind === "hire")!;
     expect(hire.newPeople).toBe(1);
     expect(hire.costPerMonth).toBe(SALARY);
-    expect(advice.strategies.find((s) => s.kind === "fewer")?.covers).toBe(false);
+    expect(advice.strategies.find((s) => s.kind === "fewer")?.covers).toBe(
+      false,
+    );
     // The real planner never removes the only weekly rest either.
     const plan = planCoverCalls(data, START, 4);
     expect(plan.calls).toBe(0);
@@ -131,7 +147,12 @@ describe("O caso relatado: 2 pessoas que precisam trabalhar juntas", () => {
 
   it("com o domingo livre a cada 3 semanas (sugestão do cadastro), a conta do texto fecha", () => {
     // In the free-Sunday week the weekday rest stays: 5 work days that week.
-    const data = workspace({ salary: SALARY, rhythm: "hybrid", everyWeeks: 3, workDays: 6 });
+    const data = workspace({
+      salary: SALARY,
+      rhythm: "hybrid",
+      everyWeeks: 3,
+      workDays: 6,
+    });
     const advice = adviseCoverageFor(data, START);
     expect(advice.status).toBe("short");
     // The free Sundays belong to the rhythm: no reorganization removes them.
@@ -151,12 +172,18 @@ describe("O caso relatado: 2 pessoas que precisam trabalhar juntas", () => {
     expect(advice.recommended).toBe("part-time");
   });
 
-  it("5×2 de segunda a sábado e mínimo de 2: hora extra cobre e mostra quanto custa", () => {
+  it("5×2 de segunda a sábado e mínimo de 2, com acordo coletivo: hora extra cobre e mostra quanto custa", () => {
+    // With a collective agreement for six days (EC 141/2026), the advice of
+    // 2.11 holds: calling on the 6th day is the cheapest way.
     const data = workspace({
       mode: "5X2",
       openDays: [0, 1, 2, 3, 4, 5],
       salary: SALARY,
     });
+    data.settings.laborAgreement = {
+      sixDays: true,
+      updatedAt: "2026-12-19T12:00:00.000Z",
+    };
     const advice = adviseCoverageFor(data, START);
     expect(advice.status).toBe("short");
     const overtime = advice.strategies.find((s) => s.kind === "overtime")!;
@@ -170,24 +197,75 @@ describe("O caso relatado: 2 pessoas que precisam trabalhar juntas", () => {
     const more = advice.strategies.find((s) => s.kind === "more-days")!;
     expect(more.workDays).toBe(6);
     expect(more.covers).toBe(true);
+    expect(more.cautions.join(" ")).toContain("acordo ou convenção coletiva");
     expect(advice.cautions.join(" ")).toContain("Súmula 291");
   });
 
+  it("o mesmo caso sem acordo coletivo (EC 141/2026): não propõe 6 dias de trabalho", () => {
+    const data = workspace({
+      mode: "5X2",
+      openDays: [0, 1, 2, 3, 4, 5],
+      salary: SALARY,
+    });
+    const advice = adviseCoverageFor(data, START);
+    expect(advice.status).toBe("short");
+    // No "6×1": five work days a week is the limit without an agreement.
+    expect(advice.strategies.some((s) => s.kind === "more-days")).toBe(false);
+    // Calling on the 6th day every week stays visible, outside the law.
+    const overtime = advice.strategies.find((s) => s.kind === "overtime")!;
+    expect(overtime.covers).toBe(true);
+    expect(overtime.withinPolicy).toBe(false);
+    expect(overtime.cautions.join(" ")).toContain("EC 141/2026");
+    expect(advice.recommended).not.toBe("overtime");
+    expect(advice.recommended).not.toBe("more-days");
+    const chosen = advice.strategies.find(
+      (s) => s.kind === advice.recommended,
+    )!;
+    expect(chosen.covers).toBe(true);
+    expect(advice.tips.join(" ")).toContain("acordo ou convenção coletiva");
+    // Before EC 141 (November 2026) the same team still gets the 2.11 advice.
+    const before = workspace({
+      mode: "5X2",
+      openDays: [0, 1, 2, 3, 4, 5],
+      salary: SALARY,
+    });
+    const nov = adviseCoverage({
+      ...coverageCaseFor(before, START),
+      law: { ec141: false, weeklyHours: 44, maxWorkDays: 6, agreement: false },
+    });
+    expect(nov.recommended).toBe("overtime");
+    expect(nov.strategies.some((s) => s.kind === "more-days")).toBe(true);
+  });
+
   it("o plano de hora extra vira chamadas auditáveis que cobrem as semanas", () => {
-    const data = workspace({ mode: "5X2", openDays: [0, 1, 2, 3, 4, 5], salary: SALARY });
+    const data = workspace({
+      mode: "5X2",
+      openDays: [0, 1, 2, 3, 4, 5],
+      salary: SALARY,
+    });
     const plan = planCoverCalls(data, START, 4);
     expect(plan.calls).toBe(8);
     expect(plan.overtimeMinutes).toBe(4 * 2 * 4 * 60);
     expect(plan.cost).toBeCloseTo(32 * (SALARY / 220) * 1.5, 6);
-    const next = applyCoverCalls(data, plan);
+    // In 2027 without an agreement, a 6th work day goes beyond EC 141/2026:
+    // the plan names who and when, and saving needs the manager's "ciente".
+    expect(plan.lawWorkDays).toBe(5);
+    expect(plan.lawNotes).toHaveLength(8);
+    expect(plan.lawNotes.every((note) => note.workDays === 6)).toBe(true);
+    expect(() => applyCoverCalls(data, plan)).toThrow("EC 141/2026");
+    const next = applyCoverCalls(data, plan, { acknowledgeLaw: true });
     expect(() => validateData(next)).not.toThrow();
-    expect(next.events.filter((event) => event.kind === "extra")).toHaveLength(8);
+    expect(next.events.filter((event) => event.kind === "extra")).toHaveLength(
+      8,
+    );
     expect(next.audit.some((entry) => entry.type === "extra_duty")).toBe(true);
     for (let week = 0; week < 4; week++) {
       const live = getLiveWeek(next, addDays(START, week * 7));
       for (const day of live.days.filter((item) => !item.closed))
         expect(day.working.length).toBeGreaterThanOrEqual(day.minimum);
-      expect(live.issues.some((issue) => issue.code === "consecutive_days")).toBe(false);
+      expect(
+        live.issues.some((issue) => issue.code === "consecutive_days"),
+      ).toBe(false);
     }
     // The original data is untouched.
     expect(data.events).toHaveLength(0);
@@ -224,26 +302,32 @@ describe("O caso relatado: 2 pessoas que precisam trabalhar juntas", () => {
 
 describe("Preferências do gestor e custos completos", () => {
   it("quem prefere ficar com menos gente vê essa opção sugerida", () => {
-    const data = updateSettings(workspace({ mode: "5X2", openDays: [0, 1, 2, 3, 4, 5] }), {
-      staffingPolicy: {
-        whenShort: "fewer",
-        maxWeeklyOvertimeHours: 10,
-        partTimeOk: true,
-        updatedAt: new Date().toISOString(),
+    const data = updateSettings(
+      workspace({ mode: "5X2", openDays: [0, 1, 2, 3, 4, 5] }),
+      {
+        staffingPolicy: {
+          whenShort: "fewer",
+          maxWeeklyOvertimeHours: 10,
+          partTimeOk: true,
+          updatedAt: new Date().toISOString(),
+        },
       },
-    });
+    );
     expect(adviseCoverageFor(data, START).recommended).toBe("fewer");
   });
 
   it("limite de hora extra baixo tira a hora extra da sugestão", () => {
-    const data = updateSettings(workspace({ mode: "5X2", openDays: [0, 1, 2, 3, 4, 5] }), {
-      staffingPolicy: {
-        whenShort: "overtime",
-        maxWeeklyOvertimeHours: 2,
-        partTimeOk: true,
-        updatedAt: new Date().toISOString(),
+    const data = updateSettings(
+      workspace({ mode: "5X2", openDays: [0, 1, 2, 3, 4, 5] }),
+      {
+        staffingPolicy: {
+          whenShort: "overtime",
+          maxWeeklyOvertimeHours: 2,
+          partTimeOk: true,
+          updatedAt: new Date().toISOString(),
+        },
       },
-    });
+    );
     const advice = adviseCoverageFor(data, START);
     const overtime = advice.strategies.find((s) => s.kind === "overtime")!;
     expect(overtime.withinPolicy).toBe(false);
@@ -264,7 +348,10 @@ describe("Preferências do gestor e custos completos", () => {
       chargesPercent: 29,
       overtimeReflex: true,
     };
-    const plain = overtimeCost(60, 0, { ...DEFAULT_COSTS, defaultMonthlySalary: SALARY });
+    const plain = overtimeCost(60, 0, {
+      ...DEFAULT_COSTS,
+      defaultMonthlySalary: SALARY,
+    });
     expect(overtimeCost(60, 0, costs)).toBeCloseTo(plain! * 1.29 * (7 / 6), 9);
     expect(employerCost(SALARY, costs)).toBeCloseTo(SALARY * 1.29, 9);
     // Charges cancel in the break-even; the reflex does not.
@@ -296,7 +383,9 @@ describe("Tipo de negócio e cadastro", () => {
     const data = workspace({ segment: "restaurante" });
     expect(data.settings.businessSegment).toBe("restaurante");
     const week = getLiveWeek(data, START);
-    const short = week.days.filter((day) => day.working.length < 2).map((d) => d.weekday);
+    const short = week.days
+      .filter((day) => day.working.length < 2)
+      .map((d) => d.weekday);
     expect(short).toEqual([0, 1]);
     // Bars: Monday to Wednesday calmer, Sunday usual.
     const bar = getLiveWeek(workspace({ segment: "bar" }), START);
@@ -315,23 +404,33 @@ describe("Tipo de negócio e cadastro", () => {
   });
 
   it("cada ramo tem os níveis completos e aplica no questionário sem mexer nas pessoas", () => {
-    const profile = startingProfile([2, 2, 2, 2, 2, 3, 0], [0, 1, 2, 3, 4, 5], "2027-01-01T00:00:00.000Z");
+    const profile = startingProfile(
+      [2, 2, 2, 2, 2, 3, 0],
+      [0, 1, 2, 3, 4, 5],
+      "2027-01-01T00:00:00.000Z",
+    );
     for (const segment of SEGMENTS) {
       expect(segment.weekdays).toHaveLength(7);
       expect(segment.monthParts).toHaveLength(3);
       expect(segment.months).toHaveLength(12);
-      for (const level of [...segment.weekdays, ...segment.monthParts, ...segment.months])
+      for (const level of [
+        ...segment.weekdays,
+        ...segment.monthParts,
+        ...segment.months,
+      ])
         expect([-1, 0, 1]).toContain(level);
       const applied = applySegment(profile, segment, [0, 1, 2, 3, 4, 5]);
       expect(applied.weekdays[6]).toBe(0);
       expect(applied.normalPeople).toBe(profile.normalPeople);
       expect(applied.busyPeople).toBe(profile.busyPeople);
     }
-    expect(new Set(SEGMENTS.map((segment) => segment.id)).size).toBe(SEGMENTS.length);
+    expect(new Set(SEGMENTS.map((segment) => segment.id)).size).toBe(
+      SEGMENTS.length,
+    );
     expect(weekdayPriority(undefined, "outro")).toBeUndefined();
-    expect(weekdayPriority({ weekdays: [1, 0, 0, 0, 0, 0, 0] }, "padaria")).toEqual([
-      1, 0, 0, 0, 0, 0, 0,
-    ]);
+    expect(
+      weekdayPriority({ weekdays: [1, 0, 0, 0, 0, 0, 0] }, "padaria"),
+    ).toEqual([1, 0, 0, 0, 0, 0, 0]);
   });
 });
 
@@ -347,7 +446,11 @@ describe("Dados, privacidade e planos", () => {
       },
     });
     const withCharges = updateSettings(base, {
-      costs: { ...base.settings.costs!, chargesPercent: 29, overtimeReflex: true },
+      costs: {
+        ...base.settings.costs!,
+        chargesPercent: 29,
+        overtimeReflex: true,
+      },
     });
     const valid = validateData(structuredClone(withCharges));
     expect(valid.settings.staffingPolicy?.whenShort).toBe("hire");
@@ -365,7 +468,10 @@ describe("Dados, privacidade e planos", () => {
     expect(() => validateData(segment)).toThrow();
     expect(() =>
       updateSettings(withCharges, {
-        staffingPolicy: { ...withCharges.settings.staffingPolicy!, whenShort: "x" as never },
+        staffingPolicy: {
+          ...withCharges.settings.staffingPolicy!,
+          whenShort: "x" as never,
+        },
       }),
     ).toThrow("Escolha o que fazer quando faltar gente.");
   });
@@ -415,6 +521,39 @@ describe("Dados, privacidade e planos", () => {
     }
     expect(featureLabel("coverageAdvisor")).toBe("Premium · liberado no teste");
   });
+
+  it("com a cobrança ligada, só o pacote certo libera; riscos seguem no Essencial", () => {
+    expect(canUse("advancedSuggestions", "essencial", false)).toBe(false);
+    expect(canUse("advancedSuggestions", "profissional", false)).toBe(false);
+    expect(canUse("advancedSuggestions", "premium", false)).toBe(true);
+    expect(canUse("schedule", "essencial", false)).toBe(true);
+    expect(featureLabel("advancedSuggestions")).toBe(
+      "Premium · liberado no teste",
+    );
+  });
+
+  it("ajuda de especialista fica desligada até existir um canal real e seguro", () => {
+    expect(EXPERT_HELP).toBeNull();
+    expect(expertHelpOffer(null)).toBeNull();
+    const help = {
+      title: "Ajuda para configurar",
+      description: "Uma conversa para montar a escala com você.",
+      label: "Conversar",
+      href: "https://exemplo.com.br/ajuda",
+    };
+    expect(expertHelpOffer(help)).toBe(help);
+    expect(
+      expertHelpOffer({ ...help, href: "mailto:ajuda@exemplo.com.br" }),
+    ).not.toBeNull();
+    expect(
+      expertHelpOffer({ ...help, href: "javascript:alert(1)" }),
+    ).toBeNull();
+    expect(
+      expertHelpOffer({ ...help, href: "http://exemplo.com.br" }),
+    ).toBeNull();
+    expect(expertHelpOffer({ ...help, href: "sem link" })).toBeNull();
+    expect(expertHelpOffer({ ...help, label: " " })).toBeNull();
+  });
 });
 
 describe("Escalas reais: o resumo nunca diz que dá conta quando falta gente", () => {
@@ -429,37 +568,66 @@ describe("Escalas reais: o resumo nunca diz que dá conta quando falta gente", (
     let weeks = 0;
     for (const count of [2, 3, 5, 8, 13])
       for (const mode of ["M1", "M2", "5X2", "4X3", "6X1", "CUSTOM"] as Model[])
-        for (const openDays of mode === "M1" || mode === "M2" ? [openSets[0]] : openSets)
+        for (const openDays of mode === "M1" || mode === "M2"
+          ? [openSets[0]]
+          : openSets)
           for (const rhythm of (mode === "M1" || mode === "M2"
             ? ["rotating"]
             : ["fixed", "rotating", "hybrid"]) as RestRhythm[])
             for (const need of [1, Math.ceil(count / 2), count - 1, count]) {
               const workDays = mode === "CUSTOM" ? 3 : 5;
-              const days = mode === "M1" || mode === "M2" ? [0, 1, 2, 3, 4, 5] : openDays;
+              const days =
+                mode === "M1" || mode === "M2" ? [0, 1, 2, 3, 4, 5] : openDays;
               const regimeDays =
-                mode === "5X2" ? 5 : mode === "4X3" ? 4 : mode === "6X1" ? 6 : mode === "CUSTOM" ? 3 : 5;
+                mode === "5X2"
+                  ? 5
+                  : mode === "4X3"
+                    ? 4
+                    : mode === "6X1"
+                      ? 6
+                      : mode === "CUSTOM"
+                        ? 3
+                        : 5;
               if (regimeDays > days.length) continue;
-              if (rhythm === "hybrid" && (!days.includes(6) || days.length - regimeDays < 1))
+              if (
+                rhythm === "hybrid" &&
+                (!days.includes(6) || days.length - regimeDays < 1)
+              )
                 continue;
               if (
                 rhythm === "hybrid" &&
-                days.filter((day) => day !== 6).length < days.length - regimeDays
+                days.filter((day) => day !== 6).length <
+                  days.length - regimeDays
               )
                 continue;
-              const names = Array.from({ length: count }, (_, index) => `P${index + 1}`);
+              const names = Array.from(
+                { length: count },
+                (_, index) => `P${index + 1}`,
+              );
               let data: AppData;
               try {
-                data = workspace({ names, mode, openDays: days, need, rhythm, workDays });
+                data = workspace({
+                  names,
+                  mode,
+                  openDays: days,
+                  need,
+                  rhythm,
+                  workDays,
+                });
               } catch (cause) {
                 throw new Error(
                   `${count} ${MODEL_LABELS[mode]} ${days.join("")} ${rhythm} ${need}: ${(cause as Error).message}`,
                 );
               }
               const advice = adviseCoverageFor(data, START);
-              expect(adviseCoverage(coverageCaseFor(data, START)).status).toBe(advice.status);
+              expect(adviseCoverage(coverageCaseFor(data, START)).status).toBe(
+                advice.status,
+              );
               // The detail adds up to the headline, extra rests included.
               expect(
-                advice.neededPersonDays - advice.workedPersonDays + advice.surplusPersonDays,
+                advice.neededPersonDays -
+                  advice.workedPersonDays +
+                  advice.surplusPersonDays,
               ).toBeCloseTo(advice.missingNow, 9);
               expect(advice.workedPersonDays).toBeLessThanOrEqual(
                 advice.availablePersonDays + 1e-9,
@@ -470,13 +638,23 @@ describe("Escalas reais: o resumo nunca diz que dá conta quando falta gente", (
                 weeks++;
                 for (const day of week.days.filter((item) => !item.closed)) {
                   // Every person is exactly in one list.
-                  const lists = [...day.working, ...day.off, ...day.unavailable];
+                  const lists = [
+                    ...day.working,
+                    ...day.off,
+                    ...day.unavailable,
+                  ];
                   expect(new Set(lists).size).toBe(lists.length);
                   expect(lists.length).toBe(count);
                 }
-                const open = week.days.filter((day) => !day.closed && !day.holiday);
-                const short = open.some((day) => day.working.length < day.minimum);
-                const headline = capacityHeadline(diagnoseCapacity(data, monday));
+                const open = week.days.filter(
+                  (day) => !day.closed && !day.holiday,
+                );
+                const short = open.some(
+                  (day) => day.working.length < day.minimum,
+                );
+                const headline = capacityHeadline(
+                  diagnoseCapacity(data, monday),
+                );
                 if (headline.tone === "ok") expect(short).toBe(false);
                 if (advice.status === "enough") expect(short).toBe(false);
               }
@@ -487,8 +665,15 @@ describe("Escalas reais: o resumo nunca diz que dá conta quando falta gente", (
 
 describe("Cada opção, aplicada pela ação real, faz o que promete", () => {
   const modeOf = (workDays: number): Model =>
-    workDays === 6 ? "6X1" : workDays === 5 ? "5X2" : workDays === 4 ? "4X3" : "CUSTOM";
-  const names = (count: number) => Array.from({ length: count }, (_, index) => `P${index + 1}`);
+    workDays === 6
+      ? "6X1"
+      : workDays === 5
+        ? "5X2"
+        : workDays === 4
+          ? "4X3"
+          : "CUSTOM";
+  const names = (count: number) =>
+    Array.from({ length: count }, (_, index) => `P${index + 1}`);
   const below = (data: AppData, from: string, weeks = 12) => {
     let count = 0;
     for (let week = 0; week < weeks; week++)
@@ -532,11 +717,21 @@ describe("Cada opção, aplicada pela ação real, faz o que promete", () => {
                 for (const strategy of advice.strategies) {
                   if (strategy.kind === "hire") {
                     if (count + strategy.newPeople > 30) continue;
-                    expect(below(setup(count + strategy.newPeople), START)).toBe(0);
+                    expect(
+                      below(setup(count + strategy.newPeople), START),
+                    ).toBe(0);
                     checked++;
                   }
-                  if (!["redistribute", "more-days", "fewer"].includes(strategy.kind)) continue;
-                  const days = strategy.kind === "more-days" ? strategy.workDays! : workDays;
+                  if (
+                    !["redistribute", "more-days", "fewer"].includes(
+                      strategy.kind,
+                    )
+                  )
+                    continue;
+                  const days =
+                    strategy.kind === "more-days"
+                      ? strategy.workDays!
+                      : workDays;
                   const coverage =
                     strategy.kind === "fewer"
                       ? acceptedMinimums(data, START, strategy.shortDays!)
@@ -557,7 +752,12 @@ describe("Cada opção, aplicada pela ação real, faz o que promete", () => {
   }, 120_000);
 
   it("6×1 com domingo livre: menos gente baixa o domingo também, e a escala nova cumpre", () => {
-    const data = workspace({ salary: SALARY, rhythm: "hybrid", everyWeeks: 3, workDays: 6 });
+    const data = workspace({
+      salary: SALARY,
+      rhythm: "hybrid",
+      everyWeeks: 3,
+      workDays: 6,
+    });
     const advice = adviseCoverageFor(data, START);
     const fewer = advice.strategies.find((s) => s.kind === "fewer")!;
     // Two weekdays and Sunday (free Sundays come on top of the weekday rest).
@@ -567,7 +767,13 @@ describe("Cada opção, aplicada pela ação real, faz o que promete", () => {
     const from = addDays(START, 14);
     const next = changeModel(
       data,
-      moreDaysRuleChange(data, START, 6, from, acceptedMinimums(data, START, fewer.shortDays!)),
+      moreDaysRuleChange(
+        data,
+        START,
+        6,
+        from,
+        acceptedMinimums(data, START, fewer.shortDays!),
+      ),
     );
     expect(below(next, from)).toBe(0);
   });
@@ -587,15 +793,21 @@ describe("Cada opção, aplicada pela ação real, faz o que promete", () => {
             workDays,
           });
           const breaches = (state: AppData) =>
-            sundayOverview(state, START, { lookback: 0, horizon: 12 }).people.map(
-              (person) => person.breach ?? "",
-            );
+            sundayOverview(state, START, {
+              lookback: 0,
+              horizon: 12,
+            }).people.map((person) => person.breach ?? "");
           const before = breaches(data);
           const plan = planCoverCalls(data, START, 6);
           planned += plan.calls;
-          const after = breaches(plan.calls ? applyCoverCalls(data, plan) : data);
+          const after = breaches(
+            plan.calls
+              ? applyCoverCalls(data, plan, { acknowledgeLaw: true })
+              : data,
+          );
           after.forEach((date, index) => {
-            if (date) expect(before[index] && date >= before[index]).toBeTruthy();
+            if (date)
+              expect(before[index] && date >= before[index]).toBeTruthy();
           });
         }
     expect(planned).toBeGreaterThan(0);
@@ -612,9 +824,13 @@ describe("Cada opção, aplicada pela ação real, faz o que promete", () => {
       workDays: 6,
     });
     const strict = adviseCoverage(coverageCaseFor(data, START));
-    const loose = adviseCoverage({ ...coverageCaseFor(data, START), sundayRule: 0 });
+    const loose = adviseCoverage({
+      ...coverageCaseFor(data, START),
+      sundayRule: 0,
+    });
     const sundayCovered = (advice: typeof strict) =>
-      advice.strategies.find((s) => s.kind === "overtime")?.missingPerWeek ?? Infinity;
+      advice.strategies.find((s) => s.kind === "overtime")?.missingPerWeek ??
+      Infinity;
     expect(sundayCovered(strict)).toBeGreaterThan(sundayCovered(loose));
   });
 });

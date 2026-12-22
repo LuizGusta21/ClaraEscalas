@@ -150,5 +150,6 @@ describe("dimensionamento com turnos concretos", () => {
             }
           }
     expect(verified).toBe(72);
-  }, 30000);
+    // About 8 s alone; with the whole suite in parallel it once passed 30 s.
+  }, 120_000);
 });

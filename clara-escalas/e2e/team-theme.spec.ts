@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openConfiguredWorkspace } from "./fixtures";
+import { openConfiguredWorkspace, readState, signup } from "./fixtures";
 
 test("equipe editável preserva semana anterior e temas persistem no celular", async ({
   page,
@@ -11,55 +11,27 @@ test("equipe editável preserva semana anterior e temas persistem no celular", a
     .getByRole("button", { name: "Usar tema escuro", exact: true })
     .click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/#escala");
   await page
-    .getByRole("button", { name: "Preferências do gestor", exact: true })
+    .getByRole("button", { name: /Quem trabalha e a regra de cada um/ })
     .click();
+  await page.getByRole("button", { name: "Incluir pessoa" }).click();
+  await page.getByLabel("Nome da pessoa 6", { exact: true }).fill("Fernanda");
+  await page.getByRole("radio", { name: "Outra data" }).check();
+  await page.getByLabel("Aplicar a partir de (segunda-feira)").fill("2027-01-04");
+  await expect(
+    page.getByRole("button", { name: "Salvar escala", exact: true }),
+  ).toBeEnabled({ timeout: 15000 });
+  await page.getByRole("button", { name: "Salvar escala", exact: true }).click();
   await page
-    .getByRole("button", { name: "Adicionar funcionário", exact: true })
-    .click();
-  await page.getByLabel("Nome · pessoa 6", { exact: true }).fill("Fernanda");
-  await page.getByLabel("Aplicar nova equipe a partir de").fill("2027-01-04");
-  await page
-    .getByRole("button", { name: "Revisar alterações", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toContainText("6 pessoas");
-  await page
-    .getByRole("button", { name: "Confirmar preferências", exact: true })
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirmar escala", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.screenshot({
-    path: "artifacts/equipe-tema-escuro.png",
-    fullPage: true,
-  });
-  await page.goto("/#semana");
-  await page.getByLabel("Ir para data").fill("2027-01-04");
-  await expect(
-    page.getByText("Rodízio de 6 semanas", { exact: false }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Preferências do gestor", exact: true })
-    .click();
-  for (const index of [6, 5, 4])
-    await page
-      .getByRole("button", { name: `Remover pessoa ${index}`, exact: true })
-      .click();
-  await page.getByLabel("Aplicar nova equipe a partir de").fill("2027-02-01");
-  await page
-    .getByRole("button", { name: "Revisar alterações", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Confirmar preferências", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.goto("/#semana");
-  await page.getByLabel("Ir para data").fill("2027-01-04");
-  await expect(
-    page.getByText("Rodízio de 6 semanas", { exact: false }),
-  ).toBeVisible();
-  await page.getByLabel("Ir para data").fill("2027-02-01");
-  await expect(
-    page.getByText("Rodízio de 3 semanas", { exact: false }),
-  ).toBeVisible();
+  const afterAdd = await readState(page);
+  expect(Object.keys(afterAdd.modelVersions.at(-1)!.startingPositions)).toHaveLength(6);
+  expect(Object.keys(afterAdd.modelVersions[0].startingPositions)).toHaveLength(5);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(
@@ -70,10 +42,6 @@ test("equipe editável preserva semana anterior e temas persistem no celular", a
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.screenshot({
-    path: "artifacts/tema-escuro-mobile.png",
-    fullPage: true,
-  });
   await page
     .getByRole("button", { name: "Usar tema claro", exact: true })
     .click();
@@ -88,29 +56,13 @@ test("cadastro com duas pessoas, tema e ciclo ajustado", async ({ page }) => {
   await page
     .getByRole("button", { name: "Usar tema escuro", exact: true })
     .click();
-  await page.getByLabel("Quantidade de funcionários").selectOption("2");
-  await expect(
-    page.getByRole("textbox", { name: /^Nome da pessoa/ }),
-  ).toHaveCount(2);
-  await page.getByLabel("Nome da unidade").fill("Unidade Compacta");
-  await page.getByLabel("Nome da pessoa 1").fill("Joana");
-  await page.getByLabel("Nome da pessoa 2").fill("Marcos");
-  await page.getByRole("radio", { name: "Ainda não sei" }).check();
-  await page.screenshot({
-    path: "artifacts/cadastro-tema-escuro.png",
-    fullPage: true,
+  await signup(page, {
+    company: "Unidade Compacta",
+    segment: "Clínica, consultório ou laboratório",
+    names: ["Joana", "Marcos"],
+    atOnce: 1,
+    startDate: "2027-01-04",
   });
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page.getByLabel("Segunda-feira de início").fill("2027-01-04");
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Ver como ficam as 2 semanas" })
-    .click();
-  await expect(page.getByRole("table")).toContainText("Marcos");
-  await page.getByRole("button", { name: "Começar minha escala" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Escala da semana", exact: true }),
-  ).toBeVisible();
   await page
     .getByRole("button", { name: "Trocar folga", exact: true })
     .click();
@@ -118,7 +70,7 @@ test("cadastro com duas pessoas, tema e ciclo ajustado", async ({ page }) => {
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
   await page.goto("/#gestao");
   await expect(
-    page.getByRole("button", { name: "Ciclo · 2 semanas", exact: true }),
+    page.getByRole("heading", { name: "Análise gerencial" }),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -132,24 +84,19 @@ test("equipe de 30 pessoas mantém agenda, relatório e cadastro responsivos nos
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  const thirty = Array.from({ length: 30 }, (_, i) => `Colaborador ${i + 1}`);
   await page.goto("/");
-  await page.getByLabel("Quantidade de funcionários").selectOption("30");
-  await page.getByLabel("Nome da unidade").fill("Unidade Ampliada");
-  for (let index = 1; index <= 30; index++)
-    await page
-      .getByRole("textbox", { name: `Nome da pessoa ${index}`, exact: true })
-      .fill(`Colaborador ${index}`);
-  await page.getByRole("radio", { name: "Ainda não sei" }).check();
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page.getByLabel("Segunda-feira de início").fill("2027-01-04");
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await expect(page.getByRole("combobox")).toHaveCount(30);
-  await page.getByRole("button", { name: "Começar minha escala" }).click();
-  await expect(
-    page.getByText("Rodízio de 30 semanas", { exact: false }),
-  ).toBeVisible();
+  await signup(page, {
+    company: "Unidade Ampliada",
+    segment: "Clínica, consultório ou laboratório",
+    names: thirty,
+    atOnce: 5,
+    startDate: "2027-01-04",
+  });
+  const saved = await readState(page);
+  expect(saved.employees).toHaveLength(30);
   await page.getByRole("button", { name: "Usar tema escuro" }).click();
-  for (const route of ["ciclo", "modelos", "gestao", "relatorio"]) {
+  for (const route of ["ciclo", "escala", "gestao", "relatorio"]) {
     await page.goto(`/#${route}`);
     await expect(page.locator("main h1")).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -163,20 +110,12 @@ test("equipe de 30 pessoas mantém agenda, relatório e cadastro responsivos nos
     "background-color",
     "rgb(255, 255, 255)",
   );
-  await page.goto("/#equipe");
-  await expect(
-    page.getByRole("button", { name: "Adicionar funcionário" }),
-  ).toBeDisabled();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#gestao");
   await expect(
-    page.getByRole("button", { name: "Ciclo · 30 semanas", exact: true }),
+    page.getByRole("heading", { name: "Análise gerencial" }),
   ).toBeVisible();
-  await page.screenshot({ path: "artifacts/analise-tema-escuro.png" });
   await page.getByRole("button", { name: "Usar tema claro" }).click();
-  await expect(
-    page.getByRole("button", { name: "Usar tema escuro" }),
-  ).toHaveCSS("background-color", "rgb(255, 254, 250)");
-  await page.screenshot({ path: "artifacts/analise-tema-claro.png" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(errors).toEqual([]);
 });

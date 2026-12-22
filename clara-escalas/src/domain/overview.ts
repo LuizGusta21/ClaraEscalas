@@ -3,8 +3,10 @@
  * writes to any team and never mixes their schedules.
  */
 import { addDays } from "./dates";
+import { dayEnds, missingPeople } from "./dayTurns";
 import { engineIndex, getWeek, publicationStatus } from "./engine";
 import { weekOvertime } from "./overtime";
+import { employeesForWeek } from "./rotation";
 import type { AppData } from "./types";
 
 export interface TeamGap {
@@ -48,29 +50,31 @@ export function teamOverview(
   let openDays = 0;
   let overtimeMinutes = 0;
   const shifts: TeamOverview["shifts"] = {};
+  const priorMonday = addDays(monday, -7);
+  if (data.modelVersions.some((v) => v.effectiveFrom <= priorMonday)) {
+    const prevSunday = getWeek(data, priorMonday, index).days[6];
+    shifts[prevSunday.date] = prevSunday.closed ? null : dayEnds(prevSunday);
+  }
   for (let week = 0; week < 4; week++) {
     const current = getWeek(data, addDays(monday, week * 7), index);
     for (const day of current.days) {
       if (week === 0)
         shifts[day.date] = day.closed
           ? null
-          : { start: day.shift.start, end: day.shift.end };
+          : dayEnds(day);
       if (day.closed) continue;
       openDays++;
-      if (day.working.length < day.minimum)
-        gaps.push({
-          date: day.date,
-          missing: day.minimum - day.working.length,
-        });
+      const missing = missingPeople(day);
+      if (missing) gaps.push({ date: day.date, missing });
     }
     overtimeMinutes += Object.values(
-      weekOvertime(current, data.settings),
+      weekOvertime(current, data.settings, data.events),
     ).reduce((sum, person) => sum + person.overtimeMinutes, 0);
   }
   return {
     id,
     name: data.settings.companyName,
-    people: data.employees.filter((person) => person.active).length,
+    people: employeesForWeek(data, monday).length,
     openDays,
     gaps,
     overtimeMinutes,
@@ -82,7 +86,7 @@ export function teamOverview(
 /**
  * Hours of a day that fall between the teams' shifts: the business is open
  * (some team works before and after) but no team's shift covers them.
- * Only for days that two or more teams work.
+ * Only for days that two or more teams work (including overnight and 24h shifts).
  */
 export function companyGaps(
   teams: TeamOverview[],
@@ -91,13 +95,32 @@ export function companyGaps(
   const found: CompanyGap[] = [];
   for (let offset = 0; offset < 7; offset++) {
     const date = addDays(monday, offset);
-    const spans = teams
-      .map((team) => team.shifts[date])
-      .filter((span): span is { start: string; end: string } => Boolean(span))
-      .map((span) => [minutesOf(span.start), minutesOf(span.end)] as const)
-      .filter(([start, end]) => end > start)
-      .sort((a, b) => a[0] - b[0]);
-    if (spans.length < 2) continue;
+    const previousDate = addDays(monday, offset - 1);
+    const spans: (readonly [number, number])[] = [];
+    const activeTeams = new Set<string>();
+    for (const team of teams) {
+      if (previousDate) {
+        const prev = team.shifts[previousDate];
+        if (prev) {
+          const pStart = minutesOf(prev.start);
+          const pEnd = minutesOf(prev.end);
+          if (pEnd < pStart && pEnd > 0) {
+            spans.push([0, pEnd]);
+            activeTeams.add(team.id);
+          }
+        }
+      }
+      const span = team.shifts[date];
+      if (!span) continue;
+      const start = minutesOf(span.start);
+      const end = minutesOf(span.end);
+      activeTeams.add(team.id);
+      if (start === end) spans.push([0, 1440]);
+      else if (end > start) spans.push([start, end]);
+      else spans.push([start, 1440]);
+    }
+    if (activeTeams.size < 2 || spans.length < 2) continue;
+    spans.sort((a, b) => a[0] - b[0]);
     let reach = spans[0][1];
     for (const [start, end] of spans.slice(1)) {
       if (start > reach)

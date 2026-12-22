@@ -1,4 +1,5 @@
 import { addDays, isCivilDate, requireMonday } from "./dates";
+import { isCoverageIssue } from "./dayTurns";
 import {
   engineIndex,
   getLiveWeek,
@@ -520,7 +521,7 @@ export function suggestPreferenceSwaps(
         "Sugestão de uma troca nesta semana; não é uma solução ótima global. Confira a prévia antes de confirmar.",
         "A equidade de horas ao longo do ciclo e preferências em compensações futuras precisam de revisão própria.",
       ];
-      if (after.issues.some((issue) => issue.code === "coverage"))
+      if (after.issues.some((issue) => isCoverageIssue(issue)))
         warnings.push(
           "A cobertura já insuficiente continua pendente; esta troca não resolve a falta de pessoas.",
         );

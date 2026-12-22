@@ -11,14 +11,26 @@ import {
   restAssignmentFor,
   shiftForWeekday,
 } from "../domain/rotation";
+import { MAX_TURNS, validateComposedVersion } from "../domain/teamBrief";
 import { z } from "zod";
 import type { AppData } from "../domain/types";
 import { coverageFingerprint, fingerprint, sameShift } from "../domain/engine";
-import { liquidMinutes } from "../domain/hours";
+import { isCoverageIssue, missingPeople } from "../domain/dayTurns";
+import { liquidMinutes, validateShift } from "../domain/hours";
+import { routineExplains, validateRoutine } from "../domain/personRoutines";
 import { validateStaffingInput } from "../domain/staffing";
-import { closedMaskOf, validateRestPlan } from "../domain/restPlan";
+import {
+  closedMaskOf,
+  MAX_PLAN_BLOCKS,
+  validateRestPlan,
+} from "../domain/restPlan";
 import { validateCostSettings, validateDailyLimit } from "../domain/overtime";
-import { isCivilDate, weekdayOf, weeksBetween } from "../domain/dates";
+import {
+  isCivilDate,
+  mondayOf,
+  weekdayOf,
+  weeksBetween,
+} from "../domain/dates";
 import {
   validateDemandProfile,
   type DemandProfile,
@@ -52,10 +64,14 @@ const shift = z
     start: clock,
     end: clock,
     breakMinutes: z.number().int().min(0).max(960),
+    // 2.12: position of the break and planned overtime inside the shift.
+    breakStart: clock.optional(),
+    overtimeMinutes: z.number().int().min(1).max(120).optional(),
+    overtimeAt: z.literal("start").optional(),
   })
   .refine((value) => {
     try {
-      liquidMinutes(value);
+      validateShift(value);
       return true;
     } catch {
       return false;
@@ -76,13 +92,21 @@ const restDay = z.union([
   z.literal(2),
   z.literal(3),
   z.literal(5),
-  z.number().int().min(129).max(254),
+  // 255: a week without work for the person (a relief person, 2.15).
+  z.number().int().min(129).max(255),
 ]);
 const weekdayList = z
   .array(z.number().int().min(0).max(6))
   .min(1)
   .max(7)
   .refine((days) => new Set(days).size === days.length, "Dias repetidos.");
+const planTable = (most: number) =>
+  z
+    .array(
+      z.array(z.number().int().min(0).max(most)).min(MIN_TEAM).max(MAX_TEAM),
+    )
+    .min(1)
+    .max(MAX_PLAN_BLOCKS);
 const restPlanSchema = z.object({
   openDays: weekdayList,
   workDays: z.number().int().min(1).max(6),
@@ -95,6 +119,9 @@ const restPlanSchema = z.object({
     .min(MIN_TEAM)
     .max(MAX_TEAM)
     .optional(),
+  // 2.15: plan composed from the need of each day; checked by validateRestPlan.
+  table: planTable(127).optional(),
+  turnTable: planTable(2 ** 14 - 1).optional(),
 });
 const weekRestInfo = z.object({
   rhythm: z.enum(["fixed", "rotating", "hybrid"]),
@@ -107,6 +134,7 @@ const weekRestInfo = z.object({
     .int()
     .min(1)
     .max(MAX_TEAM * 4),
+  composed: z.boolean().optional(),
 });
 const employee = z.object({
   id,
@@ -187,6 +215,7 @@ const peopleIds = z
     (items) => new Set(items).size === items.length,
     "Colaborador duplicado.",
   );
+const turnLabel = z.string().trim().min(1).max(40);
 const scheduleDay = z
   .object({
     date: civilDate,
@@ -201,6 +230,19 @@ const scheduleDay = z
     personShifts: z.record(id, shift).optional(),
     extra: peopleIds.optional(),
     dayOff: peopleIds.optional(),
+    // 2.15: the turns of the day, when there is more than one.
+    turns: z
+      .array(
+        z.object({
+          label: turnLabel,
+          shift,
+          minimum: z.number().int().min(0).max(MAX_TEAM),
+          people: peopleIds,
+        }),
+      )
+      .min(2)
+      .max(MAX_TURNS)
+      .optional(),
     minimum: z.number().int().min(0).max(MAX_TEAM),
     issues: z.array(issue),
   })
@@ -217,7 +259,18 @@ const scheduleDay = z
         day.working.includes(person),
       ),
     "A escala contém trabalho em folga, ausência ou dia fechado.",
-  );
+  )
+  .refine((day) => {
+    if (!day.turns) return true;
+    // Whoever works is in exactly one turn.
+    const inTurns = day.turns.flatMap((turn) => turn.people);
+    return (
+      !day.closed &&
+      inTurns.length === day.working.length &&
+      new Set(inTurns).size === inTurns.length &&
+      inTurns.every((person) => day.working.includes(person))
+    );
+  }, "Confira quem trabalha em cada turno do dia.");
 const week = z
   .object({
     monday,
@@ -350,9 +403,9 @@ const week = z
         fail("Feriado com data diferente do dia da escala.");
       if (
         !day.closed &&
-        day.working.length < day.minimum &&
+        missingPeople(day) > 0 &&
         !day.issues.some(
-          (entry) => entry.code === "coverage" && entry.severity === "error",
+          (entry) => isCoverageIssue(entry) && entry.severity === "error",
         )
       )
         fail("O déficit de cobertura precisa permanecer visível.");
@@ -384,10 +437,16 @@ const step = z
     employeeB: id,
     beforeA: restDay,
     beforeB: restDay,
+    beforeTurnA: z.number().int().min(0).max(16383).optional(),
+    beforeTurnB: z.number().int().min(0).max(16383).optional(),
   })
   .refine(
     (value) =>
-      value.employeeA !== value.employeeB && value.beforeA !== value.beforeB,
+      value.employeeA !== value.employeeB &&
+      (value.beforeA !== value.beforeB ||
+        (value.beforeTurnA !== undefined &&
+          value.beforeTurnB !== undefined &&
+          value.beforeTurnA !== value.beforeTurnB)),
     "Selecione duas pessoas com folgas diferentes.",
   );
 const base = {
@@ -521,6 +580,12 @@ const event = z.discriminatedUnion("kind", [
     kind: z.literal("extra"),
     date: civilDate,
     employeeId: id,
+    turn: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_TURNS - 1)
+      .optional(),
   }),
   z.object({
     ...base,
@@ -541,6 +606,8 @@ const costsSchema = z
     sundayHolidayPercent: z.number().min(0).max(300),
     chargesPercent: z.number().min(0).max(150).optional(),
     overtimeReflex: z.boolean().optional(),
+    everySundayPremium: z.boolean().optional(),
+    benefitsPerPerson: z.number().optional(),
   })
   .superRefine((value, context) => {
     try {
@@ -552,10 +619,18 @@ const costsSchema = z
 // The movement profile is a perception the manager answers in one minute; its
 // validation lives with the domain so screens and imports share the messages.
 const profileLevel = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
+const weekdayIntensity = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+]);
 const profilePeople = z.number().int().min(1).max(MAX_TEAM);
 const demandProfileSchema = z
   .object({
     weekdays: z.array(profileLevel).length(7),
+    weekdayScale: z.array(weekdayIntensity).length(7).optional(),
     monthParts: z.array(profileLevel).length(3),
     months: z.array(profileLevel).length(12),
     holidayEves: z.boolean(),
@@ -589,6 +664,52 @@ const staffingPolicySchema = z
     }
   });
 
+// Answers of a composed schedule and the turns they give (2.15). What ties them
+// to the hours, the coverage and the rests is checked by the domain function.
+const openHours = z.object({ start: clock, end: clock });
+const teamBriefSchema = z.object({
+  open: z.array(openHours.nullable()).length(7),
+  atOnce: z.array(z.number().int().min(0).max(MAX_TEAM)).length(7),
+  workDays: z.number().int().min(1).max(6),
+  breakMinutes: z.number().int().min(0).max(240),
+  split: z
+    .union([z.literal(1), z.literal(2), z.literal(3), z.literal("staggered")])
+    .optional(),
+  turnHours: z.array(openHours).min(1).max(MAX_TURNS).optional(),
+  turnDelta: z
+    .array(z.number().int().min(-MAX_TEAM).max(MAX_TEAM))
+    .max(MAX_TURNS)
+    .optional(),
+  surplus: z.enum(["exact", "reinforce", "half-days"]),
+  people: z
+    .record(
+      id,
+      z.object({
+        workDays: z.number().int().min(1).max(6).optional(),
+        restDays: weekdays.optional(),
+        relief: z.boolean().optional(),
+        turn: z
+          .number()
+          .int()
+          .min(0)
+          .max(MAX_TURNS - 1)
+          .optional(),
+      }),
+    )
+    .optional(),
+  variant: z.number().int().min(0).max(9999).optional(),
+});
+const scheduleTurns = z
+  .array(
+    z.object({
+      label: turnLabel,
+      shifts: z.array(shift.nullable()).length(7),
+      need: z.array(z.number().int().min(0).max(MAX_TEAM)).length(7),
+    }),
+  )
+  .min(2)
+  .max(MAX_TURNS);
+
 export const appDataSchema = z
   .object({
     schemaVersion: z.union([z.literal(1), z.literal(2)]),
@@ -615,6 +736,12 @@ export const appDataSchema = z
           saturdayShift: shift,
           dayShifts: z.array(shift).length(7).optional(),
           coverage: z.array(z.number().int().min(0).max(MAX_TEAM)).length(7),
+          brief: teamBriefSchema.optional(),
+          turns: scheduleTurns.optional(),
+          weeklyLimits: z
+            .record(id, z.number().positive().max(168).nullable())
+            .optional(),
+          contractWeeklyHours: z.number().positive().max(168).nullable().optional(),
           createdAt: timestamp,
         }),
       )
@@ -688,6 +815,42 @@ export const appDataSchema = z
         )
         .max(10000)
         .optional(),
+      personRoutines: z
+        .array(
+          z
+            .object({
+              employeeId: id,
+              effectiveFrom: monday,
+              lunch: z
+                .object({
+                  start: clock,
+                  minutes: z.number().int().min(15).max(120),
+                })
+                .optional(),
+              overtime: z
+                .object({
+                  minutes: z.number().int().min(5).max(120),
+                  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+                  at: z.enum(["end", "start"]),
+                })
+                .optional(),
+            })
+            .superRefine((value, context) => {
+              try {
+                validateRoutine(value);
+              } catch (cause) {
+                context.addIssue({
+                  code: "custom",
+                  message: (cause as Error).message,
+                });
+              }
+            }),
+        )
+        .max(10000)
+        .optional(),
+      laborAgreement: z
+        .object({ sixDays: z.boolean(), updatedAt: timestamp })
+        .optional(),
       availabilityVersions: z
         .array(
           z.object({
@@ -720,6 +883,21 @@ export const appDataSchema = z
       setupCompletedAt: timestamp.optional(),
       holidayScope: z
         .enum(["vitoria-da-conquista", "bahia", "national"])
+        .optional(),
+      holidayPolicy: z
+        .object({
+          mode: z.enum(["open", "closed"]),
+          optional: z.enum(["open", "closed"]),
+          except: z
+            .array(z.string().trim().min(1).max(200))
+            .max(100)
+            .refine(
+              (names) => new Set(names).size === names.length,
+              "Feriado repetido.",
+            )
+            .optional(),
+          updatedAt: timestamp,
+        })
         .optional(),
     }),
   })
@@ -771,6 +949,11 @@ export const appDataSchema = z
         )
       )
         fail("Posições do rodízio inconsistentes.");
+      if (
+        version.weeklyLimits &&
+        Object.keys(version.weeklyLimits).some((key) => !ids.has(key))
+      )
+        fail("Limite semanal associado a uma pessoa que não existe na equipe.");
       const count = Object.keys(version.startingPositions).length;
       if (version.restPlan) {
         if (!isWeeklyModel(version.mode))
@@ -788,8 +971,17 @@ export const appDataSchema = z
               : version.mode === "6X1"
                 ? 6
                 : undefined;
-        if (expected !== undefined && version.restPlan.workDays !== expected)
+        if (
+          expected !== undefined &&
+          version.restPlan.workDays !== expected &&
+          !version.restPlan.table
+        )
           fail("Os dias de trabalho não correspondem ao regime.");
+        try {
+          validateComposedVersion(version, ids);
+        } catch (error) {
+          fail((error as Error).message);
+        }
       } else {
         try {
           validatePattern(version.mode, version.weeklyPattern);
@@ -801,7 +993,10 @@ export const appDataSchema = z
       }
       if (
         version.coverage.some(
-          (n, day) => n > count || (n !== 0 && closedOn(version, day)),
+          (n, day) =>
+            // The need is the manager's answer (2.15): it may be larger than
+            // the team of today, and the gap stays visible.
+            (n > count && !version.brief) || (n !== 0 && closedOn(version, day)),
         )
       )
         fail("Confira a cobertura da equipe e dos dias fechados.");
@@ -832,6 +1027,10 @@ export const appDataSchema = z
       value.settings.standingShifts?.some((row) => !ids.has(row.employeeId))
     )
       fail("Jornada de colaborador inexistente.");
+    if (
+      value.settings.personRoutines?.some((row) => !ids.has(row.employeeId))
+    )
+      fail("Rotina de colaborador inexistente.");
     for (const item of value.events) {
       if (item.kind === "absence" && !ids.has(item.employeeId))
         fail("Ausência de colaborador inexistente.");
@@ -842,7 +1041,9 @@ export const appDataSchema = z
         (!ids.has(item.employeeId) ||
           (item.coverId !== undefined &&
             (!ids.has(item.coverId) || item.coverId === item.employeeId)) ||
-          item.compensateDate === item.date)
+          item.compensateDate === item.date ||
+          (item.compensateDate !== undefined &&
+            mondayOf(item.compensateDate) !== mondayOf(item.date)))
       )
         fail("Folga avulsa inválida.");
       if (item.kind === "shift" && item.employeeId && !ids.has(item.employeeId))
@@ -863,18 +1064,26 @@ export const appDataSchema = z
       if (item.kind === "swap" && item.equity === "balanced") {
         const balance = new Map<string, number>();
         for (const entry of item.steps)
-          for (const [person, before, after] of [
-            [entry.employeeA, entry.beforeA, entry.beforeB],
-            [entry.employeeB, entry.beforeB, entry.beforeA],
+          for (const [person, before, after, beforeTurn, afterTurn] of [
+            [
+              entry.employeeA,
+              entry.beforeA,
+              entry.beforeB,
+              entry.beforeTurnA,
+              entry.beforeTurnB,
+            ],
+            [
+              entry.employeeB,
+              entry.beforeB,
+              entry.beforeA,
+              entry.beforeTurnB,
+              entry.beforeTurnA,
+            ],
           ] as const) {
-            balance.set(
-              `${person}:${before}`,
-              (balance.get(`${person}:${before}`) ?? 0) - 1,
-            );
-            balance.set(
-              `${person}:${after}`,
-              (balance.get(`${person}:${after}`) ?? 0) + 1,
-            );
+            const beforeKey = `${person}:${before}:${beforeTurn ?? ""}`;
+            const afterKey = `${person}:${after}:${afterTurn ?? ""}`;
+            balance.set(beforeKey, (balance.get(beforeKey) ?? 0) - 1);
+            balance.set(afterKey, (balance.get(afterKey) ?? 0) + 1);
           }
         if ([...balance.values()].some((amount) => amount !== 0))
           fail(
@@ -979,7 +1188,7 @@ export const appDataSchema = z
       if (
         allIssues.some(
           (entry) =>
-            entry.authorized && (entry.code !== "coverage" || !authorization),
+            entry.authorized && (!isCoverageIssue(entry) || !authorization),
         )
       )
         fail("Exceção de cobertura sem autorização correspondente.");
@@ -1029,6 +1238,21 @@ export const appDataSchema = z
             event.date === day.date &&
             !event.employeeId,
         );
+        const ruleTurns = (rule.turns ?? []).filter(
+          (turn) => turn.shifts[day.weekday] !== null,
+        );
+        if (
+          day.turns?.some(
+            (turn) =>
+              !ruleTurns.some(
+                (entry) =>
+                  entry.label === turn.label &&
+                  entry.need[day.weekday] === turn.minimum &&
+                  sameShift(entry.shifts[day.weekday]!, turn.shift),
+              ),
+          )
+        )
+          fail("Os turnos da publicação divergem da regra preservada.");
         if (
           (!sameShift(day.shift, plannedShift) &&
             !dayDecisions.some(
@@ -1050,6 +1274,49 @@ export const appDataSchema = z
                 row.effectiveFrom <= day.date &&
                 row.shift !== null &&
                 sameShift(row.shift, personShift),
+            ) &&
+            // 2.15: the hours of the person's turn (including days where only
+            // one turn of a multi-turn rule operates, so `day.turns` is omitted).
+            !day.turns?.some(
+              (turn) =>
+                turn.people.includes(person) &&
+                sameShift(turn.shift, personShift),
+            ) &&
+            !(
+              !day.turns &&
+              !dayDecisions.length &&
+              day.holiday?.operation !== "special_hours" &&
+              ruleTurns.some((entry) =>
+                sameShift(entry.shifts[day.weekday]!, personShift),
+              )
+            ) &&
+            // 2.12: own lunch and planned overtime on the person's hours.
+            !routineExplains(
+              value.settings.personRoutines,
+              [
+                ...(value.settings.standingShifts ?? [])
+                  .filter(
+                    (row) =>
+                      row.employeeId === person &&
+                      row.effectiveFrom <= day.date &&
+                      row.shift !== null,
+                  )
+                  .map((row) => row.shift!),
+                ...(day.turns ?? [])
+                  .filter((turn) => turn.people.includes(person))
+                  .map((turn) => turn.shift),
+                ...(!day.turns &&
+                !dayDecisions.length &&
+                day.holiday?.operation !== "special_hours"
+                  ? ruleTurns.map((entry) => entry.shifts[day.weekday]!)
+                  : []),
+              ],
+              person,
+              day.date,
+              day.weekday,
+              day.shift,
+              personShift,
+              sameShift,
             ) &&
             !decided.some(
               (event) =>

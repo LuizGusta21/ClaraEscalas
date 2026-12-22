@@ -1,39 +1,40 @@
 import { addDays, positiveModulo, weeksBetween } from "./dates";
 import { getLiveWeek, latestPublication } from "./engine";
 import { liquidMinutes } from "./hours";
+import { hasTurns, missingPeople } from "./dayTurns";
 import {
   closedOn,
-  effectivePlan,
   employeesForWeek,
+  fullCycleWeeks,
   isRestDay,
-  isWeeklyModel,
   modelForWeek,
   openDaysOf,
   restAssignmentFor,
   shiftForWeekday,
-  versionCycleLength,
+  weeklyLimitFor,
   workDaysOf,
 } from "./rotation";
-import {
-  buildRestPlan,
-  distributeRest,
-  planRestMask,
-  restQuotas,
-} from "./restPlan";
+import { checkArrangement, distributeRest, ruleDraft } from "./restPlan";
 import { weekdayPriority } from "./segments";
-import { restAvoidAt, unavailableAt } from "./profileInsights";
+import {
+  reorganizeAvoidAt,
+  rulePlanOf,
+  unavailableAt,
+} from "./profileInsights";
 import {
   costSettings,
   employerCost,
   overtimeCost,
   overtimeOf,
+  premiumDay,
   salaryOf,
   WEEKS_PER_MONTH,
   weekOvertime,
 } from "./overtime";
 import { MAX_CONSECUTIVE_WORK_DAYS } from "./laborRules";
+import { weekLaw } from "./laborLaw";
 import { sundayOverview, sundayRuleWeeks } from "./sundays";
-import type { AppData } from "./types";
+import type { AppData, ModelVersion, ScheduleDay, Week } from "./types";
 
 /**
  * Team capacity against the daily minimums, in a regular week (no absences,
@@ -113,12 +114,10 @@ export interface CapacityDiagnosis {
 
 function limitMinutesOf(
   data: AppData,
+  version: ModelVersion,
   employeeId?: string,
 ): number | undefined {
-  const employee = employeeId
-    ? data.employees.find((person) => person.id === employeeId)
-    : undefined;
-  const hours = employee?.maxWeeklyHours ?? data.settings.contractWeeklyHours;
+  const hours = weeklyLimitFor(data, version, employeeId);
   return hours === undefined ? undefined : Math.round(hours * 60);
 }
 const dailyLimitOf = (data: AppData) =>
@@ -136,23 +135,31 @@ export function diagnoseCapacity(
   const n = employees.length;
   const openDays = openDaysOf(version);
   const k = Math.max(1, workDaysOf(version));
-  const rest = openDays.length - k;
   const minimums = Array.from({ length: 7 }, (_, day) =>
     closedOn(version, day) ? 0 : (version.coverage[day] ?? 0),
   );
   const required = minimums.reduce((sum, value) => sum + value, 0);
   const peak = Math.max(0, ...minimums);
   const mathMinimum = Math.max(peak, Math.ceil(required / k), 1);
-  // The rule as it is: the free weekend turn of the hybrid rhythm and the
-  // people who cannot work a weekday (they hold a place, like the advice).
-  const plan = isWeeklyModel(version.mode) ? effectivePlan(version) : undefined;
+  // The rule as it is, evaluated exactly as the coverage advice does
+  // (checkArrangement, the plan the rule change would save): the free weekend
+  // turn of the hybrid rhythm, each person's unavailable days (with fixed
+  // rests, a rest goes there first) and today's rests kept where they can be.
+  const rulePlan = rulePlanOf(version);
+  const draft = ruleDraft(
+    {
+      rhythm: rulePlan.rhythm,
+      everyWeeks: rulePlan.everyWeeks,
+      ...(rulePlan.weekendDays ? { weekendDays: [...rulePlan.weekendDays] } : {}),
+      ...(rulePlan.turnSlots ? { keepLoad: true } : {}),
+    },
+    openDays,
+    k,
+  );
   const turn =
-    plan?.rhythm === "hybrid" && plan.everyWeeks >= 1
-      ? { days: [...(plan.weekendDays ?? [6])], everyWeeks: plan.everyWeeks }
+    draft.rhythm === "hybrid"
+      ? { days: [...(draft.weekendDays ?? [6])], everyWeeks: draft.everyWeeks }
       : undefined;
-  const candidates = turn
-    ? openDays.filter((day) => !turn.days.includes(day))
-    : openDays;
   const unavailable = unavailableAt(data, monday);
   const cannotWork = (employeeId: string, weekday: number) =>
     (unavailable.get(employeeId) ?? []).includes(weekday);
@@ -161,68 +168,23 @@ export function diagnoseCapacity(
       ? employees.filter((employee) => cannotWork(employee.id, day)).length
       : 0,
   );
-  const planNeed = minimums.map((value, day) =>
-    openDays.includes(day) ? value + blocked[day] : 0,
-  );
-  /** People on the weekend turn in week `week` of the cycle (p ≡ week). */
-  const onTurn = (count: number, week: number) => {
-    if (!turn) return 0;
-    let resting = 0;
-    for (let position = 0; position < count; position++)
-      if (positiveModulo(week - position, turn.everyWeeks) === 0) resting++;
-    return resting;
-  };
-  // "Manter carga cheia": weekdays given back on the turn count week by week,
-  // so the arrangement is built as the rule change would build it.
-  const keptPlan = (people: number) =>
-    plan?.turnSlots && turn
-      ? buildRestPlan(
-          {
-            openDays,
-            workDays: k,
-            rhythm: "hybrid",
-            everyWeeks: turn.everyWeeks,
-            weekendDays: turn.days,
-            keepLoad: true,
-          },
-          people,
-          planNeed,
-          [],
-          weekdayPriority(
-            data.settings.demandProfile,
-            data.settings.businessSegment,
-          ) ?? [],
-          restAvoidAt(data, monday, version.startingPositions).slice(0, people),
-        )
-      : null;
+  const priority =
+    weekdayPriority(
+      data.settings.demandProfile,
+      data.settings.businessSegment,
+    ) ?? [];
+  const avoid = reorganizeAvoidAt(data, monday, version);
+  const arrangement = (people: number) =>
+    checkArrangement(draft, people, minimums, priority, avoid.slice(0, people));
   let verifiedPeople: number | null = null;
   for (
     let people = mathMinimum;
     people <= Math.max(mathMinimum, 60);
     people++
   ) {
-    const rows = distributeRest(candidates, rest, people, planNeed);
-    const worstTurn = turn ? Math.ceil(people / turn.everyWeeks) : 0;
-    const kept = keptPlan(people);
-    const ok = kept
-      ? Array.from({ length: kept.everyWeeks }, (_, week) => week).every(
-          (week) =>
-            openDays.every(
-              (day) =>
-                kept.slots.filter(
-                  (_, position) =>
-                    planRestMask(kept, position, week) & (1 << day),
-                ).length <=
-                people - planNeed[day],
-            ),
-        )
-      : openDays.every(
-          (day) =>
-            people -
-              rows.filter((row) => row.includes(day)).length -
-              (turn?.days.includes(day) ? worstTurn : 0) >=
-            planNeed[day],
-        );
+    const ok = arrangement(people).missing.every((week) =>
+      week.every((value) => value === 0),
+    );
     if (ok) {
       verifiedPeople = people;
       break;
@@ -230,10 +192,10 @@ export function diagnoseCapacity(
   }
   const weekIndex = weeksBetween(version.anchorMonday, monday);
   // The current arrangement first, as the advice reads it: when it already
-  // meets every minimum in each week of the cycle (up to 12), nobody is
-  // missing, whatever a rebuilt arrangement would do (for example, someone
-  // who cannot work on Mondays already rests on Mondays).
-  const adviceCycle = Math.max(1, Math.min(versionCycleLength(version), 12));
+  // meets every minimum in each week of the whole cycle, nobody is missing,
+  // whatever a rebuilt arrangement would do (for example, someone who cannot
+  // work on Mondays already rests on Mondays).
+  const adviceCycle = fullCycleWeeks(version);
   let coversNow = true;
   for (let week = 0; week < adviceCycle && coversNow; week++)
     for (const weekday of openDays) {
@@ -259,15 +221,11 @@ export function diagnoseCapacity(
   // (for example 3 work days with a free weekend turn): hiring is not the way.
   const noPlanWithin =
     verifiedPeople === null ? Math.max(mathMinimum, 60) : undefined;
-  const quotas = restQuotas(candidates, rest, n, planNeed);
-  const turnNow = onTurn(n, weekIndex);
-  const keptNow = keptPlan(n);
-  // With "keep full load" the rests of a week come from that plan's own masks:
-  // mixing them with the quotas of another arrangement would count people twice.
-  const keptRests = (weekday: number, week: number) =>
-    keptNow!.slots.filter(
-      (_, position) => planRestMask(keptNow!, position, week) & (1 << weekday),
-    ).length;
+  // The best arrangement of this team, week by week of its cycle; this week
+  // is the one at the same place of the cycle (the anchor is kept).
+  const bestNow = arrangement(n);
+  const thisWeek =
+    bestNow.working[positiveModulo(weekIndex, bestNow.working.length)];
   const days: CapacityDay[] = Array.from({ length: 7 }, (_, weekday) => {
     const open = openDays.includes(weekday);
     const working = employees.filter(
@@ -286,34 +244,15 @@ export function diagnoseCapacity(
       open,
       minimum: minimums[weekday],
       scheduled: open ? working : 0,
-      bestPossible: !open
-        ? 0
-        : keptNow
-          ? Math.max(0, n - blocked[weekday] - keptRests(weekday, weekIndex))
-          : n -
-            (quotas.get(weekday) ?? 0) -
-            blocked[weekday] -
-            (turn?.days.includes(weekday) ? turnNow : 0),
+      bestPossible: open ? thisWeek[weekday] : 0,
       shiftMinutes: open ? liquidMinutes(shiftForWeekday(version, weekday)) : 0,
     };
   });
   // The day the best arrangement of this team leaves shortest, worst week.
   let tightestDay: CapacityDiagnosis["tightestDay"];
-  const worstTurnNow = turn ? Math.ceil(n / turn.everyWeeks) : 0;
   for (const weekday of openDays) {
     const onWeekend = Boolean(turn?.days.includes(weekday));
-    const working = keptNow
-      ? n -
-        blocked[weekday] -
-        Math.max(
-          ...Array.from({ length: keptNow.everyWeeks }, (_, week) =>
-            keptRests(weekday, week),
-          ),
-        )
-      : n -
-        (quotas.get(weekday) ?? 0) -
-        blocked[weekday] -
-        (onWeekend ? worstTurnNow : 0);
+    const working = Math.min(...bestNow.working.map((week) => week[weekday]));
     const missing = minimums[weekday] - working;
     if (
       missing > 0 &&
@@ -324,7 +263,7 @@ export function diagnoseCapacity(
         weekday,
         working: Math.max(0, working),
         minimum: minimums[weekday],
-        reason: onWeekend && worstTurnNow > 0 ? "weekend-turn" : "unavailable",
+        reason: onWeekend ? "weekend-turn" : "unavailable",
       };
   }
   const gaps = (key: "scheduled" | "bestPossible") =>
@@ -334,10 +273,11 @@ export function diagnoseCapacity(
     );
   const arrangementGaps = gaps("scheduled");
   const structuralGap = gaps("bestPossible");
-  const cycle = Math.min(versionCycleLength(version), 52);
+  const cycle = fullCycleWeeks(version);
   const dailyLimit = dailyLimitOf(data);
+  const costs = costSettings(data.settings);
   const structuralOvertime = employees.map((employee) => {
-    const limit = limitMinutesOf(data, employee.id);
+    const limit = limitMinutesOf(data, version, employee.id);
     let minutes = 0,
       overtime = 0;
     for (let week = 0; week < cycle; week++) {
@@ -352,7 +292,7 @@ export function diagnoseCapacity(
           weekday: day.weekday,
           minutes:
             day.open && !isRestDay(restDay, day.weekday) ? day.shiftMinutes : 0,
-          premium: day.weekday === 6,
+          premium: premiumDay({ weekday: day.weekday }, false, costs),
         })),
         limit,
         dailyLimit,
@@ -427,7 +367,7 @@ export interface StaffingScenario {
  * Two scenarios for the same minimums, compared in hours and estimated cost:
  * - overtime: the current team keeps its real rest arrangement and covers the
  *   missing person-days on rest days, always keeping at least one rest day per
- *   person in each week; averaged over the arrangement cycle (up to 12 weeks);
+ *   person in each week; averaged over the whole cycle (up to 120 weeks);
  * - hire: enough people for the minimums. Current people keep this week's rest
  *   days and the newcomers fill the gaps (one representative week).
  * Monthly values use 52/12 weeks per month. Estimates only.
@@ -507,18 +447,24 @@ export function compareHireVsOvertime(
       worstUncovered = Math.max(worstUncovered, uncovered);
       members.forEach((member, index) => {
         const result = overtimeOf(
-          diagnosis.days.map((day) => ({
-            date: addDays(diagnosis.monday, day.weekday),
-            weekday: day.weekday,
-            minutes:
+          diagnosis.days.map((day) => {
+            const called =
               day.open &&
-              (!rests[index].includes(day.weekday) ||
-                extra[index].includes(day.weekday))
-                ? day.shiftMinutes
-                : 0,
-            premium: day.weekday === 6,
-          })),
-          limitMinutesOf(data, member.employeeId),
+              rests[index].includes(day.weekday) &&
+              extra[index].includes(day.weekday);
+            return {
+              date: addDays(diagnosis.monday, day.weekday),
+              weekday: day.weekday,
+              minutes:
+                day.open && (!rests[index].includes(day.weekday) || called)
+                  ? day.shiftMinutes
+                  : 0,
+              premium: premiumDay(day, called, costs),
+              // A call on a rest day takes the weekly excess first.
+              ...(called ? { called: true } : {}),
+            };
+          }),
+          limitMinutesOf(data, modelForWeek(data, diagnosis.monday), member.employeeId),
           dailyLimit,
         );
         totals[index].minutes += result.minutes;
@@ -612,24 +558,33 @@ export function compareHireVsOvertime(
   }));
   return {
     hire: simulate("hire", hired, 1, false),
-    overtime: simulate(
-      "overtime",
-      current,
-      Math.min(versionCycleLength(version), 12),
-      true,
-    ),
+    overtime: simulate("overtime", current, fullCycleWeeks(version), true),
   };
 }
 
 export interface CoverSuggestion {
   date: string;
   employeeId: string;
+  /**
+   * The call gives the person more work days in the week than EC 141/2026
+   * allows without a collective agreement (CLARA 2.14): kept only when no
+   * call within the law covers the day, and saved only after the manager
+   * confirms they are aware.
+   */
+  beyondLaw?: boolean;
+  /** Work days of the person in the week with the call (with beyondLaw). */
+  workDays?: number;
+  /** Turn the person is called for, by its place in the rule (2.15). */
+  turn?: number;
 }
 /**
  * Concrete overtime cover for missing people in a real week. Only people on a
  * rotation rest day may be called; absent people and closed days are never used.
  * A call is rejected if it creates seven consecutive work days or a rest shorter
- * than 11 h, including the Monday after a Sunday call.
+ * than 11 h, including the Monday after a Sunday call. Calls within the
+ * weekly work days of the law come first; a call beyond them is used only
+ * when nobody else can cover, and it is marked (beyondLaw): the manager, who
+ * knows the agreements of the category, decides.
  */
 export function suggestOvertimeCover(
   data: AppData,
@@ -691,13 +646,28 @@ export function suggestOvertimeCover(
       horizon: sundayRule,
     }).people.find((person) => person.employee.id === employeeId)?.breach;
   const initial = getLiveWeek(data, monday);
+  // EC 141/2026 without an agreement: up to `lawDays` work days a week.
+  const law = weekLaw(monday, data.settings);
+  const lawDays = law.ec141 && !law.agreement ? law.maxWorkDays : 7;
+  const workDaysIn = (week: Week, employeeId: string) =>
+    week.days.filter((item) => item.working.includes(employeeId)).length;
+  const { turns } = modelForWeek(data, monday);
+  /** The turn that lacks more people on a day; undefined with a single one. */
+  const shortTurn = (day: ScheduleDay): number | undefined => {
+    if (!turns || !hasTurns(day)) return undefined;
+    const lacks = (turn: { minimum: number; people: string[] }) =>
+      turn.minimum - turn.people.length;
+    const worst = day.turns!.reduce((a, b) => (lacks(b) > lacks(a) ? b : a));
+    return turns.findIndex((turn) => turn.label === worst.label);
+  };
   for (const day of initial.days) {
     if (day.closed) continue;
-    let missing =
-      day.minimum -
-      getLiveWeek(simulated, monday).days[day.weekday].working.length;
+    let missing = missingPeople(
+      getLiveWeek(simulated, monday).days[day.weekday],
+    );
     while (missing > 0) {
       const current = getLiveWeek(simulated, monday);
+      const turn = shortTurn(current.days[day.weekday]);
       const options = current.days[day.weekday].off
         .filter(
           (id) =>
@@ -714,6 +684,7 @@ export function suggestOvertimeCover(
                 kind: "extra",
                 date: day.date,
                 employeeId,
+                ...(turn !== undefined ? { turn } : {}),
                 createdAt: "2026-01-01T00:00:00.000Z",
                 reason: "Prévia de cobertura com hora extra",
               },
@@ -736,10 +707,18 @@ export function suggestOvertimeCover(
             if (after && (!before || after < before)) return null;
           }
           const after = getLiveWeek(candidate, monday);
-          const overtime = weekOvertime(after, data.settings)[employeeId];
+          const overtime = weekOvertime(
+            after,
+            data.settings,
+            candidate.events,
+          )[employeeId];
+          const workDays = workDaysIn(after, employeeId);
           return {
             employeeId,
             candidate,
+            beyondLaw:
+              workDays > lawDays && workDays > workDaysIn(initial, employeeId),
+            workDays,
             overtime: overtime.overtimeMinutes,
             minutes: overtime.minutes,
             position: current.employees.find((e) => e.id === employeeId)!
@@ -751,6 +730,7 @@ export function suggestOvertimeCover(
         )
         .sort(
           (a, b) =>
+            Number(a.beyondLaw) - Number(b.beyondLaw) ||
             a.overtime - b.overtime ||
             a.minutes - b.minutes ||
             a.position - b.position,
@@ -761,7 +741,12 @@ export function suggestOvertimeCover(
         break;
       }
       simulated = best.candidate;
-      suggestions.push({ date: day.date, employeeId: best.employeeId });
+      suggestions.push({
+        date: day.date,
+        employeeId: best.employeeId,
+        ...(turn !== undefined ? { turn } : {}),
+        ...(best.beyondLaw ? { beyondLaw: true, workDays: best.workDays } : {}),
+      });
       missing--;
     }
   }

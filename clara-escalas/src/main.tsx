@@ -11,6 +11,10 @@ import "./styles/evolution.css";
 import "./styles/performance.css";
 import "./styles/identity.css";
 import "./styles/insights.css";
+import "./styles/v212.css";
+import "./styles/v213.css";
+import "./styles/v214.css";
+import "./styles/v215.css";
 
 preloadSavedData();
 ReactDOM.createRoot(document.getElementById("root")!).render(

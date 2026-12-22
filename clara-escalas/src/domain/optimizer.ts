@@ -1,4 +1,5 @@
 import { addDays, formatDate, mondayOf, requireMonday } from "./dates";
+import { hasTurns, isCoverageIssue, missingPeople } from "./dayTurns";
 import {
   assignmentsForWeek,
   assertEditable,
@@ -36,6 +37,7 @@ import {
   isRestDay,
   isWeeklyModel,
   modelForWeek,
+  turnOnWeekday,
 } from "./rotation";
 
 const CATEGORIES: RestDay[] = [1, 2, 3, 5];
@@ -57,13 +59,24 @@ function stepFor(
   employeeA: string,
   employeeB: string,
 ): SwapStep {
-  const { assignments } = assignmentsForWeek(data, monday);
+  const { assignments, turns } = assignmentsForWeek(data, monday);
+  const beforeA = assignments[employeeA];
+  const beforeB = assignments[employeeB];
+  const turnDiff =
+    beforeA === beforeB &&
+    turns !== undefined &&
+    turns[employeeA] !== undefined &&
+    turns[employeeB] !== undefined &&
+    turns[employeeA] !== turns[employeeB];
   return {
     monday,
     employeeA,
     employeeB,
-    beforeA: assignments[employeeA],
-    beforeB: assignments[employeeB],
+    beforeA,
+    beforeB,
+    ...(turnDiff
+      ? { beforeTurnA: turns[employeeA], beforeTurnB: turns[employeeB] }
+      : {}),
   };
 }
 function hardStepIssues(data: AppData, step: SwapStep): Issue[] {
@@ -80,7 +93,11 @@ function hardStepIssues(data: AppData, step: SwapStep): Issue[] {
         message: "Selecione duas pessoas diferentes da equipe.",
       },
     ];
-  if (step.beforeA === step.beforeB)
+  const sameTurns =
+    step.beforeTurnA === undefined ||
+    step.beforeTurnB === undefined ||
+    step.beforeTurnA === step.beforeTurnB;
+  if (step.beforeA === step.beforeB && sameTurns)
     return [
       {
         code: "same_rest",
@@ -109,8 +126,18 @@ function hardStepIssues(data: AppData, step: SwapStep): Issue[] {
 function safeFutureStep(data: AppData, step: SwapStep): boolean {
   if (latestPublication(data, step.monday) || hardStepIssues(data, step).length)
     return false;
+  const turnDiffers = (d: number) =>
+    step.beforeTurnA !== undefined &&
+    step.beforeTurnB !== undefined &&
+    !isRestDay(step.beforeA, d) &&
+    !isRestDay(step.beforeB, d) &&
+    turnOnWeekday(step.beforeTurnA, d) !== turnOnWeekday(step.beforeTurnB, d);
   const dates = Array.from({ length: 7 }, (_, d) => d)
-    .filter((d) => isRestDay(step.beforeA, d) !== isRestDay(step.beforeB, d))
+    .filter(
+      (d) =>
+        isRestDay(step.beforeA, d) !== isRestDay(step.beforeB, d) ||
+        turnDiffers(d),
+    )
     .map((d) => addDays(step.monday, d));
   if (
     dates.some((date) =>
@@ -135,17 +162,37 @@ function safeFutureStep(data: AppData, step: SwapStep): boolean {
   const after = getLiveWeek(withSteps(data, [step]), step.monday);
   return !after.issues.some((issue) => issue.severity === "error");
 }
+function turnSummary(week: Week, employeeId: string): string | undefined {
+  const labels: string[] = [];
+  for (const day of week.days) {
+    if (!hasTurns(day)) continue;
+    const found = day.turns!.find((turn) => turn.people.includes(employeeId));
+    if (found && !labels.includes(found.label)) labels.push(found.label);
+  }
+  return labels.length ? labels.join(" / ") : undefined;
+}
 function changesFor(before: Week, after: Week): AssignmentChange[] {
-  return before.employees
-    .filter((e) => before.assignments[e.id] !== after.assignments[e.id])
-    .map((employee) => ({
-      monday: before.monday,
-      employeeId: employee.id,
-      before: before.assignments[employee.id],
-      after: after.assignments[employee.id],
-      beforeMinutes: before.minutes[employee.id],
-      afterMinutes: after.minutes[employee.id],
-    }));
+  return before.employees.flatMap((employee) => {
+    const restChanged =
+      before.assignments[employee.id] !== after.assignments[employee.id];
+    const beforeTurn = turnSummary(before, employee.id);
+    const afterTurn = turnSummary(after, employee.id);
+    const turnChanged = beforeTurn !== afterTurn;
+    const minutesChanged =
+      before.minutes[employee.id] !== after.minutes[employee.id];
+    if (!restChanged && !turnChanged && !minutesChanged) return [];
+    return [
+      {
+        monday: before.monday,
+        employeeId: employee.id,
+        before: before.assignments[employee.id],
+        after: after.assignments[employee.id],
+        beforeMinutes: before.minutes[employee.id],
+        afterMinutes: after.minutes[employee.id],
+        ...(turnChanged ? { beforeTurn, afterTurn } : {}),
+      },
+    ];
+  });
 }
 function balances(ids: string[], steps: SwapStep[]): number[] {
   const values = new Array(ids.length * CATEGORIES.length).fill(0) as number[];
@@ -180,9 +227,10 @@ function hoursBalanced(data: AppData, steps: SwapStep[]): boolean {
 /** Rotating plans can meet the inverse allocation in a later week; fixed ones cannot. */
 function compensable(data: AppData, monday: string): boolean {
   const version = modelForWeek(data, monday);
+  const plan = effectivePlan(version);
   return (
     !isWeeklyModel(version.mode) ||
-    effectivePlan(version)?.rhythm === "rotating"
+    (plan?.rhythm === "rotating" && !plan.table)
   );
 }
 export function findCompensation(data: AppData, initial: SwapStep): SwapStep[] {
@@ -299,15 +347,35 @@ export function previewSwap(data: AppData, input: SwapInput): SwapPreview {
       message: "Crie uma revisão para alterar esta semana publicada.",
     });
   let blocked = issues.some((issue) => issue.severity === "error");
-  const after = blocked
-    ? before
-    : getLiveWeek(withSteps(data, [step]), input.monday);
+  const proposedFirst = blocked ? data : withSteps(data, [step]);
+  const after = blocked ? before : getLiveWeek(proposedFirst, input.monday);
   blocked ||= after.issues.some(
-    (issue) => issue.severity === "error" && issue.code !== "coverage",
+    (issue) => issue.severity === "error" && !isCoverageIssue(issue),
   );
+  const nextMonday = addDays(input.monday, 7);
+  const nextWarnings = blocked
+    ? []
+    : (() => {
+        const pair = [input.employeeA, input.employeeB];
+        const key = (issue: Issue) =>
+          `${issue.code}|${issue.employeeId ?? ""}|${issue.date ?? ""}`;
+        const relevant = (week: Week) =>
+          week.issues.filter(
+            (issue) =>
+              pair.includes(issue.employeeId ?? "") &&
+              (issue.code === "consecutive_days" ||
+                (issue.code === "rest_interval" && issue.date === nextMonday)),
+          );
+        const known = new Set(
+          relevant(getLiveWeek(data, nextMonday)).map(key),
+        );
+        return relevant(getLiveWeek(proposedFirst, nextMonday)).filter(
+          (issue) => !known.has(key(issue)),
+        );
+      })();
   const compensation = blocked ? [] : findCompensation(data, step);
   const changes = changesFor(before, after);
-  let proposed = withSteps(data, [step]);
+  let proposed = proposedFirst;
   for (const future of compensation) {
     const previous = getLiveWeek(proposed, future.monday);
     proposed = withSteps(proposed, [future]);
@@ -320,7 +388,7 @@ export function previewSwap(data: AppData, input: SwapInput): SwapPreview {
     changes,
     compensation,
     equity: compensation.length ? "balanced" : "pending",
-    issues: [...issues, ...after.issues],
+    issues: [...issues, ...after.issues, ...nextWarnings],
     blocked,
     source: previewSource(data, input),
   };
@@ -391,7 +459,7 @@ export function suggestAbsenceSolutions(
   else {
     monday =
       input.after.find((week) =>
-        week.issues.some((issue) => issue.code === "coverage"),
+        week.issues.some((issue) => isCoverageIssue(issue)),
       )?.monday ?? input.after[0].monday;
     data = {
       ...data,
@@ -409,31 +477,41 @@ export function suggestAbsenceSolutions(
     };
   }
   const current = getLiveWeek(data, monday);
-  const deficit = current.days.reduce(
-    (sum, day) => sum + Math.max(0, day.minimum - day.working.length),
-    0,
-  );
+  const deficit = current.days.reduce((sum, day) => sum + missingPeople(day), 0);
   if (!deficit) return [];
   const ids = current.employees.map((employee) => employee.id).sort();
-  const result: { input: SwapInput; deficit: number }[] = [];
+  const nextMonday = addDays(monday, 7);
+  const riskKey = (issue: Issue) =>
+    `${issue.code}|${issue.employeeId ?? ""}|${issue.date ?? ""}`;
+  const riskIssues = (week: Week) =>
+    week.issues.filter(
+      (issue) =>
+        issue.code === "rest_interval" || issue.code === "consecutive_days",
+    );
+  const baseRisks = new Set([
+    ...riskIssues(current).map(riskKey),
+    ...riskIssues(getLiveWeek(data, nextMonday)).map(riskKey),
+  ]);
+  const result: { input: SwapInput; deficit: number; newRisks: number }[] = [];
   for (let a = 0; a < ids.length; a++)
     for (let b = a + 1; b < ids.length; b++) {
       const step = stepFor(data, monday, ids[a], ids[b]);
       if (hardStepIssues(data, step).length) continue;
-      const after = getLiveWeek(withSteps(data, [step]), monday);
+      const simulated = withSteps(data, [step]);
+      const after = getLiveWeek(simulated, monday);
       const worsened = after.days.some(
-        (day, index) =>
-          Math.max(0, day.minimum - day.working.length) >
-          Math.max(
-            0,
-            current.days[index].minimum - current.days[index].working.length,
-          ),
+        (day, index) => missingPeople(day) > missingPeople(current.days[index]),
       );
       const afterDeficit = after.days.reduce(
-        (sum, day) => sum + Math.max(0, day.minimum - day.working.length),
+        (sum, day) => sum + missingPeople(day),
         0,
       );
-      if (afterDeficit < deficit && !worsened)
+      if (afterDeficit < deficit && !worsened) {
+        const afterNext = getLiveWeek(simulated, nextMonday);
+        const newRisks = [
+          ...riskIssues(after),
+          ...riskIssues(afterNext),
+        ].filter((issue) => !baseRisks.has(riskKey(issue))).length;
         result.push({
           input: {
             monday: mondayOf(monday),
@@ -442,10 +520,13 @@ export function suggestAbsenceSolutions(
             reason: "Sugestão para reduzir déficit de cobertura",
           },
           deficit: afterDeficit,
+          newRisks,
         });
+      }
     }
-  return result
-    .sort((a, b) => a.deficit - b.deficit)
-    .map((result) => result.input)
-    .slice(0, 3);
+  const clean = result.filter((item) => item.newRisks === 0);
+  const ranked = (clean.length ? clean : result).sort(
+    (a, b) => a.newRisks - b.newRisks || a.deficit - b.deficit,
+  );
+  return ranked.map((item) => item.input).slice(0, 3);
 }

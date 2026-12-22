@@ -1,4 +1,4 @@
-import { getLiveWeek } from "./engine";
+import { assignmentsForWeek, getLiveWeek } from "./engine";
 import { previewAbsence } from "./mutations";
 import { applySwap, previewSwap } from "./optimizer";
 import {
@@ -54,12 +54,27 @@ export function previewAbsenceSolution(
   const absence = previewAbsence(data, input);
   const draft = withAbsence(data, input, true);
   const swap = previewSwap(draft, swapInput);
+  const { turns } = assignmentsForWeek(draft, swapInput.monday);
+  const beforeA = swap.before.assignments[swapInput.employeeA];
+  const beforeB = swap.before.assignments[swapInput.employeeB];
+  const turnDiff =
+    beforeA === beforeB &&
+    turns !== undefined &&
+    turns[swapInput.employeeA] !== undefined &&
+    turns[swapInput.employeeB] !== undefined &&
+    turns[swapInput.employeeA] !== turns[swapInput.employeeB];
   const primary = {
     monday: swapInput.monday,
     employeeA: swapInput.employeeA,
     employeeB: swapInput.employeeB,
-    beforeA: swap.before.assignments[swapInput.employeeA],
-    beforeB: swap.before.assignments[swapInput.employeeB],
+    beforeA,
+    beforeB,
+    ...(turnDiff
+      ? {
+          beforeTurnA: turns[swapInput.employeeA],
+          beforeTurnB: turns[swapInput.employeeB],
+        }
+      : {}),
   };
   if (!swap.blocked)
     draft.events.push({
@@ -97,7 +112,7 @@ export function previewAbsenceSolution(
     after,
     issues: [...hard, ...after.flatMap((w) => w.issues)],
     blocked: absence.blocked || swap.blocked,
-    source: previewSource(data, null),
+    source: previewSource(data, { input, swapInput }),
   };
 }
 export function applyAbsenceSolution(
@@ -105,7 +120,12 @@ export function applyAbsenceSolution(
   preview: AbsenceSolutionPreview,
   options: { acceptPending: boolean; overrideReason?: string },
 ): AppData {
-  if (!samePreviewSource(preview.source, data, null))
+  if (
+    !samePreviewSource(preview.source, data, {
+      input: preview.absence.input,
+      swapInput: preview.swap.input,
+    })
+  )
     throw new Error(
       "A escala mudou desde a prévia. Confira a solução novamente.",
     );

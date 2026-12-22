@@ -114,9 +114,6 @@
 :root[data-theme="dark"] .setup-progress > .current > span {
   box-shadow: 0 0 0 4px #1f3029;
 }
-.weekly-hours-fields {
-  margin-block: 1.5rem;
-}
 .matrix-total small {
   display: block;
   margin-top: 0.35rem;

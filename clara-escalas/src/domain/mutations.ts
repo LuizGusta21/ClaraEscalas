@@ -1,4 +1,3 @@
-import { restAvoidAt } from "./profileInsights";
 import {
   addDays,
   civilStamp,
@@ -16,29 +15,19 @@ import {
   getLiveWeek,
   latestPublication,
 } from "./engine";
-import { liquidMinutes, validateWeeklyHours } from "./hours";
+import { validateShift, validateWeeklyHours } from "./hours";
 import {
   closedOn,
   dayShiftsOf,
-  defaultCoverage,
   defaultCoverageFor,
   modelForWeek,
   employeesForWeek,
   isWeeklyModel,
   legacyDayShifts,
-  rotationSequence,
   validatePattern,
   MODEL_LABELS,
 } from "./rotation";
-import {
-  closedMaskOf,
-  daysOfMask,
-  distributeRest,
-  maskOf,
-  orderForRotation,
-  validateRestPlan,
-  withKeptLoad,
-} from "./restPlan";
+import { validateRestPlan } from "./restPlan";
 import {
   cloneData,
   audit,
@@ -48,7 +37,13 @@ import {
   previewSource,
   samePreviewSource,
 } from "./shared";
-import { validateCostSettings, validateDailyLimit } from "./overtime";
+import {
+  DEFAULT_COSTS,
+  validateCostSettings,
+  validateDailyLimit,
+} from "./overtime";
+import { holidayExceptionKey } from "./holidays";
+import { followingDivisor } from "./laborLaw";
 import { validateSundayRule } from "./sundayRules";
 import { validateDemandProfile } from "./demandProfile";
 import { validateStaffingPolicy } from "./staffingPolicy";
@@ -59,6 +54,7 @@ import type {
   AppData,
   AppSettings,
   Holiday,
+  HolidayPolicy,
   Issue,
   RuleChange,
   Week,
@@ -198,6 +194,55 @@ export function earliestRuleChangeDate(
   return nextWeek > afterStart ? nextWeek : afterStart;
 }
 
+/**
+ * A rule change never leaves a swap pointing at rests that no longer exist,
+ * nor a compensation that stopped balancing.
+ */
+export function assertSwapsKept(
+  data: AppData,
+  next: AppData,
+  effectiveFrom: string,
+): void {
+  const affected = new Set(
+    data.events.flatMap((event) =>
+      event.kind === "swap" && !event.reversedBy
+        ? event.steps
+            .filter(
+              (step) =>
+                step.monday >= effectiveFrom &&
+                (!latestPublication(data, step.monday) ||
+                  data.revisions.includes(step.monday)),
+            )
+            .map((step) => step.monday)
+        : [],
+    ),
+  );
+  for (const monday of affected)
+    if (
+      getLiveWeek(next, monday).issues.some(
+        (issue) => issue.code === "stale_swap",
+      )
+    )
+      throw new Error(
+        `Esta mudança invalida uma troca na semana de ${formatDate(monday)}. Desfaça ou revise a troca antes de mudar as regras.`,
+      );
+  // Both states are only read here: one set of lookups each, for every swap.
+  const before = engineIndex(data);
+  const after = engineIndex(next);
+  for (const event of data.events) {
+    if (
+      event.kind === "swap" &&
+      !event.reversedBy &&
+      !compensationUnsafe(data, event, before) &&
+      compensationUnsafe(next, event, after)
+    ) {
+      throw new Error(
+        `Esta mudança invalida a compensação da troca de ${formatDate(event.monday)}. Desfaça a troca e confira uma nova compensação antes de mudar as regras.`,
+      );
+    }
+  }
+}
+
 export function changeModel(data: AppData, change: RuleChange): AppData {
   requireMonday(change.effectiveFrom);
   if (change.effectiveFrom <= mondayOf(todayCivil()))
@@ -220,6 +265,12 @@ export function changeModel(data: AppData, change: RuleChange): AppData {
       "Já existe uma regra agendada para esta segunda-feira. Escolha outra vigência.",
     );
   const previous = modelForWeek(data, change.effectiveFrom);
+  // Since 2.15 the answers rule: hours, minimums and rests of a schedule made
+  // from them are never edited apart (ruleChanges.saveSchedule).
+  if (previous.brief)
+    throw new Error(
+      "Esta escala é montada com as suas respostas. Mude em Configurações, na parte Escala.",
+    );
   const count = Object.keys(previous.startingPositions).length;
   // Explicit per-day hours win; the legacy pair maps to Monday–Friday + Sunday and Saturday.
   const dayShifts = change.dayShifts
@@ -232,7 +283,7 @@ export function changeModel(data: AppData, change: RuleChange): AppData {
       : dayShiftsOf(previous);
   if (dayShifts.length !== 7)
     throw new Error("Informe o horário dos sete dias da semana.");
-  dayShifts.forEach((shift) => liquidMinutes(shift));
+  dayShifts.forEach((shift) => validateShift(shift));
   if (change.restPlan && !isWeeklyModel(change.mode))
     throw new Error(
       "Os rodízios 01 e 02 já definem as folgas. Escolha um regime semanal para configurar o ritmo das folgas.",
@@ -280,6 +331,15 @@ export function changeModel(data: AppData, change: RuleChange): AppData {
       "A cobertura não pode superar o tamanho da equipe e deve ser zero nos dias fechados.",
     );
   const next = cloneData(data);
+  if (Object.hasOwn(change, "contractWeeklyHours")) {
+    validateWeeklyHours(change.contractWeeklyHours ?? undefined);
+    for (const version of next.modelVersions)
+      if (
+        version.effectiveFrom < change.effectiveFrom &&
+        !Object.hasOwn(version, "contractWeeklyHours")
+      )
+        version.contractWeeklyHours = data.settings.contractWeeklyHours ?? null;
+  }
   next.modelVersions.push({
     id: newId(),
     mode: change.mode,
@@ -292,186 +352,18 @@ export function changeModel(data: AppData, change: RuleChange): AppData {
     coverage: [...coverage],
     ...(weeklyPattern ? { weeklyPattern } : {}),
     ...(restPlan ? { restPlan } : {}),
+    ...(Object.hasOwn(change, "contractWeeklyHours")
+      ? { contractWeeklyHours: change.contractWeeklyHours }
+      : {}),
     createdAt: now(),
   });
-  const affected = new Set(
-    data.events.flatMap((event) =>
-      event.kind === "swap" && !event.reversedBy
-        ? event.steps
-            .filter(
-              (step) =>
-                step.monday >= change.effectiveFrom &&
-                (!latestPublication(data, step.monday) ||
-                  data.revisions.includes(step.monday)),
-            )
-            .map((step) => step.monday)
-        : [],
-    ),
-  );
-  for (const monday of affected)
-    if (
-      getLiveWeek(next, monday).issues.some(
-        (issue) => issue.code === "stale_swap",
-      )
-    )
-      throw new Error(
-        `Esta mudança invalida uma troca na semana de ${formatDate(monday)}. Desfaça ou revise a troca antes de mudar as regras.`,
-      );
-  // Both states are only read here: one set of lookups each, for every swap.
-  const before = engineIndex(data);
-  const after = engineIndex(next);
-  for (const event of data.events) {
-    if (
-      event.kind === "swap" &&
-      !event.reversedBy &&
-      !compensationUnsafe(data, event, before) &&
-      compensationUnsafe(next, event, after)
-    ) {
-      throw new Error(
-        `Esta mudança invalida a compensação da troca de ${formatDate(event.monday)}. Desfaça a troca e confira uma nova compensação antes de mudar as regras.`,
-      );
-    }
-  }
+  assertSwapsKept(data, next, change.effectiveFrom);
   audit(
     next,
     "model_change",
     `${MODEL_LABELS[change.mode]} e horários agendados a partir de ${formatDate(change.effectiveFrom)}. Semanas publicadas preservadas.`,
     previous,
     next.modelVersions.at(-1),
-  );
-  return next;
-}
-export function changeTeam(
-  data: AppData,
-  people: { id: string; name: string }[],
-  effectiveFrom: string,
-): AppData {
-  const previous = modelForWeek(data, effectiveFrom);
-  rotationSequence(previous.mode, people.length);
-  const names = people.map((p) =>
-    p.name.normalize("NFC").trim().replace(/\s+/g, " "),
-  );
-  if (
-    names.some((n) => !n || n.length > 100) ||
-    new Set(
-      names.map((n) =>
-        n.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR"),
-      ),
-    ).size !== names.length
-  )
-    throw new Error(
-      "Preencha nomes diferentes, com até 100 caracteres por pessoa.",
-    );
-  if (
-    new Set(people.map((p) => p.id)).size !== people.length ||
-    people.some(
-      (p) => !p.id || ["__proto__", "prototype", "constructor"].includes(p.id),
-    )
-  )
-    throw new Error("Identificadores da equipe inválidos.");
-  if (
-    effectiveFrom <=
-    data.modelVersions
-      .map((v) => v.effectiveFrom)
-      .sort()
-      .at(-1)!
-  )
-    throw new Error(
-      "Escolha uma segunda-feira após a última mudança agendada.",
-    );
-  if (
-    data.events.some(
-      (event) =>
-        event.kind === "swap" &&
-        !event.reversedBy &&
-        event.steps.some((step) => step.monday >= effectiveFrom),
-    )
-  )
-    throw new Error(
-      "Há trocas ou compensações a partir desta data. Escolha uma data posterior ou desfaça esses ajustes antes de mudar a equipe.",
-    );
-  const next = changeModel(data, { mode: previous.mode, effectiveFrom });
-  const version = next.modelVersions.at(-1)!;
-  version.startingPositions = Object.fromEntries(
-    people.map((p, index) => [p.id, index]),
-  );
-  if (version.restPlan) {
-    // Agreed fixed rest days follow the people who stay; newcomers fill the gaps.
-    // Rotating plans are collective, so they are redistributed for the new size.
-    const plan = version.restPlan;
-    const closed = closedMaskOf(plan.openDays);
-    const minimums = previous.coverage.map((value) =>
-      Math.min(value, people.length),
-    );
-    const agreed = people.map((person) =>
-      plan.rhythm !== "rotating" &&
-      Object.hasOwn(previous.startingPositions, person.id)
-        ? daysOfMask(
-            plan.slots[previous.startingPositions[person.id]] & ~closed,
-          )
-        : null,
-    );
-    const rows = distributeRest(
-      plan.openDays.filter((day) => !plan.weekendDays?.includes(day)),
-      plan.openDays.length - plan.workDays,
-      people.length,
-      minimums,
-      agreed,
-    );
-    const slots = rows.map((row) => closed | maskOf(row));
-    const { turnSlots, ...kept } = plan;
-    const redistributed = validateRestPlan(
-      {
-        ...kept,
-        slots: plan.rhythm === "rotating" ? orderForRotation(slots) : slots,
-      },
-      people.length,
-    );
-    version.restPlan = turnSlots
-      ? withKeptLoad(
-          redistributed,
-          restAvoidAt(next, effectiveFrom, version.startingPositions),
-        )
-      : redistributed;
-    version.coverage = minimums;
-  } else {
-    // Rotations 01/02 keep the manager's minimums too (capped at the new team
-    // size): a hire or a departure never lets the team define the need.
-    const fallback = defaultCoverage(
-      previous.mode,
-      people.length,
-      previous.weeklyPattern,
-    );
-    version.coverage = previous.coverage.map((value, day) =>
-      closedOn(previous, day)
-        ? 0
-        : Math.max(1, Math.min(value || fallback[day], people.length)),
-    );
-  }
-  next.employees = next.employees.map((e) => ({ ...e, active: false }));
-  people.forEach((person, index) => {
-    const existing = next.employees.find((e) => e.id === person.id);
-    if (existing)
-      Object.assign(existing, {
-        active: true,
-        position: index,
-        name: names[index],
-      });
-    else
-      next.employees.push({
-        id: person.id,
-        name: names[index],
-        position: index,
-        active: true,
-        createdAt: now(),
-      });
-  });
-  audit(
-    next,
-    "team_change",
-    `Equipe com ${people.length} pessoas a partir de ${formatDate(effectiveFrom)}. Histórico preservado.`,
-    previous.startingPositions,
-    version.startingPositions,
   );
   return next;
 }
@@ -497,7 +389,7 @@ export function saveHoliday(data: AppData, holiday: Holiday): AppData {
     );
   if (holiday.operation === "special_hours") {
     if (!holiday.specialHours) throw new Error("Informe o horário especial.");
-    liquidMinutes(holiday.specialHours);
+    validateShift(holiday.specialHours);
   }
   if (holiday.sourceUrl && !/^https?:\/\//.test(holiday.sourceUrl))
     throw new Error("A fonte deve ser um endereço http ou https.");
@@ -546,17 +438,165 @@ export function removeHoliday(data: AppData, holidayId: string): AppData {
   );
   return next;
 }
+
+/** Result of one decision for many calendar dates. */
+export interface HolidayDecision {
+  next: AppData;
+  /** Dates that now follow the decision. */
+  decided: Holiday[];
+  /** Dates of weeks already published without a revision: left as they were. */
+  skipped: Holiday[];
+}
+/**
+ * One decision for many dates (CLARA 2.14): "abrimos em todas" or "fechamos
+ * em todas". Each date keeps its name and class and becomes the manager's
+ * decision (confirmed by them). A date in a week already published without a
+ * revision is never changed silently: it is left out and listed.
+ */
+export function decideHolidays(
+  data: AppData,
+  holidays: readonly Holiday[],
+  operation: "open" | "closed",
+): HolidayDecision {
+  const decided: Holiday[] = [];
+  const skipped: Holiday[] = [];
+  const seen = new Set<string>();
+  for (const holiday of holidays) {
+    if (seen.has(holiday.id) || !isCivilDate(holiday.date)) continue;
+    seen.add(holiday.id);
+    const monday = mondayOf(holiday.date);
+    if (latestPublication(data, monday) && !data.revisions.includes(monday)) {
+      skipped.push(holiday);
+      continue;
+    }
+    const saved: Holiday = {
+      ...holiday,
+      operation,
+      verification: "confirmed",
+      validatedBy: "Gestor",
+    };
+    delete saved.specialHours;
+    decided.push(saved);
+  }
+  if (!decided.length) return { next: data, decided, skipped };
+  const next = cloneData(data);
+  const ids = new Set(decided.map((holiday) => holiday.id));
+  next.holidays = [
+    ...next.holidays.filter((holiday) => !ids.has(holiday.id)),
+    ...decided,
+  ];
+  next.dismissedHolidays = next.dismissedHolidays.filter((id) => !ids.has(id));
+  audit(
+    next,
+    "holiday",
+    `${decided.length} ${decided.length === 1 ? "data marcada" : "datas marcadas"} pelo gestor como ${operation === "open" ? "“Aberta normalmente”" : "“Unidade fechada”"}: ${decided.map((holiday) => `${holiday.title} (${formatDate(holiday.date)})`).join(", ")}.`,
+    holidays.filter((holiday) => ids.has(holiday.id)),
+    decided,
+  );
+  return { next, decided, skipped };
+}
+
+/**
+ * Standing rule for calendar holidays across all years (CLARA 2.15). Weeks
+ * already published keep their frozen snapshot; optional `clearTitle` removes
+ * unlocked single-date catalog overrides of that holiday so the yearly rule
+ * applies cleanly everywhere.
+ */
+export function setHolidayPolicy(
+  data: AppData,
+  policy: Pick<HolidayPolicy, "mode" | "optional" | "except">,
+  options: { clearTitle?: string; keepDecided?: boolean } = {},
+): AppData {
+  if (
+    (policy.mode !== "open" && policy.mode !== "closed") ||
+    (policy.optional !== "open" && policy.optional !== "closed")
+  )
+    throw new Error("Escolha se a unidade abre ou fecha nos feriados.");
+  const except = [...new Set(policy.except ?? [])]
+    .map((title) => title.trim())
+    .filter(Boolean)
+    .sort();
+  const next = cloneData(data);
+  const previous = data.settings.holidayPolicy;
+  const saved: HolidayPolicy = {
+    mode: policy.mode,
+    optional: policy.optional,
+    ...(except.length ? { except } : {}),
+    updatedAt: now(),
+  };
+  next.settings.holidayPolicy = saved;
+  if (options.clearTitle) {
+    next.holidays = next.holidays.filter((holiday) => {
+      if (
+        !holiday.id.startsWith("catalog-") ||
+        (holiday.title !== options.clearTitle &&
+          holidayExceptionKey(holiday) !== options.clearTitle) ||
+        holiday.specialHours
+      )
+        return true;
+      const monday = mondayOf(holiday.date);
+      return (
+        Boolean(latestPublication(data, monday)) &&
+        !data.revisions.includes(monday)
+      );
+    });
+  } else if (!options.keepDecided) {
+    // Clearing unlocked plain catalog decisions ensures a general policy change
+    // actually takes effect on years where `decideHolidays` already wrote rows.
+    next.holidays = next.holidays.filter((holiday) => {
+      if (!holiday.id.startsWith("catalog-") || holiday.specialHours)
+        return true;
+      const monday = mondayOf(holiday.date);
+      return (
+        Boolean(latestPublication(data, monday)) &&
+        !data.revisions.includes(monday)
+      );
+    });
+  }
+  const modeWord = saved.mode === "open" ? "abre" : "fecha";
+  const optWord = saved.optional === "open" ? "abre" : "fecha";
+  audit(
+    next,
+    "holiday",
+    `Regra geral de feriados atualizada: ${modeWord} nos feriados oficiais e ${optWord} nos pontos facultativos${except.length ? ` (${except.length} ${except.length === 1 ? "exceção" : "exceções"} por nome)` : ""}.`,
+    previous,
+    saved,
+  );
+  return next;
+}
 export function updateSettings(
   data: AppData,
   settings: Partial<AppSettings>,
   names?: Record<string, string>,
   weeklyLimits?: Record<string, number | undefined>,
+  options?: { preserveVersionLimits?: boolean },
 ): AppData {
   const next = cloneData(data);
   next.settings = { ...next.settings, ...settings, timezone: "America/Bahia" };
+  // The hourly divisor follows the contract hours while it is the usual one
+  // and this change does not set another (CLARA 2.14): 44 h → 42 h takes the
+  // divisor from 220 to 210, so the hour is not priced below its value.
+  const divisor = followingDivisor(
+    data.settings,
+    next.settings.contractWeeklyHours,
+  );
+  const divisorFollows =
+    divisor !== null &&
+    (next.settings.costs?.monthlyDivisor ?? divisor.from) === divisor.from;
+  if (divisorFollows)
+    next.settings.costs = {
+      ...DEFAULT_COSTS,
+      ...next.settings.costs,
+      salaries: { ...(next.settings.costs?.salaries ?? {}) },
+      monthlyDivisor: divisor.to,
+    };
   // Dated hours have their own action: a form opened earlier must not drop them.
   if (data.settings.standingShifts)
     next.settings.standingShifts = structuredClone(data.settings.standingShifts);
+  if (data.settings.personRoutines)
+    next.settings.personRoutines = structuredClone(data.settings.personRoutines);
+  if (data.settings.laborAgreement)
+    next.settings.laborAgreement = { ...data.settings.laborAgreement };
   if (
     !next.settings.companyName.trim() ||
     next.settings.companyName.length > 200
@@ -607,10 +647,26 @@ export function updateSettings(
       else updated.maxWeeklyHours = maxWeeklyHours;
       return updated;
     });
+  if (!options?.preserveVersionLimits) {
+    const active = modelForWeek(next, mondayOf(todayCivil()));
+    for (const version of next.modelVersions) {
+      if (version.effectiveFrom < active.effectiveFrom) continue;
+      if (
+        Object.hasOwn(settings, "contractWeeklyHours") &&
+        Object.hasOwn(version, "contractWeeklyHours")
+      )
+        version.contractWeeklyHours = next.settings.contractWeeklyHours ?? null;
+      if (weeklyLimits && version.weeklyLimits) {
+        for (const [empId, maxWeeklyHours] of Object.entries(weeklyLimits))
+          if (Object.hasOwn(version.startingPositions, empId))
+            version.weeklyLimits[empId] = maxWeeklyHours ?? null;
+      }
+    }
+  }
   audit(
     next,
     "settings",
-    "Equipe e preferências atualizadas. Publicações anteriores preservadas.",
+    `Equipe e preferências atualizadas.${divisorFollows ? ` O divisor da hora passou de ${divisor.from} para ${divisor.to} (${next.settings.contractWeeklyHours} h por semana).` : ""} Publicações anteriores preservadas.`,
     { employees: data.employees, settings: data.settings },
     { employees: next.employees, settings: next.settings },
   );
@@ -660,7 +716,14 @@ export function previewUndo(data: AppData, eventId?: string): UndoPreview {
       ? [...new Set(target.steps.map((step) => step.monday))]
       : target.kind === "absence"
         ? absenceWeeks(target)
-        : [mondayOf(target.date)];
+        : target.kind === "dayoff" && target.compensateDate
+          ? [
+              ...new Set([
+                mondayOf(target.date),
+                mondayOf(target.compensateDate),
+              ]),
+            ]
+          : [mondayOf(target.date)];
   const simulated = cloneData(data);
   simulated.events.find((event) => event.id === target.id)!.reversedBy =
     "preview";

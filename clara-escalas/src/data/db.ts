@@ -2,7 +2,8 @@ import Dexie, { type Table } from "dexie";
 import type { AppData } from "../domain/types";
 import { createBackup, validateData, type BackupEnvelope } from "./schema";
 import { downloadBlob } from "../features/report/download";
-import { todayCivil } from "../domain/dates";
+import { mondayOf, todayCivil } from "../domain/dates";
+import { employeesForWeek } from "../domain/rotation";
 
 export { parseBackup, backupCounts } from "./schema";
 export type { BackupEnvelope } from "./schema";
@@ -166,14 +167,23 @@ async function savedTeams(): Promise<
 /** Teams already set up, first team first. Demonstration data only counts while it is the team on screen. */
 export async function listTeams(): Promise<TeamSummary[]> {
   const current = activeWorkspaceId();
-  return (await savedTeams()).map(({ id, data }) => ({
-    id,
-    name: data.settings.companyName || "Equipe sem nome",
-    people: Array.isArray(data.employees)
-      ? data.employees.filter((person) => person?.active).length
-      : 0,
-    active: id === current,
-  }));
+  const thisWeek = mondayOf(todayCivil());
+  return (await savedTeams()).map(({ id, data }) => {
+    let people = 0;
+    try {
+      people = employeesForWeek(data, thisWeek).length;
+    } catch {
+      people = Array.isArray(data.employees)
+        ? data.employees.filter((person) => person?.active).length
+        : 0;
+    }
+    return {
+      id,
+      name: data.settings.companyName || "Equipe sem nome",
+      people,
+      active: id === current,
+    };
+  });
 }
 /** Every set-up team, validated, for read-only comparison (Visão geral). */
 export async function loadAllTeams(): Promise<
@@ -249,6 +259,33 @@ export function takeSavedData(): Promise<AppData | null> {
   return read;
 }
 
+const MAX_RECOVERY_BACKUPS = 10;
+
+async function pruneStorage(): Promise<void> {
+  const allBackups = await db.recoveryBackups
+    .orderBy("createdAt")
+    .reverse()
+    .toArray();
+  const keptBackups = allBackups.slice(0, MAX_RECOVERY_BACKUPS);
+  if (allBackups.length > MAX_RECOVERY_BACKUPS)
+    await db.recoveryBackups.bulkDelete(
+      allBackups.slice(MAX_RECOVERY_BACKUPS).map((entry) => entry.id),
+    );
+  const allWorkspaces = await db.state.toArray();
+  const referenced = new Set<string>();
+  for (const row of allWorkspaces)
+    for (const pub of row.data?.publications ?? [])
+      if (pub?.id) referenced.add(pub.id);
+  for (const entry of keptBackups)
+    for (const pub of entry.backup?.data?.publications ?? [])
+      if (pub?.id) referenced.add(pub.id);
+  const allReports = await db.reports.toArray();
+  const orphaned = allReports
+    .filter((entry) => !referenced.has(entry.publicationId))
+    .map((entry) => entry.publicationId);
+  if (orphaned.length) await db.reports.bulkDelete(orphaned);
+}
+
 /** null starts an empty device; a revision restarts the reviewed workspace. */
 export async function startWorkspace(
   data: AppData,
@@ -260,6 +297,7 @@ export async function startWorkspace(
       "rw",
       db.state,
       db.recoveryBackups,
+      db.reports,
       async () => {
         const saved = await db.state.get(activeWorkspaceId());
         if (
@@ -299,6 +337,7 @@ export async function startWorkspace(
           ],
         };
         await db.state.put({ id: activeWorkspaceId(), data: next });
+        await pruneStorage();
         return next;
       },
     );
@@ -360,6 +399,7 @@ async function replaceData(
       "rw",
       db.state,
       db.recoveryBackups,
+      db.reports,
       async () => {
         const saved = await db.state.get(activeWorkspaceId());
         if (
@@ -404,6 +444,7 @@ async function replaceData(
           ],
         };
         await db.state.put({ id: activeWorkspaceId(), data: next });
+        await pruneStorage();
         return next;
       },
     );

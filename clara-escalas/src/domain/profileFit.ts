@@ -85,10 +85,14 @@ export interface FitInput {
   costs: CostSettings;
   /** Holidays on which the business closes. */
   closedDates: string[];
-  /** Holidays on which the business opens (premium overtime). */
+  /** Official holidays on which the business opens (premium overtime). */
   holidayDates: string[];
   /** Days before a holiday. */
   eveDates: string[];
+  /** True for composed schedules: base need comes from `coverage`, adjusted by season. */
+  composed?: boolean;
+  /** Collective agreement allows 6 work days per week under EC 141. */
+  sixDaysAgreement?: boolean;
 }
 
 export interface HorizonDay {
@@ -240,6 +244,11 @@ export interface FitAnalysis {
 const perMonth = (total: number, weeks: number) =>
   (total * WEEKS_PER_MONTH) / weeks;
 
+const monthPartOfDate = (date: string) => {
+  const day = Number(date.slice(8, 10));
+  return day <= 10 ? 0 : day <= 20 ? 1 : 2;
+};
+
 export function horizonOf(input: FitInput): HorizonDay[] {
   const closed = new Set(input.closedDates);
   const holidays = new Set(input.holidayDates);
@@ -250,15 +259,32 @@ export function horizonOf(input: FitInput): HorizonDay[] {
     for (const weekday of openDays) {
       const date = addDays(input.start, week * 7 + weekday);
       if (closed.has(date)) continue;
-      const kind = dayKind(input.profile, date, eves.has(date));
+      const eve = eves.has(date);
+      const month = Number(date.slice(5, 7)) - 1;
+      const kind = dayKind(input.profile, date, eve);
+      const seasonal =
+        input.profile.monthParts[monthPartOfDate(date)] +
+        input.profile.months[month] +
+        (eve && input.profile.holidayEves ? 1 : 0);
+      const need = input.composed
+        ? Math.max(
+            1,
+            (input.coverage[weekday] ?? 1) +
+              Math.max(-1, Math.min(2, seasonal)),
+          )
+        : peopleFor(input.profile, kind);
       days.push({
         date,
         weekday,
         week,
-        month: Number(date.slice(5, 7)) - 1,
-        need: peopleFor(input.profile, kind),
+        month,
+        need,
         kind,
-        premium: weekday === 6 || holidays.has(date),
+        // Official holidays always; Sundays when the agreement pays every
+        // Sunday (a call on the Sunday rest is priced where the call is, 2.14).
+        premium:
+          holidays.has(date) ||
+          (weekday === 6 && Boolean(input.costs.everySundayPremium)),
       });
     }
   return days;
@@ -392,6 +418,7 @@ export function rebalanceSlots(
   const count = plan.slots.length;
   const original = [...plan.slots];
   const slots = [...plan.slots];
+  if (plan.table) return slots;
   const restPerPerson = plan.openDays.length - plan.workDays;
   const weekend = plan.rhythm === "hybrid" ? maskOf(plan.weekendDays ?? []) : 0;
   const candidates = plan.openDays.filter(
@@ -530,6 +557,11 @@ function simulateCover(
   let short = 0;
   let uncovered = 0;
   let overtimeCostTotal: number | null = 0;
+  // Track consecutive work days and consecutive Sundays across weeks so calls
+  // do not simulate illegal 7+ day streaks or breach the Sunday rule.
+  const tailRun = people.map(() => 0);
+  const sundayStreak = people.map(() => 0);
+  const openSet = new Set(plan.openDays);
   for (let week = 0; week < input.weeks; week++) {
     const days = byWeek.get(week) ?? [];
     const masks = weekMasks(plan, offset + week);
@@ -538,6 +570,41 @@ function simulateCover(
     const restDays = masks.map(
       (mask) => days.filter((day) => (mask & (1 << day.weekday)) !== 0).length,
     );
+    const worksWithCall = (position: number, weekday: number, extraDay?: number) => {
+      if (!openSet.has(weekday) || unavailableOn(people[position], weekday))
+        return false;
+      const resting = (masks[position] & (1 << weekday)) !== 0;
+      if (!resting) return true;
+      return calls[position].includes(weekday) || weekday === extraDay;
+    };
+    const maxRunWithCall = (position: number, extraDay: number) => {
+      let run = tailRun[position];
+      let worst = run;
+      for (let d = 0; d < 7; d++) {
+        run = worksWithCall(position, d, extraDay) ? run + 1 : 0;
+        if (run > worst) worst = run;
+      }
+      return worst;
+    };
+    const baseMaxRun = (position: number) => {
+      let run = tailRun[position];
+      let worst = run;
+      for (let d = 0; d < 7; d++) {
+        run = worksWithCall(position, d) ? run + 1 : 0;
+        if (run > worst) worst = run;
+      }
+      return worst;
+    };
+    const workedDaysThisWeek = (position: number) =>
+      Array.from({ length: 7 }, (_, d) => d).filter((d) =>
+        worksWithCall(position, d),
+      ).length;
+    const weekSunday = addDays(input.start, week * 7 + 6);
+    const lawMaxDays = input.sixDaysAgreement
+      ? 6
+      : weekSunday >= "2026-12-16"
+        ? 5
+        : 6;
     for (const day of days) {
       let missing =
         day.need -
@@ -547,6 +614,7 @@ function simulateCover(
       short += missing;
       while (missing > 0) {
         let best = -1;
+        let bestTier = 99;
         for (let position = 0; position < people.length; position++) {
           if ((masks[position] & (1 << day.weekday)) === 0) continue;
           if (unavailableOn(people[position], day.weekday)) continue;
@@ -556,13 +624,32 @@ function simulateCover(
             restDays[position] - (closedWeekdays === 0 ? 1 : 0)
           )
             continue;
+          // Prefer candidates who avoid >=7 consecutive days, Sunday rule breach,
+          // and a 6th work day under EC 141 before falling back to other resting staff.
+          const beforeRun = baseMaxRun(position);
+          const breaksRun =
+            maxRunWithCall(position, day.weekday) > Math.max(6, beforeRun);
+          const breaksSunday =
+            day.weekday === 6 &&
+            input.sundayRule > 0 &&
+            sundayStreak[position] + 1 >= input.sundayRule;
+          const beyondLaw = workedDaysThisWeek(position) + 1 > lawMaxDays;
+          const tier =
+            (calls[position].length > 0 ? 8 : 0) +
+            (breaksRun ? 4 : 0) +
+            (breaksSunday ? 2 : 0) +
+            (beyondLaw ? 1 : 0);
           if (
             best < 0 ||
-            callMinutes[position] < callMinutes[best] ||
-            (callMinutes[position] === callMinutes[best] &&
-              totals[position].calls < totals[best].calls)
-          )
+            tier < bestTier ||
+            (tier === bestTier &&
+              (callMinutes[position] < callMinutes[best] ||
+                (callMinutes[position] === callMinutes[best] &&
+                  totals[position].calls < totals[best].calls)))
+          ) {
             best = position;
+            bestTier = tier;
+          }
         }
         if (best < 0) break;
         calls[best].push(day.weekday);
@@ -575,21 +662,33 @@ function simulateCover(
         byMonth[day.month].uncovered += missing;
       }
     }
+    for (let position = 0; position < people.length; position++) {
+      let run = tailRun[position];
+      for (let d = 0; d < 7; d++)
+        run = worksWithCall(position, d) ? run + 1 : 0;
+      tailRun[position] = run;
+      sundayStreak[position] = worksWithCall(position, 6)
+        ? sundayStreak[position] + 1
+        : 0;
+    }
     people.forEach((person, position) => {
       if (!calls[position].length) return;
       const hours = (withCalls: boolean) =>
         Array.from({ length: 7 }, (_, weekday) => {
           const day = days.find((item) => item.weekday === weekday);
+          const resting = (masks[position] & (1 << weekday)) !== 0;
+          const called =
+            withCalls && resting && calls[position].includes(weekday);
           const works =
-            day &&
-            !unavailableOn(person, weekday) &&
-            ((masks[position] & (1 << weekday)) === 0 ||
-              (withCalls && calls[position].includes(weekday)));
+            day && !unavailableOn(person, weekday) && (!resting || called);
           return {
             date: addDays(input.start, week * 7 + weekday),
             weekday,
             minutes: works ? (input.shiftMinutes[weekday] ?? 0) : 0,
-            premium: Boolean(day?.premium),
+            // A call on the Sunday rest is priced as a Sunday (2.14).
+            premium: Boolean(day?.premium) || (called && weekday === 6),
+            // A call on a rest day takes the weekly excess first.
+            ...(works && called ? { called: true } : {}),
           };
         });
       // Without a weekly limit, whatever goes beyond the person's own
@@ -734,6 +833,19 @@ function planWithNewPerson(
     )
     .slice(0, rest);
   const slot = closedMaskOf(plan.openDays) | maskOf(restDays);
+  if (plan.table) {
+    const table = plan.table.map((row) => [...row, slot]);
+    const next: RestPlan = {
+      openDays: plan.openDays,
+      workDays: plan.workDays,
+      rhythm: plan.rhythm,
+      everyWeeks: plan.everyWeeks,
+      slots: [...plan.slots, slot],
+      ...(plan.weekendDays ? { weekendDays: plan.weekendDays } : {}),
+      table,
+    };
+    return validateRestPlan(next, next.slots.length);
+  }
   let next: RestPlan = rekeep(
     { ...plan, slots: [...plan.slots, slot] },
     people,
@@ -799,7 +911,10 @@ function seasonOf(perMonth: readonly number[]): number[] {
     const month = order[count - 1];
     if (month.value < 1) return [];
     taken += month.value;
-    if ((total - taken) / (12 - count) < 0.5)
+    if (
+      (total - taken) / (12 - count) < 0.5 &&
+      !(count === SEASON_MONTHS && (order[count]?.value ?? 0) >= month.value)
+    )
       return order
         .slice(0, count)
         .map((item) => item.month)
@@ -815,7 +930,11 @@ export function analyzeFit(input: FitInput): FitAnalysis {
   const people = input.people;
   const current = summarize(horizon, staffing(checked, plan, people, horizon));
   const needByWeekday = Array.from({ length: 7 }, (_, weekday) =>
-    plan.openDays.includes(weekday) ? weekdayNeed(input.profile, weekday) : 0,
+    plan.openDays.includes(weekday)
+      ? input.composed
+        ? (input.coverage[weekday] ?? 0)
+        : weekdayNeed(input.profile, weekday)
+      : 0,
   );
 
   const slots = rebalanceSlots(checked, horizon);
@@ -899,7 +1018,7 @@ export function analyzeFit(input: FitInput): FitAnalysis {
     );
   }
   const premium = input.costs.overtimePercent;
-  const breakEvenHours = breakEvenOf(input.costs);
+  const breakEvenHours = breakEvenOf(input.costs, referenceSalary(input.costs));
   const costKnown =
     overtime.totalCostPerMonth !== null &&
     (hire === null || hire.totalCostPerMonth !== null);
@@ -1032,9 +1151,14 @@ export function analyzeFit(input: FitInput): FitAnalysis {
         undefined,
         bonus,
       );
-      const share = (minutes / contract) * chargesOf(input.costs);
       const salaryCost =
-        salary === undefined ? null : (minutes / contract) * employerCost(salary, input.costs);
+        salary === undefined
+          ? null
+          : (minutes / contract) * employerCost(salary, input.costs);
+      const share =
+        salary !== undefined
+          ? (minutes / contract) * (employerCost(salary, input.costs) / salary)
+          : (minutes / contract) * chargesOf(input.costs);
       partTime = {
         ...scenario,
         newPeople: 1,
@@ -1055,10 +1179,22 @@ export function analyzeFit(input: FitInput): FitAnalysis {
   // The part-time person wins when it covers at least as well as the chosen
   // way and costs less (in reais, or in salary-equivalent hours).
   if (partTime && verdict !== "enough" && verdict !== "unknown") {
+    const tempUncovered =
+      temporary !== null
+        ? (() => {
+            const tempSet = new Set(temporary.months);
+            const total = Array.from({ length: 12 }, (_, month) =>
+              tempSet.has(month)
+                ? (hire?.byMonth[month]?.uncovered ?? 0)
+                : overtime.byMonth[month].uncovered,
+            ).reduce((sum, value) => sum + value, 0);
+            return perMonth(total, input.weeks);
+          })()
+        : overtime.uncoveredPerMonth;
     const chosen: { uncovered: number; cost: number | null; hours: number } =
       verdict === "temporary" && temporary
         ? {
-            uncovered: overtime.uncoveredPerMonth,
+            uncovered: tempUncovered,
             cost: temporary.costPerMonth,
             hours: temporary.equivalentHoursPerMonth,
           }

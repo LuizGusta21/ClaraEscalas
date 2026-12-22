@@ -41,15 +41,29 @@ import ProfileGlance, {
 } from "./ProfileGlance";
 import "./suggestions.css";
 
-const STEPS = [
-  "Negócio",
-  "Semana",
-  "Mês",
-  "Ano",
-  "Pessoas",
-  "Cobertura",
-  "Resumo",
-] as const;
+type StepId =
+  | "business"
+  | "week"
+  | "month"
+  | "year"
+  | "people"
+  | "coverage"
+  | "summary";
+const ALL_STEPS: readonly { id: StepId; label: string }[] = [
+  { id: "business", label: "Negócio" },
+  { id: "week", label: "Semana" },
+  { id: "month", label: "Mês" },
+  { id: "year", label: "Ano" },
+  { id: "people", label: "Pessoas" },
+  { id: "coverage", label: "Cobertura" },
+  { id: "summary", label: "Resumo" },
+];
+const COMPOSED_STEPS: readonly { id: StepId; label: string }[] = [
+  { id: "month", label: "Mês" },
+  { id: "year", label: "Ano" },
+  { id: "coverage", label: "Cobertura" },
+  { id: "summary", label: "Resumo" },
+];
 /** Extra answers saved with the profile (2.5). */
 export interface QuestionnaireExtras {
   staffingPolicy: StaffingPolicy;
@@ -191,7 +205,10 @@ export default function ProfileQuestionnaire({
       workDays: workDaysOf(version),
     };
   }, [data]);
+  const composed = Boolean(context.version.brief);
+  const steps = composed ? COMPOSED_STEPS : ALL_STEPS;
   const [step, setStep] = useState(0);
+  const currentStep = steps[step]?.id ?? "summary";
   const [error, setError] = useState("");
   const [segment, setSegment] = useState(data.settings.businessSegment ?? "");
   const [draft, setDraft] = useState<DemandProfile>(() => {
@@ -288,7 +305,7 @@ export default function ProfileQuestionnaire({
     context.openDays.length > 0
       ? (context.team * context.workDays) / context.openDays.length
       : 0;
-  const last = step === STEPS.length - 1;
+  const last = step === steps.length - 1;
   async function save() {
     setError("");
     const note = draft.note?.trim();
@@ -327,6 +344,7 @@ export default function ProfileQuestionnaire({
     };
     const profile: DemandProfile = {
       weekdays: draft.weekdays,
+      ...(draft.weekdayScale ? { weekdayScale: [...draft.weekdayScale] } : {}),
       monthParts: draft.monthParts,
       months: draft.months,
       holidayEves: draft.holidayEves,
@@ -346,15 +364,19 @@ export default function ProfileQuestionnaire({
   return (
     <Dialog
       title="Como é o seu movimento?"
-      subtitle="Sete perguntas rápidas. Se não souber alguma, deixe como está e continue."
+      subtitle={
+        composed
+          ? "Quatro perguntas rápidas sobre as épocas do mês e do ano. O negócio, os dias da semana e quanta gente cada dia pede já vêm da sua escala."
+          : "Sete perguntas rápidas. Se não souber alguma, deixe como está e continue."
+      }
       onClose={onClose}
       wide
     >
       <div className="questionnaire">
         <ol className="q-progress" aria-label="Perguntas">
-          {STEPS.map((label, index) => (
+          {steps.map(({ id, label }, index) => (
             <li
-              key={label}
+              key={id}
               className={
                 index === step ? "current" : index < step ? "done" : ""
               }
@@ -377,8 +399,8 @@ export default function ProfileQuestionnaire({
             </li>
           ))}
         </ol>
-        <div className="q-body" key={step}>
-          {step === 0 && (
+        <div className="q-body" key={currentStep}>
+          {currentStep === "business" && (
             <div className="q-step single">
               <div className="q-ask">
                 <h3>Qual é o tipo do seu negócio?</h3>
@@ -415,7 +437,7 @@ export default function ProfileQuestionnaire({
               </div>
             </div>
           )}
-          {step === 1 && (
+          {currentStep === "week" && (
             <div className="q-step">
               <div className="q-ask">
                 <h3>Quais dias da semana costumam ser mais cheios?</h3>
@@ -449,7 +471,7 @@ export default function ProfileQuestionnaire({
               </div>
             </div>
           )}
-          {step === 2 && (
+          {currentStep === "month" && (
             <div className="q-step">
               <div className="q-ask">
                 <h3>E ao longo do mês?</h3>
@@ -499,7 +521,7 @@ export default function ProfileQuestionnaire({
               </div>
             </div>
           )}
-          {step === 3 && (
+          {currentStep === "year" && (
             <div className="q-step">
               <div className="q-ask">
                 <h3>Tem meses mais cheios?</h3>
@@ -527,7 +549,7 @@ export default function ProfileQuestionnaire({
               </div>
             </div>
           )}
-          {step === 4 && (
+          {currentStep === "people" && (
             <div className="q-step single">
               <div className="q-ask">
                 <h3>Quantas pessoas cada tipo de dia pede?</h3>
@@ -594,7 +616,7 @@ export default function ProfileQuestionnaire({
               </div>
             </div>
           )}
-          {step === 5 && (
+          {currentStep === "coverage" && (
             <div className="q-step single">
               <div className="q-ask">
                 <h3>Quando faltar gente, o que você prefere?</h3>
@@ -713,7 +735,7 @@ export default function ProfileQuestionnaire({
               </div>
             </div>
           )}
-          {step === 6 && (
+          {currentStep === "summary" && (
             <div className="q-step single">
               <div className="q-ask">
                 <h3>Pronto. Este é o seu movimento</h3>
@@ -743,7 +765,7 @@ export default function ProfileQuestionnaire({
         {error && <Notice tone="red">{error}</Notice>}
         <div className="q-footer">
           <span className="q-count">
-            Pergunta {step + 1} de {STEPS.length}
+            Pergunta {step + 1} de {steps.length}
           </span>
           <div className="dialog-actions">
             {step > 0 && (

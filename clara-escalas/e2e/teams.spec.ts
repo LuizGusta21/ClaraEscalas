@@ -1,21 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-
-const next = (page: Page) =>
-  page.getByRole("button", { name: "Continuar", exact: true });
-
-async function signup(page: Page, company: string, names: string[]) {
-  const name = page.getByLabel("Nome da unidade");
-  await expect(name).toBeVisible();
-  await name.fill(company);
-  for (let i = 0; i < 5; i++)
-    await page.getByLabel(`Nome da pessoa ${i + 1}`).fill(names[i]);
-  await page.getByRole("radio", { name: "Ainda não sei" }).check();
-  await next(page).click();
-  await page.getByLabel("Segunda-feira de início").fill("2027-01-04");
-  await next(page).click();
-  await page.getByRole("button", { name: "Começar minha escala" }).click();
-  await expect(page.getByText("Tudo pronto.")).toBeVisible();
-}
+import { test, expect } from "@playwright/test";
+import { signup } from "./fixtures";
 
 for (const viewport of [
   { width: 360, height: 740 },
@@ -28,13 +12,13 @@ for (const viewport of [
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize(viewport);
     await page.goto("/");
-    await signup(page, "Padaria · Turno A", [
-      "Lia",
-      "Rui",
-      "Bia",
-      "Teo",
-      "Eva",
-    ]);
+    await signup(page, {
+      company: "Padaria · Turno A",
+      segment: "Padaria ou confeitaria",
+      atOnce: 2,
+      names: ["Lia", "Rui", "Bia", "Teo", "Eva"],
+      startDate: "2027-01-04",
+    });
 
     // One team: no overview yet, and the way to add a shift is named plainly.
     await expect(
@@ -51,21 +35,23 @@ for (const viewport of [
     const dialog = page.getByRole("dialog", { name: "Suas equipes" });
     await expect(dialog.getByText("Você está aqui")).toBeVisible();
     await dialog
-      .getByRole("button", { name: /Adicionar outra equipe ou turno/ })
+      .getByRole("button", { name: /Criar outra equipe/ })
       .click();
 
     // The new team opens the same simple signup, with a way back.
-    await expect(page.getByText("Nova equipe da mesma empresa")).toBeVisible();
+    await expect(
+      page.getByText("Mais uma equipe, com a própria escala"),
+    ).toBeVisible();
     await expect(page.getByLabel("Nome da unidade")).toHaveValue(
       "Padaria · Turno A",
     );
-    await signup(page, "Padaria · Turno B", [
-      "Ana",
-      "Davi",
-      "Caio",
-      "Lara",
-      "Noé",
-    ]);
+    await signup(page, {
+      company: "Padaria · Turno B",
+      segment: "",
+      atOnce: 2,
+      names: ["Ana", "Davi", "Caio", "Lara", "Noé"],
+      startDate: "2027-01-04",
+    });
 
     // Both teams exist; the active one is named on the top bar.
     await expect(
@@ -102,16 +88,16 @@ for (const viewport of [
       .first()
       .click();
     await page.waitForLoadState();
-    await page.goto("/#equipe");
-    await expect(page.getByLabel("Nome · pessoa 1")).toHaveValue("Lia");
+    await page.goto("/#semana");
+    await expect(page.locator(".main-content")).toContainText("Lia");
     await open();
     await page
       .getByRole("dialog", { name: "Suas equipes" })
       .getByRole("button", { name: /Padaria · Turno B/ })
       .click();
     await page.waitForLoadState();
-    await page.goto("/#equipe");
-    await expect(page.getByLabel("Nome · pessoa 1")).toHaveValue("Ana");
+    await page.goto("/#semana");
+    await expect(page.locator(".main-content")).toContainText("Ana");
     expect(errors).toEqual([]);
   });
 
@@ -119,14 +105,22 @@ test("T02 · desistir de criar equipe volta para a anterior", async ({
   page,
 }) => {
   await page.goto("/");
-  await signup(page, "Loja Centro", ["Lia", "Rui", "Bia", "Teo", "Eva"]);
+  await signup(page, {
+    company: "Loja Centro",
+    segment: "Loja ou varejo",
+    atOnce: 2,
+    names: ["Lia", "Rui", "Bia", "Teo", "Eva"],
+    startDate: "2027-01-04",
+  });
   await page
     .getByRole("button", { name: /Trocar ou adicionar equipe/ })
     .click();
   await page
-    .getByRole("button", { name: /Adicionar outra equipe ou turno/ })
+    .getByRole("button", { name: /Criar outra equipe/ })
     .click();
-  await expect(page.getByText("Nova equipe da mesma empresa")).toBeVisible();
+  await expect(
+    page.getByText("Mais uma equipe, com a própria escala"),
+  ).toBeVisible();
   await page.getByRole("button", { name: /Voltar para Loja Centro/ }).click();
   await expect(
     page.getByRole("heading", { name: "Escala da semana" }),

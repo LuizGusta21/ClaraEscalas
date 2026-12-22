@@ -3,7 +3,8 @@ import { createWorkspace } from "../domain/setup";
 import { rotationSequence, defaultCoverage } from "../domain/rotation";
 import { addDays, mondayOf, todayCivil } from "../domain/dates";
 import { getLiveWeek, getWeek } from "../domain/engine";
-import { changeTeam, changeModel } from "../domain/mutations";
+import { changeModel } from "../domain/mutations";
+import { changeTeam } from "../domain/ruleChanges";
 import { publishWeek } from "../domain/publication";
 import {
   analyzeSchedule,

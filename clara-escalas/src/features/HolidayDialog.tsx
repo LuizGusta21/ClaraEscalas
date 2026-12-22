@@ -1,9 +1,10 @@
-import { shiftEnd } from "../domain/hours";
+import { endsNextDay, shiftEnd } from "../domain/hours";
 import { useState } from "react";
 import { ArrowRight, Check, Trash2 } from "lucide-react";
 import type { AppData, Holiday } from "../domain/types";
 import {
   getWeek,
+  HOLIDAY_LEVEL_LABELS,
   isCivilDate,
   mondayOf,
   removeHoliday,
@@ -11,7 +12,7 @@ import {
   startRevision,
 } from "../domain";
 import { Dialog, Field, Issues, Notice } from "../components/ui";
-import { fmt } from "../components/format";
+import { fmt, hours } from "../components/format";
 export default function HolidayDialog({
   data,
   holiday,
@@ -32,15 +33,25 @@ export default function HolidayDialog({
   const [revision, setRevision] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
-  const published =
-    isCivilDate(draft.date) &&
-    data.publications.some((p) => p.weekMonday === mondayOf(draft.date)) &&
-    !data.revisions.includes(mondayOf(draft.date));
+  const publishedMondays = [
+    ...new Set(
+      [draft.date, holiday.date]
+        .filter((date) => isCivilDate(date))
+        .map((date) => mondayOf(date))
+        .filter(
+          (monday) =>
+            data.publications.some((p) => p.weekMonday === monday) &&
+            !data.revisions.includes(monday),
+        ),
+    ),
+  ];
+  const published = publishedMondays.length > 0;
   function prepare(remove = false) {
     try {
       let base = data;
       if (published && revision)
-        base = startRevision(base, mondayOf(draft.date));
+        for (const pubMonday of publishedMondays)
+          base = startRevision(base, pubMonday);
       if (published && !revision)
         throw new Error(
           "Crie uma revisão explícita para mudar o funcionamento desta semana publicada.",
@@ -109,7 +120,14 @@ export default function HolidayDialog({
                 onChange={(e) => setDraft({ ...draft, date: e.target.value })}
               />
             </Field>
-            <Field label="Classificação">
+            <Field
+              label="O que é esta data"
+              hint={
+                draft.level === "optional" || draft.level === "custom"
+                  ? "Não é feriado: quem trabalha recebe como num dia normal."
+                  : "Feriado oficial: a hora extra usa o adicional de domingo e feriado."
+              }
+            >
               <select
                 value={draft.level}
                 onChange={(e) =>
@@ -119,11 +137,17 @@ export default function HolidayDialog({
                   })
                 }
               >
-                <option value="national">Nacional</option>
-                <option value="state">Estadual</option>
-                <option value="municipal">Municipal</option>
-                <option value="optional">Ponto facultativo</option>
-                <option value="custom">Data manual</option>
+                <option value="national">{HOLIDAY_LEVEL_LABELS.national}</option>
+                <option value="state">{HOLIDAY_LEVEL_LABELS.state}</option>
+                <option value="municipal">
+                  {HOLIDAY_LEVEL_LABELS.municipal}
+                </option>
+                <option value="optional">
+                  {HOLIDAY_LEVEL_LABELS.optional} (não é feriado)
+                </option>
+                <option value="custom">
+                  {HOLIDAY_LEVEL_LABELS.custom} (não é feriado)
+                </option>
               </select>
             </Field>
           </div>
@@ -157,10 +181,13 @@ export default function HolidayDialog({
                   }
                 />
               </Field>
-              <Field label="Saída">
+              <Field
+                label="Saída"
+                hint={endsNextDay(shift) ? "Termina no dia seguinte (+1 dia)." : undefined}
+              >
                 <input
                   type="time"
-                  value={shiftEnd(shift)}
+                  value={shift.end}
                   onChange={(e) =>
                     setDraft({
                       ...draft,
@@ -241,8 +268,8 @@ export default function HolidayDialog({
                 <div key={e.id}>
                   <span>{e.name}</span>
                   <strong>
-                    {getWeek(data, mondayOf(draft.date)).minutes[e.id] / 60}h →{" "}
-                    {getWeek(preview, mondayOf(draft.date)).minutes[e.id] / 60}h
+                    {hours(getWeek(data, mondayOf(draft.date)).minutes[e.id] ?? 0)} →{" "}
+                    {hours(getWeek(preview, mondayOf(draft.date)).minutes[e.id] ?? 0)}
                   </strong>
                 </div>
               ))}

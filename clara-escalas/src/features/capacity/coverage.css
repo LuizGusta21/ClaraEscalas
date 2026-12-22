@@ -180,6 +180,24 @@
   color: var(--muted);
   font-size: 14px;
 }
+.cov-confirm .cov-changes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.cov-confirm .cov-law {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 14px;
+  color: var(--ink);
+}
+.cov-confirm .cov-law input {
+  margin-top: 3px;
+}
 .cov-confirm .field {
   max-width: 260px;
 }

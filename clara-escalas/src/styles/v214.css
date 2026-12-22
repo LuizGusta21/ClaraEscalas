@@ -1,0 +1,102 @@
+/* CLARA 2.14 — organização por tarefa: menu em três grupos, caminho de volta
+   das configurações, regra com uma casa só e a mensagem junto do relatório. */
+
+/* Menu: Escala, Análise, Configurar, numa navegação só. */
+.sidebar .task-nav {
+  gap: 18px;
+}
+.task-nav .nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.task-nav .nav-label {
+  margin-bottom: 4px;
+}
+
+/* The way back after following a settings link from another page. */
+.return-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0 0 14px;
+  padding: 6px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--sheet-soft);
+}
+.return-bar .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+}
+.return-bar > span {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.toast .toast-back {
+  min-height: 36px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/* A flex summary loses the native marker: draw a chevron that turns open. */
+.report-note > summary {
+  position: relative;
+  padding-right: 30px;
+  list-style: none;
+}
+.report-note > summary::-webkit-details-marker {
+  display: none;
+}
+.report-note > summary::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.report-note[open] > summary::after {
+  transform: translateY(-30%) rotate(225deg);
+}
+/* Dark theme: the generic violet box used the card color and disappeared. */
+:root[data-theme="dark"] :is(.model-symbol, .metric-icon, .audit-icon).violet {
+  background: var(--surface-violet);
+  color: var(--tone-violet);
+}
+
+/* Relatório da equipe: message and names next to the image. */
+.report-note > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 650;
+  cursor: pointer;
+}
+.report-note[open] > summary {
+  margin-bottom: 10px;
+}
+.report-note .field {
+  margin-bottom: 12px;
+}
+.report-note textarea {
+  min-height: 84px;
+}
+
+@media (max-width: 640px) {
+  .return-bar {
+    padding: 4px 12px;
+  }
+  .return-bar > span {
+    flex-basis: 100%;
+    padding-bottom: 6px;
+  }
+}

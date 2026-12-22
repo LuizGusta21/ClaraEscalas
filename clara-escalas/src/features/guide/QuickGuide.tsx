@@ -171,7 +171,7 @@ const STEPS: Step[] = [
     title: "Olhe as próximas semanas",
     lines: [
       "Agenda e ciclo mostra quem folga em cada sábado e domingo, pessoa por pessoa.",
-      "Em Equipe e preferências ficam as pessoas, os horários, as regras de folga e os custos.",
+      "Em Montar escala ficam os horários, quanta gente cada dia pede e as folgas; em Equipe e preferências ficam os custos e o backup.",
     ],
     action: { kind: "page", page: "ciclo", label: "Abrir a agenda" },
     art: AgendaArt,
@@ -192,7 +192,7 @@ const STEPS: Step[] = [
 const QUESTIONS = [
   [
     "Abro aos domingos. Como fica?",
-    "Marque o domingo em Equipe e preferências → Horários e regras. A Clara acompanha de quanto em quanto tempo cada pessoa tem um domingo livre e sugere o jeito de folgar.",
+    "Marque o domingo em Montar escala. A Clara acompanha de quanto em quanto tempo cada pessoa tem um domingo livre e sugere o jeito de folgar.",
   ],
   [
     "Alguém faltou. E agora?",

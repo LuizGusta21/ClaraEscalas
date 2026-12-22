@@ -1,0 +1,381 @@
+/* CLARA 2.13: one list of people, lunch and rest of each person, clearer
+ * teams, a lighter week and suggestions in layers. Colors come from
+ * identity.css tokens (contrast AA in both themes). */
+
+/* ---------- Sidebar: which team ---------- */
+.unit-switch .unit-kind {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ---------- Team: one list of people ---------- */
+.employee-fields > .employee-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.employee-fields > .employee-row:last-child {
+  border-bottom: 0;
+}
+.employee-row > .avatar {
+  margin-top: 0;
+}
+.employee-main {
+  min-width: 0;
+}
+.employee-main .field {
+  margin: 8px 0 2px;
+}
+.employee-routine {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.employee-hours {
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .employee-fields > .employee-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .employee-row > .employee-hours {
+    grid-column: 2 / 3;
+    justify-self: start;
+    margin-bottom: 8px;
+  }
+  .employee-row > .icon-button {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+/* Lunch planner and the team hint, after the save of names and unit. */
+.settings-extra {
+  display: grid;
+  gap: 22px;
+  margin-top: 26px;
+}
+/* Same people, different hours (here) or another team (switcher). */
+.team-or-teams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+  justify-content: space-between;
+}
+.team-or-teams p {
+  margin: 0;
+  flex: 1 1 420px;
+  color: var(--ink-soft);
+}
+
+/* ---------- Lunch and rest of each person ---------- */
+.breaks-planner {
+  display: grid;
+  gap: 14px;
+}
+.breaks-planner > h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 0;
+}
+.breaks-planner > p {
+  margin: 0;
+}
+.breaks-planner .daymap-verdict {
+  margin: 0;
+}
+.daymap-verdict.short,
+.daymap-verdict.unknown,
+.daymap-verdict.ok {
+  font-weight: 600;
+}
+.breaks-unplaced {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.breaks-day {
+  display: grid;
+  gap: 10px;
+}
+.breaks-day .daymap-chart {
+  margin: 0;
+}
+.breaks-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.breaks-rows > li {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr);
+  gap: 6px 16px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-small, 8px);
+  background: var(--sheet);
+}
+.breaks-who strong {
+  display: block;
+}
+.breaks-who small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+.breaks-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: end;
+}
+.breaks-edit .field {
+  margin: 0;
+  min-width: 170px;
+}
+.breaks-edit .hours-presets {
+  margin: 0;
+}
+.breaks-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-small, 8px);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 14px;
+}
+.breaks-note.neutral {
+  background: var(--sheet-soft);
+  color: var(--ink-soft);
+}
+.breaks-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: end;
+}
+.breaks-actions .field {
+  margin: 0;
+  min-width: 200px;
+}
+.breaks-actions .button.primary {
+  margin-left: auto;
+}
+.breaks-planner .footnote {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .breaks-rows > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .breaks-edit .field,
+  .breaks-actions .field {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+  .breaks-actions .button,
+  .breaks-actions .button.primary {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+}
+
+/* ---------- Team switcher: when to create another team ---------- */
+.team-when {
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-small, 8px);
+  background: var(--sheet-soft);
+}
+.team-when h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.team-when ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+/* ---------- Week: one hours card ---------- */
+.hours-panel,
+.hours-panel:has(.hours-totals) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 18px 0 0;
+}
+.hours-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+}
+.hours-head .hours-title {
+  margin: 0 auto 0 0;
+  font-size: 17px;
+}
+
+/* ---------- Sugestões: what to do now, then the advanced layer (2.13) ---------- */
+.sg-now {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+.sg-now-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+.sg-now-head h2,
+.sg-advanced-head h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.sg-now-head span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.sg-todo {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sg-todo-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 13px 16px;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--pine);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+.sg-todo-item.risk {
+  border-left-color: var(--bad);
+}
+.sg-todo-item.todo {
+  border-left-color: var(--warn);
+}
+.sg-todo-item.setup {
+  border-left-color: var(--rule-strong, var(--muted));
+}
+.sg-todo-item.saving {
+  border-left-color: var(--ok);
+}
+.sg-todo-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+.sg-todo-item.risk .sg-todo-icon {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.sg-todo-item.todo .sg-todo-icon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.sg-todo-item.saving .sg-todo-icon {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.sg-todo-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sg-todo-text strong {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.sg-todo-text span {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.sg-todo-item .button {
+  white-space: nowrap;
+}
+.sg-now-more {
+  justify-self: start;
+}
+.sg-advanced {
+  display: grid;
+  gap: 16px;
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+.sg-advanced-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.sg-advanced-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sg-advanced-head h2 svg {
+  color: var(--pine);
+}
+.sg-advanced-head p {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+.sg-locked {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px 18px;
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+}
+.sg-locked p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.sg-expert {
+  margin-top: 22px;
+}
+@media (max-width: 640px) {
+  .sg-todo-item {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 12px 14px;
+  }
+  .sg-todo-item .button {
+    grid-column: 1 / -1;
+    justify-self: start;
+    white-space: normal;
+  }
+}

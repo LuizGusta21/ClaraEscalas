@@ -1,6 +1,6 @@
 import { addDays, requireMonday } from "./dates";
 import { getWeek, shiftOfPerson } from "./engine";
-import { shiftDuration, timeMinutes } from "./hours";
+import { breakOffset, shiftDuration, timeMinutes } from "./hours";
 import { validateStaffingInput, type StaffingInput } from "./staffing";
 import type { AppData } from "./types";
 
@@ -10,6 +10,7 @@ const clock = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 /** Compares real, effective-dated rosters with opening hours, BEFORE unpositioned breaks.
+ * Lunches with a set time (person routines, 2.12) are taken out of presence.
  * A gap is conclusive; no gap is not a certificate of sufficient coverage.
  * Unlike the hypothetical repeatable study, the preceding Sunday uses its actual roster.
  */
@@ -43,6 +44,7 @@ export function compareRosterToStaffing(
   }
   const spans: { start: number; end: number; employeeId: string }[] = [];
   let breaksUnpositioned = false;
+  let breaksPositioned = false;
   const firstWeek = data.modelVersions
     .map((version) => version.effectiveFrom)
     .sort()[0];
@@ -58,12 +60,23 @@ export function compareRosterToStaffing(
         const start = (offset + day.weekday) * DAY + timeMinutes(shift.start);
         const end = start + shiftDuration(shift);
         if (end <= 0 || start >= WEEK) continue;
-        if (shift.breakMinutes > 0) breaksUnpositioned = true;
-        spans.push({
-          start: Math.max(0, start),
-          end: Math.min(WEEK, end),
-          employeeId,
-        });
+        const lunch = shift.breakMinutes > 0 ? breakOffset(shift) : undefined;
+        if (shift.breakMinutes > 0 && lunch === undefined) breaksUnpositioned = true;
+        const parts =
+          lunch === undefined
+            ? [[start, end]]
+            : [
+                [start, start + lunch],
+                [start + lunch + shift.breakMinutes, end],
+              ];
+        if (lunch !== undefined) breaksPositioned = true;
+        for (const [from, to] of parts)
+          if (to > 0 && from < WEEK && to > from)
+            spans.push({
+              start: Math.max(0, from),
+              end: Math.min(WEEK, to),
+              employeeId,
+            });
       }
     }
   }
@@ -119,7 +132,11 @@ export function compareRosterToStaffing(
     scheduledPeople: new Set(spans.map((span) => span.employeeId)).size,
     warnings: [
       "Comparação com os nomes, folgas, ausências e horários da semana selecionada. A sugestão de equipe não altera essa escala automaticamente.",
-      "A escala atual não registra a posição das pausas: esta comparação conta a presença antes dos intervalos. Mesmo sem lacunas, confira pausas, funções, limites individuais e avisos da escala.",
+      breaksPositioned && !breaksUnpositioned
+        ? "Os almoços com horário definido já saem da presença. Mesmo sem lacunas, confira funções, limites individuais e avisos da escala."
+        : breaksPositioned
+          ? "Os almoços com horário definido já saem da presença; os intervalos sem horário ainda contam como presença. Mesmo sem lacunas, confira pausas, funções, limites individuais e avisos da escala."
+          : "A escala atual não registra a posição das pausas: esta comparação conta a presença antes dos intervalos. Mesmo sem lacunas, confira pausas, funções, limites individuais e avisos da escala.",
     ],
   };
 }

@@ -3,8 +3,8 @@
  * the latest start on or before a date wins, so published weeks keep their
  * record even after the manager goes back to the unit's hours.
  */
-import { isCivilDate, mondayOf } from "./dates";
-import { liquidMinutes, shiftLabel } from "./hours";
+import { isCivilDate, mondayOf, todayCivil } from "./dates";
+import { shiftLabel, validateShift } from "./hours";
 import { audit, cloneData } from "./shared";
 import type { AppData, Shift, StandingShift } from "./types";
 
@@ -24,16 +24,32 @@ export function standingShiftOn(
   return found?.shift ?? undefined;
 }
 
+/**
+ * Dated hours start on a Monday after this week (CLARA 2.14): days already
+ * worked keep the hours they had. For this week, use a one-off change.
+ */
+export function requireFutureMonday(
+  effectiveFrom: string,
+  today = todayCivil(),
+): void {
+  if (!isCivilDate(effectiveFrom) || mondayOf(effectiveFrom) !== effectiveFrom)
+    throw new Error("Escolha uma segunda-feira para começar.");
+  if (effectiveFrom <= mondayOf(today))
+    throw new Error(
+      "Escolha uma segunda-feira a partir da próxima semana: os dias que já passaram não mudam. Para esta semana, ajuste o dia.",
+    );
+}
+
 export function setStandingShift(
   data: AppData,
   employeeIds: string[],
   shift: Shift | null,
   effectiveFrom: string,
+  today = todayCivil(),
 ): AppData {
   if (!employeeIds.length) throw new Error("Escolha quem terá este horário.");
-  if (!isCivilDate(effectiveFrom) || mondayOf(effectiveFrom) !== effectiveFrom)
-    throw new Error("Escolha uma segunda-feira para começar.");
-  if (shift) liquidMinutes(shift);
+  requireFutureMonday(effectiveFrom, today);
+  if (shift) validateShift(shift);
   const next = cloneData(data);
   const rows = (next.settings.standingShifts ??= []);
   for (const employeeId of employeeIds) {

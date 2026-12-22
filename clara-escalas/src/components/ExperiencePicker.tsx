@@ -9,9 +9,9 @@ const experienceLabels: Record<ExperienceLevel, string> = {
 };
 const descriptions: Record<ExperienceLevel, string> = {
   essential:
-    "Semana, equipe e relatório. Um começo tranquilo, com menos opções no menu.",
+    "Semana, sugestões, equipe e relatório. Um começo tranquilo, com menos opções no menu.",
   guided:
-    "Inclui agenda, ajustes e modelos para você ganhar autonomia aos poucos.",
+    "Soma agenda, ajustes, feriados, modelos e Planejar equipe, para ganhar autonomia aos poucos.",
   complete: "Todas as ferramentas à vista, incluindo a análise gerencial.",
 };
 
@@ -62,7 +62,7 @@ export default function ExperiencePicker({
         )}
       </div>
       <small>
-        Alertas, descanso e proteção dos dados continuam disponíveis em todos os
+        Alertas da nova jornada, descanso e proteção dos dados valem em todos os
         modos.
       </small>
     </fieldset>

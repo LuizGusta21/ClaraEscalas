@@ -160,12 +160,32 @@ describe("Horas extras planejadas", () => {
     expect(overtimeOf(sixDays).overtimeMinutes).toBe(0);
   });
   it("hora extra no domingo ou feriado usa o adicional próprio", () => {
+    // A call on the Sunday rest: the hours beyond the week are that Sunday's.
     const result = overtimeOf(
-      [0, 1, 2, 3, 4].map((d) => day(d, 8)).concat([day(6, 6)]),
+      [
+        ...[0, 1, 2, 3, 4].map((d) => day(d, 8)),
+        { ...day(6, 6), called: true },
+      ],
       44 * 60,
     );
     expect(result.premiumOvertimeMinutes).toBe(120);
     expect(result.normalOvertimeMinutes).toBe(0);
+    expect(result.days[5].overtimeMinutes).toBe(120);
+    // The same Sunday as an ordinary day of the rotation: the 2 h beyond the
+    // week have no day of their own and use the normal premium (2.14).
+    const ordinary = overtimeOf(
+      [0, 1, 2, 3, 4].map((d) => day(d, 8)).concat([day(6, 6)]),
+      44 * 60,
+    );
+    expect(ordinary.premiumOvertimeMinutes).toBe(0);
+    expect(ordinary.normalOvertimeMinutes).toBe(120);
+    // Hours above the daily limit on a Sunday are that Sunday's.
+    const longSunday = overtimeOf(
+      [0, 1, 2, 3].map((d) => day(d, 8)).concat([day(6, 10)]),
+      44 * 60,
+      8 * 60,
+    );
+    expect(longSunday.premiumOvertimeMinutes).toBe(120);
     const costs = costSettings({
       costs: {
         monthlyDivisor: 220,

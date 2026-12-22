@@ -1,6 +1,9 @@
 import { standingShiftOn } from "./standingShifts";
+import { applyRoutine, routineOn } from "./personRoutines";
 import { addDays, DAY_NAMES } from "./dates";
+import { isCoverageIssue } from "./dayTurns";
 import { scopedHolidayCatalog } from "./setup";
+import { withHolidayPolicy } from "./holidays";
 import {
   liquidMinutes,
   timeMinutes,
@@ -9,16 +12,22 @@ import {
 } from "./hours";
 import {
   baseAssignments,
+  baseTurnCodes,
   closedOn,
   cycleWeekFor,
   employeesForWeek,
   modelForWeek,
   isRestDay,
   shiftForWeekday,
+  turnOnWeekday,
+  turnShiftOn,
+  usualTurn,
   weekRestInfo,
+  weeklyLimitFor,
 } from "./rotation";
 import type {
   AppData,
+  DayTurn,
   Holiday,
   Issue,
   ModelVersion,
@@ -37,6 +46,8 @@ export interface DayAdjustments {
   day?: Shift;
   person: Map<string, Shift>;
   extra: Set<string>;
+  /** Turn each extra person was called for (2.15); absent: the usual turn. */
+  extraTurn?: Map<string, number>;
   dayOff: Set<string>;
   /** Day offs of this date, to grant cover and compensation when they apply. */
   granted: DayOffEvent[];
@@ -62,11 +73,14 @@ export interface EngineIndex {
   revising(monday: string): boolean;
   model(monday: string): ModelVersion;
   adjustments(): Map<string, DayAdjustments>;
-  assignments(monday: string): {
-    assignments: Record<string, RestDay>;
-    issues: Issue[];
-  };
+  assignments(monday: string): WeekAssignments;
   unsafe(event: SwapEvent): boolean;
+}
+export interface WeekAssignments {
+  assignments: Record<string, RestDay>;
+  issues: Issue[];
+  /** Turn of each person on each weekday (2.15); absent with a single turn. */
+  turns?: Record<string, number>;
 }
 export function engineIndex(data: AppData): EngineIndex {
   let absences: Map<string, { start: string; end: string }[]> | undefined;
@@ -78,10 +92,7 @@ export function engineIndex(data: AppData): EngineIndex {
   let swapSteps: Map<string, SwapStep[]> | undefined;
   const holidays = new Map<number, Map<string, Holiday>>();
   const models = new Map<string, ModelVersion>();
-  const assignments = new Map<
-    string,
-    { assignments: Record<string, RestDay>; issues: Issue[] }
-  >();
+  const assignments = new Map<string, WeekAssignments>();
   const unsafe = new Map<SwapEvent, boolean>();
   const preferencesOn = (date: string) => {
     if (data.settings.availabilityVersions) {
@@ -186,6 +197,7 @@ export function engineIndex(data: AppData): EngineIndex {
           baseAssignments(data, monday),
           swapSteps.get(monday) ?? [],
           monday,
+          baseTurnCodes(data, monday),
         );
         assignments.set(monday, result);
       }
@@ -193,6 +205,7 @@ export function engineIndex(data: AppData): EngineIndex {
       return {
         assignments: { ...result.assignments },
         issues: [...result.issues],
+        ...(result.turns ? { turns: { ...result.turns } } : {}),
       };
     },
     unsafe(event) {
@@ -212,12 +225,16 @@ function applySwapSteps(
   assignments: Record<string, RestDay>,
   steps: SwapStep[],
   monday: string,
-): { assignments: Record<string, RestDay>; issues: Issue[] } {
+  turns?: Record<string, number>,
+): WeekAssignments {
   const issues: Issue[] = [];
   for (const step of steps) {
     if (
       assignments[step.employeeA] !== step.beforeA ||
-      assignments[step.employeeB] !== step.beforeB
+      assignments[step.employeeB] !== step.beforeB ||
+      (step.beforeTurnA !== undefined &&
+        (turns?.[step.employeeA] !== step.beforeTurnA ||
+          turns?.[step.employeeB] !== step.beforeTurnB))
     ) {
       issues.push({
         code: "stale_swap",
@@ -232,8 +249,14 @@ function applySwapSteps(
       assignments[step.employeeB],
       assignments[step.employeeA],
     ];
+    // Trading the week is trading the place: the turn goes with it (2.15).
+    if (turns)
+      [turns[step.employeeA], turns[step.employeeB]] = [
+        turns[step.employeeB],
+        turns[step.employeeA],
+      ];
   }
-  return { assignments, issues };
+  return { assignments, issues, ...(turns ? { turns } : {}) };
 }
 export function adjustmentsByDate(data: AppData): Map<string, DayAdjustments> {
   const result = new Map<string, DayAdjustments>();
@@ -257,9 +280,12 @@ export function adjustmentsByDate(data: AppData): Map<string, DayAdjustments> {
       if (event.employeeId)
         entry(event.date).person.set(event.employeeId, event.shift);
       else entry(event.date).day = event.shift;
-    } else if (event.kind === "extra")
-      entry(event.date).extra.add(event.employeeId);
-    else if (event.kind === "dayoff") {
+    } else if (event.kind === "extra") {
+      const day = entry(event.date);
+      day.extra.add(event.employeeId);
+      if (event.turn !== undefined)
+        (day.extraTurn ??= new Map()).set(event.employeeId, event.turn);
+    } else if (event.kind === "dayoff") {
       const day = entry(event.date);
       day.dayOff.add(event.employeeId);
       day.extra.delete(event.employeeId);
@@ -267,6 +293,10 @@ export function adjustmentsByDate(data: AppData): Map<string, DayAdjustments> {
     }
   }
   return result;
+}
+interface GrantedDayOffs {
+  extras: Map<string, Set<string>>;
+  covers: Map<string, Map<string, string>>;
 }
 /**
  * Cover and compensation exist only while the day off itself applies: if the
@@ -276,18 +306,57 @@ function grantedExtras(
   adjustments: Map<string, DayAdjustments>,
   monday: string,
   applies: (event: DayOffEvent, weekday: number) => boolean,
-): Map<string, Set<string>> {
-  const result = new Map<string, Set<string>>();
+): GrantedDayOffs {
+  const extras = new Map<string, Set<string>>();
+  const covers = new Map<string, Map<string, string>>();
   const add = (date: string, id: string) =>
-    result.set(date, (result.get(date) ?? new Set()).add(id));
+    extras.set(date, (extras.get(date) ?? new Set()).add(id));
   for (let weekday = 0; weekday < 7; weekday++)
     for (const event of adjustments.get(addDays(monday, weekday))?.granted ??
       []) {
       if (!applies(event, weekday)) continue;
-      if (event.coverId) add(event.date, event.coverId);
+      if (event.coverId) {
+        add(event.date, event.coverId);
+        let byCover = covers.get(event.date);
+        if (!byCover) {
+          byCover = new Map();
+          covers.set(event.date, byCover);
+        }
+        byCover.set(event.coverId, event.employeeId);
+      }
       if (event.compensateDate) add(event.compensateDate, event.employeeId);
     }
-  return result;
+  return { extras, covers };
+}
+/** Who is away on the date and has `id` covering, if any. */
+const coveredOn = (
+  granted: GrantedDayOffs,
+  id: string,
+  date: string,
+): string | undefined => granted.covers.get(date)?.get(id);
+/**
+ * Turn a person works on a weekday (2.15): the one they were called for, the
+ * one of the person they cover, or their own; on a rest day, their usual one.
+ * Undefined when the rule has a single schedule a day.
+ */
+function turnOn(
+  version: ModelVersion,
+  week: WeekAssignments,
+  weekday: number,
+  id: string,
+  called?: number,
+  covered?: string,
+): number | undefined {
+  if (!version.turns || !week.turns) return undefined;
+  const owner = covered ?? id;
+  const code = week.turns[owner] ?? 0;
+  const rest = week.assignments[owner];
+  const turn =
+    called ??
+    (rest !== undefined && isRestDay(rest, weekday)
+      ? usualTurn(code, rest)
+      : turnOnWeekday(code, weekday));
+  return version.turns[turn]?.shifts[weekday] ? turn : 0;
 }
 /** Hours of one person on a day of a computed or published week. */
 export function shiftOfPerson(day: ScheduleDay, employeeId: string): Shift {
@@ -299,8 +368,39 @@ export function sameShift(a?: Shift, b?: Shift): boolean {
     b &&
     a.start === b.start &&
     a.end === b.end &&
-    a.breakMinutes === b.breakMinutes,
+    a.breakMinutes === b.breakMinutes &&
+    a.breakStart === b.breakStart &&
+    (a.overtimeMinutes ?? 0) === (b.overtimeMinutes ?? 0) &&
+    a.overtimeAt === b.overtimeAt,
   );
+}
+/**
+ * A person's usual hours on an ordinary day: own hours (standing shift) and,
+ * from 2.12, the routine (own lunch and planned overtime) on top of them or
+ * of the day's hours. Undefined when the person keeps the day's hours.
+ */
+export function ownShiftOn(
+  data: AppData,
+  employeeId: string,
+  date: string,
+  weekday: number,
+  dayShift: Shift,
+): Shift | undefined {
+  const standing = standingShiftOn(data.settings.standingShifts, employeeId, date);
+  const routine = routineOn(data.settings.personRoutines, employeeId, date);
+  if (!routine) return standing;
+  return applyRoutine(standing ?? dayShift, routine, weekday);
+}
+
+/** The usual hours of a person on a date, given the hours of the day or turn. */
+export function usualShiftOn(
+  data: AppData,
+  employeeId: string,
+  date: string,
+  weekday: number,
+  base: Shift,
+): Shift {
+  return ownShiftOn(data, employeeId, date, weekday, base) ?? base;
 }
 
 export function latestPublication(
@@ -329,8 +429,10 @@ export function getHolidays(data: AppData, year: number): Holiday[] {
     if (holiday.date.startsWith(`${year}-`)) rows.set(holiday.id, holiday);
   }
   const dismissed = new Set(data.dismissedHolidays);
+  const policy = data.settings.holidayPolicy;
   return [...rows.values()]
     .filter((h) => !dismissed.has(h.id))
+    .map((h) => withHolidayPolicy(h, policy))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
 /** One question; loops over many people or dates should share an EngineIndex. */
@@ -372,7 +474,7 @@ export function assignmentsForWeek(
   data: AppData,
   monday: string,
   index?: EngineIndex,
-): { assignments: Record<string, RestDay>; issues: Issue[] } {
+): WeekAssignments {
   return indexFor(data, index).assignments(monday);
 }
 export function compensationUnsafe(
@@ -388,8 +490,18 @@ function unsafeIn(index: EngineIndex, event: SwapEvent): boolean {
     const frozen = index.frozen(step.monday);
     if (!frozen && index.assignments(step.monday).issues.length > 0)
       return true;
+    const turnDiffers = (d: number) =>
+      step.beforeTurnA !== undefined &&
+      step.beforeTurnB !== undefined &&
+      !isRestDay(step.beforeA, d) &&
+      !isRestDay(step.beforeB, d) &&
+      turnOnWeekday(step.beforeTurnA, d) !== turnOnWeekday(step.beforeTurnB, d);
     const dates = Array.from({ length: 7 }, (_, d) => d)
-      .filter((d) => isRestDay(step.beforeA, d) !== isRestDay(step.beforeB, d))
+      .filter(
+        (d) =>
+          isRestDay(step.beforeA, d) !== isRestDay(step.beforeB, d) ||
+          turnDiffers(d),
+      )
       .map((d) => addDays(step.monday, d));
     return dates.some((date) => {
       if (frozen) {
@@ -420,55 +532,108 @@ function unsafeIn(index: EngineIndex, event: SwapEvent): boolean {
   for (const step of event.steps) {
     const version = index.model(step.monday);
     const frozen = index.frozen(step.monday);
-    const minutesOn = (weekday: number, employeeId: string) => {
-      if (frozen) {
+    const turns = frozen ? undefined : index.assignments(step.monday).turns;
+    const minutesOn = (
+      weekday: number,
+      employeeId: string,
+      turnCode?: number,
+    ) => {
+      if (frozen && turnCode === undefined) {
         const day = frozen.days[weekday];
         return day.closed || day.unavailable.includes(employeeId)
           ? 0
           : liquidMinutes(shiftOfPerson(day, employeeId));
+      }
+      if (frozen) {
+        const day = frozen.days[weekday];
+        if (day.closed || day.unavailable.includes(employeeId)) return 0;
+        const date = addDays(step.monday, weekday);
+        const adjusted = adjustments.get(date);
+        const baseShift =
+          turnShiftOn(version, turnCode, weekday) ??
+          shiftForWeekday(version, weekday);
+        return liquidMinutes(
+          adjusted?.person.get(employeeId) ??
+            adjusted?.day ??
+            (day.holiday?.operation === "special_hours" &&
+            day.holiday.specialHours
+              ? day.holiday.specialHours
+              : usualShiftOn(index.data, employeeId, date, weekday, baseShift)),
+        );
       }
       const date = addDays(step.monday, weekday);
       const holiday = index.holiday(date);
       if (holiday?.operation === "closed" || index.absent(employeeId, date))
         return 0;
       const adjusted = adjustments.get(date);
+      const effectiveCode = turnCode ?? turns?.[employeeId];
+      const baseShift =
+        turnShiftOn(version, effectiveCode, weekday) ??
+        shiftForWeekday(version, weekday);
       return liquidMinutes(
         adjusted?.person.get(employeeId) ??
           adjusted?.day ??
           (holiday?.operation === "special_hours" && holiday.specialHours
             ? holiday.specialHours
-            : shiftForWeekday(version, weekday)),
+            : usualShiftOn(index.data, employeeId, date, weekday, baseShift)),
       );
     };
     for (let day = 0; day < 7; day++) {
+      if (frozen ? frozen.days[day].closed : closedOn(version, day)) continue;
       const difference =
         Number(isRestDay(step.beforeA, day)) -
         Number(isRestDay(step.beforeB, day));
-      if (
-        !difference ||
-        (frozen ? frozen.days[day].closed : closedOn(version, day))
-      )
+      if (difference) {
+        delta[step.employeeA] =
+          (delta[step.employeeA] ?? 0) +
+          difference * minutesOn(day, step.employeeA);
+        delta[step.employeeB] =
+          (delta[step.employeeB] ?? 0) -
+          difference * minutesOn(day, step.employeeB);
         continue;
-      delta[step.employeeA] =
-        (delta[step.employeeA] ?? 0) +
-        difference * minutesOn(day, step.employeeA);
-      delta[step.employeeB] =
-        (delta[step.employeeB] ?? 0) -
-        difference * minutesOn(day, step.employeeB);
+      }
+      if (
+        !isRestDay(step.beforeA, day) &&
+        step.beforeTurnA !== undefined &&
+        step.beforeTurnB !== undefined &&
+        turnOnWeekday(step.beforeTurnA, day) !==
+          turnOnWeekday(step.beforeTurnB, day)
+      ) {
+        delta[step.employeeA] =
+          (delta[step.employeeA] ?? 0) +
+          minutesOn(day, step.employeeA, step.beforeTurnB) -
+          minutesOn(day, step.employeeA, step.beforeTurnA);
+        delta[step.employeeB] =
+          (delta[step.employeeB] ?? 0) +
+          minutesOn(day, step.employeeB, step.beforeTurnA) -
+          minutesOn(day, step.employeeB, step.beforeTurnB);
+      }
     }
   }
   return Object.values(delta).some((minutes) => minutes !== 0);
 }
 export function coverageFingerprint(week: Week): string {
   return JSON.stringify(
-    week.days.map((day) => [day.date, day.closed, day.minimum, day.working]),
+    week.days.map((day) =>
+      day.turns?.length
+        ? [
+            day.date,
+            day.closed,
+            day.minimum,
+            day.working,
+            day.turns.map((turn) => [turn.label, turn.minimum, turn.people]),
+          ]
+        : [day.date, day.closed, day.minimum, day.working],
+    ),
   );
 }
 export function coverageAuthorizationFingerprint(
   data: AppData,
   week: Week,
 ): string {
-  // Decisions that change who is at work. One-off hours do not change coverage.
+  // Decisions that change who is at work. On multi-turn versions, one-off
+  // hours can also move a person between turns (`effectiveTurnOf`).
+  const hasVersionTurns = Boolean(modelForWeek(data, week.monday).turns);
   const decisions = data.events
     .filter(
       (event) =>
@@ -477,7 +642,9 @@ export function coverageAuthorizationFingerprint(
           ? event.steps.some((step) => step.monday === week.monday)
           : event.kind === "absence"
             ? event.start <= addDays(week.monday, 6) && event.end >= week.monday
-            : (event.kind === "extra" || event.kind === "dayoff") &&
+            : (event.kind === "extra" ||
+                event.kind === "dayoff" ||
+                (hasVersionTurns && event.kind === "shift")) &&
               event.date >= week.monday &&
               event.date <= addDays(week.monday, 6)),
     )
@@ -512,7 +679,7 @@ export function fingerprint(week: Week): string {
       shift: day.shift,
       minimum: day.minimum,
       coverageAuthorized: day.issues.some(
-        (issue) => issue.code === "coverage" && issue.authorized,
+        (issue) => isCoverageIssue(issue) && issue.authorized,
       ),
       holiday: day.holiday
         ? { title: day.holiday.title, operation: day.holiday.operation }
@@ -523,6 +690,7 @@ export function fingerprint(week: Week): string {
         : {}),
       ...(day.extra?.length ? { extra: day.extra } : {}),
       ...(day.dayOff?.length ? { dayOff: day.dayOff } : {}),
+      ...(day.turns?.length ? { turns: day.turns } : {}),
     })),
   });
 }
@@ -537,11 +705,17 @@ export function getLiveWeek(
 ): Week {
   const ix = indexFor(data, index);
   const version = ix.model(monday);
-  const { assignments, issues } = ix.assignments(monday);
+  const weekPlan = ix.assignments(monday);
+  const { assignments, issues } = weekPlan;
   const employees = employeesForWeek(data, monday);
   const ids = employees.map((employee) => employee.id);
   const weeklyLimits: Record<string, number> = {};
   const minutes: Record<string, number> = Object.fromEntries(
+    ids.map((id) => [id, 0]),
+  );
+  // Overtime agreed in a person's routine (CLARA 2.12): paid as overtime, so
+  // the contract alert reads the hours without it.
+  const agreedOvertime: Record<string, number> = Object.fromEntries(
     ids.map((id) => [id, 0]),
   );
   const holidayOn = ix.holiday;
@@ -552,9 +726,8 @@ export function getLiveWeek(
   );
   const priorFrozen = hasPrior ? ix.frozen(priorMonday) : undefined;
   const priorVersion = hasPrior ? ix.model(priorMonday) : undefined;
-  const priorAssignments = hasPrior
-    ? ix.assignments(priorMonday).assignments
-    : {};
+  const prior = hasPrior ? ix.assignments(priorMonday) : undefined;
+  const priorAssignments = prior?.assignments ?? {};
   const priorGranted = grantedExtras(
     adjustments,
     priorMonday,
@@ -566,6 +739,22 @@ export function getLiveWeek(
       !isRestDay(priorAssignments[event.employeeId], weekday) &&
       !ix.absent(event.employeeId, event.date),
   );
+  const priorTurn = (id: string, date: string, weekday: number) => {
+    const turn =
+      priorVersion &&
+      prior &&
+      turnOn(
+        priorVersion,
+        prior,
+        weekday,
+        id,
+        adjustments.get(date)?.extraTurn?.get(id),
+        coveredOn(priorGranted, id, date),
+      );
+    return turn === undefined
+      ? undefined
+      : (priorVersion!.turns![turn].shifts[weekday] ?? undefined);
+  };
   const priorDays = priorVersion
     ? Array.from({ length: 7 }, (_, d) => {
         const date = addDays(priorMonday, d);
@@ -588,8 +777,7 @@ export function getLiveWeek(
               : (adjusted?.person.get(id) ??
                 (adjusted?.day || holiday?.operation === "special_hours"
                   ? shift
-                  : (standingShiftOn(data.settings.standingShifts, id, date) ??
-                    shift))),
+                  : usualShiftOn(data, id, date, d, priorTurn(id, date, d) ?? shift))),
           dayOff: (id: string) =>
             frozen
               ? Boolean(frozen.dayOff?.includes(id))
@@ -598,7 +786,8 @@ export function getLiveWeek(
             frozen
               ? Boolean(frozen.extra?.includes(id))
               : Boolean(
-                  adjusted?.extra.has(id) || priorGranted.get(date)?.has(id),
+                  adjusted?.extra.has(id) ||
+                    priorGranted.extras.get(date)?.has(id),
                 ),
         };
       })
@@ -633,7 +822,7 @@ export function getLiveWeek(
       ? []
       : resting.filter(
           (id) =>
-            (adjusted?.extra.has(id) || granted.get(date)?.has(id)) &&
+            (adjusted?.extra.has(id) || granted.extras.get(date)?.has(id)) &&
             !unavailable.includes(id),
         );
     const dayOff = closed
@@ -652,19 +841,109 @@ export function getLiveWeek(
       ? []
       : ids.filter((id) => !off.includes(id) && !unavailable.includes(id));
     const personShifts: Record<string, Shift> = {};
+    // One schedule for everyone on this date: the turns do not apply.
+    const oneSchedule = Boolean(
+      adjusted?.day || holiday?.operation === "special_hours",
+    );
+    const turnOf = (id: string): number | undefined =>
+      oneSchedule
+        ? undefined
+        : turnOn(
+            version,
+            weekPlan,
+            weekday,
+            id,
+            adjusted?.extraTurn?.get(id),
+            coveredOn(granted, id, date),
+          );
     for (const id of working) {
-      // One-off hours first, then the person's own hours on ordinary days.
+      const turn = turnOf(id);
+      // One-off hours first, then the person's own hours (with their lunch
+      // and planned overtime, 2.12) on ordinary days, then the turn (2.15).
       const individual =
         adjusted?.person.get(id) ??
-        (adjusted?.day || holiday?.operation === "special_hours"
+        (oneSchedule
           ? undefined
-          : standingShiftOn(data.settings.standingShifts, id, date));
+          : usualShiftOn(
+              data,
+              id,
+              date,
+              weekday,
+              (turn === undefined
+                ? undefined
+                : version.turns?.[turn].shifts[weekday]) ?? shift,
+            ));
       if (individual && !sameShift(individual, shift))
         personShifts[id] = { ...individual };
       else if (adjusted?.person.has(id))
         personShifts[id] = { ...adjusted.person.get(id)! };
     }
+    const effectiveTurnOf = (id: string): number | undefined => {
+      const base = turnOf(id);
+      if (base === undefined || !version.turns) return base;
+      const explicit =
+        adjusted?.person.get(id) ??
+        standingShiftOn(data.settings.standingShifts, id, date);
+      if (!explicit) return base;
+      const exact = version.turns.findIndex((turn) => {
+        const hours = turn.shifts[weekday];
+        return (
+          hours !== null &&
+          hours.start === explicit.start &&
+          hours.end === explicit.end
+        );
+      });
+      if (exact >= 0) return exact;
+      const overlapOf = (target: Shift) => {
+        const a0 = timeMinutes(explicit.start);
+        const a1 = a0 + shiftDuration(explicit);
+        const b0 = timeMinutes(target.start);
+        const b1 = b0 + shiftDuration(target);
+        return Math.max(
+          0,
+          Math.min(a1, b1) - Math.max(a0, b0),
+          Math.min(a1, b1 + 1440) - Math.max(a0, b0 + 1440),
+          Math.min(a1, b1 - 1440) - Math.max(a0, b0 - 1440),
+        );
+      };
+      const baseShift = version.turns[base]?.shifts[weekday];
+      let bestTurn = base;
+      let bestOverlap = baseShift ? overlapOf(baseShift) : -1;
+      version.turns.forEach((turn, index) => {
+        const hours = turn.shifts[weekday];
+        if (!hours) return;
+        const overlap = overlapOf(hours);
+        if (overlap > bestOverlap) {
+          bestOverlap = overlap;
+          bestTurn = index;
+        }
+      });
+      return bestTurn;
+    };
     const minimum = closed ? 0 : (version.coverage[weekday] ?? 0);
+    const dayTurns: DayTurn[] =
+      closed || !version.turns || oneSchedule
+        ? []
+        : version.turns
+            .map((turn, index): DayTurn | null => {
+              const hours = turn.shifts[weekday];
+              return hours
+                ? {
+                    label: turn.label,
+                    shift: { ...hours },
+                    minimum: turn.need[weekday] ?? 0,
+                    people: working.filter((id) => effectiveTurnOf(id) === index),
+                  }
+                : null;
+            })
+            .filter(
+              (turn): turn is DayTurn =>
+                turn !== null && (turn.minimum > 0 || turn.people.length > 0),
+            );
+    const shortTurns =
+      dayTurns.length > 1
+        ? dayTurns.filter((turn) => turn.people.length < turn.minimum)
+        : [];
     const dayIssues: Issue[] = [];
     if (
       holiday &&
@@ -685,11 +964,23 @@ export function getLiveWeek(
         code: "coverage",
         severity: "error",
         date,
-        message: `${DAY_NAMES[weekday]}: ${working.length} ${working.length === 1 ? "pessoa" : "pessoas"} em serviço; mínimo de ${minimum}.`,
+        message: `${DAY_NAMES[weekday]}: ${working.length} ${working.length === 1 ? "pessoa" : "pessoas"} em serviço; mínimo de ${minimum}${shortTurns.length ? ` (falta gente em ${shortTurns.map((turn) => turn.label).join(" e ")})` : ""}.`,
       });
+    else
+      for (const turn of shortTurns)
+        dayIssues.push({
+          code: "turn_coverage",
+          severity: "error",
+          date,
+          message: `${DAY_NAMES[weekday]}, ${turn.label}: ${turn.people.length} ${turn.people.length === 1 ? "pessoa" : "pessoas"} em serviço; precisa de ${turn.minimum}.`,
+        });
     if (!closed) {
-      for (const id of working)
-        minutes[id] += liquidMinutes(personShifts[id] ?? shift);
+      for (const id of working) {
+        const own = personShifts[id] ?? shift;
+        const net = liquidMinutes(own);
+        minutes[id] += net;
+        agreedOvertime[id] += Math.min(net, own.overtimeMinutes ?? 0);
+      }
       const shortBreak = (value: Shift) => {
         const planned = liquidMinutes(value);
         return (
@@ -721,6 +1012,7 @@ export function getLiveWeek(
       ...(Object.keys(personShifts).length ? { personShifts } : {}),
       ...(extra.length ? { extra } : {}),
       ...(dayOff.length ? { dayOff } : {}),
+      ...(dayTurns.length > 1 ? { turns: dayTurns } : {}),
       minimum,
       issues: dayIssues,
     };
@@ -738,14 +1030,16 @@ export function getLiveWeek(
       message: `${pending.length} ${pending.length === 1 ? "ajuste com equidade pendente" : "ajustes com equidade pendente"}. Revise as compensações futuras.`,
     });
   for (const employee of employees) {
-    const limit = employee.maxWeeklyHours ?? data.settings.contractWeeklyHours;
+    const limit = weeklyLimitFor(data, version, employee.id);
     if (limit !== undefined) weeklyLimits[employee.id] = limit;
-    if (limit && minutes[employee.id] > limit * 60)
+    // Agreed overtime is already a decision: only the hours beyond it alert.
+    const regular = minutes[employee.id] - agreedOvertime[employee.id];
+    if (limit && regular > limit * 60)
       issues.push({
         code: "contract_hours",
         severity: "warning",
         employeeId: employee.id,
-        message: `${employee.name}: ${formatHours(minutes[employee.id])} previstas; limite de ${limit}h por semana. Excesso de ${formatHours(Math.round(minutes[employee.id] - limit * 60))}. Ajuste os horários ou a escala.`,
+        message: `${employee.name}: ${formatHours(regular)} previstas${agreedOvertime[employee.id] ? `, fora a hora extra combinada` : ""}; limite de ${limit}h por semana. Excesso de ${formatHours(Math.round(regular - limit * 60))}. Ajuste os horários ou a escala.`,
       });
     // Inspect the complete preceding week, including Sunday and night shifts.
     let priorEnd: number | undefined;
@@ -765,14 +1059,17 @@ export function getLiveWeek(
         priorEnd = (d - 7) * 1440 + timeMinutes(own.start) + shiftDuration(own);
       }
     });
+    let streakAlerted = false;
     for (let dayIndex = 0; dayIndex < days.length; dayIndex++) {
       const current = days[dayIndex];
       if (!current.working.includes(employee.id)) {
         consecutive = 0;
+        streakAlerted = false;
         continue;
       }
       consecutive++;
-      if (consecutive === 7)
+      if (consecutive >= 7 && !streakAlerted) {
+        streakAlerted = true;
         issues.push({
           code: "consecutive_days",
           severity: "warning",
@@ -780,6 +1077,7 @@ export function getLiveWeek(
           employeeId: employee.id,
           message: `${employee.name}: sete ou mais dias consecutivos de trabalho. Revise as folgas, inclusive na mudança de semana.`,
         });
+      }
       const own = shiftOfPerson(current, employee.id);
       const start = dayIndex * 1440 + timeMinutes(own.start);
       if (priorEnd !== undefined && start - priorEnd < 660) {
@@ -839,7 +1137,7 @@ export function getLiveWeek(
   for (const day of days) {
     if (authorization)
       for (const issue of day.issues)
-        if (issue.code === "coverage") issue.authorized = true;
+        if (isCoverageIssue(issue)) issue.authorized = true;
     issues.push(...day.issues);
   }
   return week;

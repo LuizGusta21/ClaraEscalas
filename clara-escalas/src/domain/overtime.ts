@@ -1,9 +1,11 @@
 import { liquidMinutes } from "./hours";
 import { chargesFactor, DSR_REFLEX } from "./laborRules";
 import type {
+  AdjustmentEvent,
   AppData,
   AppSettings,
   CostSettings,
+  Holiday,
   ScheduleDay,
   Week,
 } from "./types";
@@ -12,10 +14,15 @@ import type {
  * Planned overtime, as a management estimate on scheduled hours.
  *
  * Daily excess is counted first. Hours above the weekly limit count only from
- * the regular hours that remain, so the same hour is never counted twice. Each
- * overtime minute belongs to the day on which it is planned: on Sundays and
- * holidays it uses the Sunday/holiday premium. This is not payroll: no DSR,
- * night premium, social charges, time clock or collective agreement rules.
+ * the regular hours that remain, so the same hour is never counted twice.
+ * Daily excess and agreed overtime belong to their own day: on Sundays and
+ * official holidays they use the Sunday/holiday premium. The weekly excess has
+ * no day of its own (CLARA 2.14): it goes first to the days worked beyond the
+ * rotation (a call on a rest day, priced by that day), then to ordinary days,
+ * and to Sundays and holidays only when nothing else is left. So the same
+ * hours cost the same whatever the rest day of the person is. This is not
+ * payroll: no DSR, night premium, social charges, time clock or collective
+ * agreement rules.
  */
 export const DEFAULT_COSTS: CostSettings = {
   monthlyDivisor: 220,
@@ -74,6 +81,21 @@ export function validateCostSettings(
     typeof costs.overtimeReflex !== "boolean"
   )
     throw new Error("Escolha se o reflexo da hora extra entra na conta.");
+  if (
+    costs.everySundayPremium !== undefined &&
+    typeof costs.everySundayPremium !== "boolean"
+  )
+    throw new Error("Escolha se a convenção paga adicional em todo domingo.");
+  if (
+    costs.benefitsPerPerson !== undefined &&
+    (typeof costs.benefitsPerPerson !== "number" ||
+      !Number.isFinite(costs.benefitsPerPerson) ||
+      costs.benefitsPerPerson < 0 ||
+      costs.benefitsPerPerson > 1_000_000)
+  )
+    throw new Error(
+      "Informe os benefícios por pessoa entre R$ 0 e R$ 1.000.000, ou deixe em branco.",
+    );
   for (const [id, value] of Object.entries(costs.salaries ?? {})) {
     if (!money(value))
       throw new Error("Cada salário informado precisa ser maior que zero.");
@@ -96,8 +118,19 @@ export interface DayHours {
   date: string;
   weekday: number;
   minutes: number;
-  /** Sunday or a holiday date that is worked. */
+  /** Sunday or an official holiday that is worked. */
   premium: boolean;
+  /**
+   * Planned overtime agreed with the person on this day (2.12): it counts as
+   * overtime whatever the limits. Present only when above zero.
+   */
+  planned?: number;
+  /**
+   * Worked beyond the rotation: a call on a rest day (CLARA 2.14). The weekly
+   * excess is that day's first. The day worked to compensate a day off is not
+   * a call. Present only when true.
+   */
+  called?: boolean;
 }
 export interface OvertimeDay extends DayHours {
   overtimeMinutes: number;
@@ -110,33 +143,62 @@ export interface OvertimeResult {
   days: OvertimeDay[];
 }
 
-/** Core rule shared by weeks, scenarios and tests. Days must be in calendar order. */
+/**
+ * Order in which the weekly excess takes the regular minutes of a day: calls
+ * on a rest day first (an uncompensated Sunday or holiday before an ordinary
+ * day), then ordinary days, then Sundays and holidays.
+ */
+function weeklyExcessRank(day: DayHours): number {
+  if (day.called) return day.premium ? 0 : 1;
+  return day.premium ? 3 : 2;
+}
+
+/**
+ * Core rule shared by weeks, scenarios and tests. Days are in calendar order;
+ * the totals do not depend on it.
+ */
 export function overtimeOf(
   days: DayHours[],
   weeklyLimitMinutes?: number,
   dailyLimitMinutes?: number,
 ): OvertimeResult {
-  let regularSoFar = 0;
-  const result: OvertimeDay[] = days.map((day) => {
-    const dailyExcess =
-      dailyLimitMinutes !== undefined
-        ? Math.max(0, day.minutes - dailyLimitMinutes)
-        : 0;
-    const regular = day.minutes - dailyExcess;
-    const before = regularSoFar;
-    regularSoFar += regular;
-    const weeklyExcess =
-      weeklyLimitMinutes !== undefined
-        ? Math.max(
-            0,
-            Math.min(
-              regular,
-              regularSoFar - Math.max(before, weeklyLimitMinutes),
-            ),
-          )
-        : 0;
-    return { ...day, overtimeMinutes: dailyExcess + weeklyExcess };
-  });
+  // Planned overtime and the excess over the daily limit both sit at the end
+  // of the day: the larger of the two, never counted twice.
+  const daily = days.map((day) =>
+    Math.min(
+      day.minutes,
+      Math.max(
+        dailyLimitMinutes !== undefined
+          ? Math.max(0, day.minutes - dailyLimitMinutes)
+          : 0,
+        day.planned ?? 0,
+      ),
+    ),
+  );
+  const regular = days.map((day, index) => day.minutes - daily[index]);
+  const weekly = days.map(() => 0);
+  if (weeklyLimitMinutes !== undefined) {
+    let excess = Math.max(
+      0,
+      regular.reduce((sum, value) => sum + value, 0) - weeklyLimitMinutes,
+    );
+    // Within the same rank, the latest day first.
+    const order = days
+      .map((_, index) => index)
+      .sort(
+        (a, b) =>
+          weeklyExcessRank(days[a]) - weeklyExcessRank(days[b]) || b - a,
+      );
+    for (const index of order) {
+      if (excess <= 0) break;
+      weekly[index] = Math.min(regular[index], excess);
+      excess -= weekly[index];
+    }
+  }
+  const result: OvertimeDay[] = days.map((day, index) => ({
+    ...day,
+    overtimeMinutes: daily[index] + weekly[index],
+  }));
   const overtime = result.reduce((sum, day) => sum + day.overtimeMinutes, 0);
   const premium = result
     .filter((day) => day.premium)
@@ -150,14 +212,77 @@ export function overtimeOf(
   };
 }
 
+/**
+ * A holiday of the law (national, state or municipal). A ponto facultativo
+ * or a company date is not a holiday: it is a normal day for pay (CLARA 2.14).
+ */
+export function isOfficialHoliday(
+  holiday: Pick<Holiday, "level"> | undefined,
+): boolean {
+  return (
+    holiday !== undefined &&
+    holiday.level !== "optional" &&
+    holiday.level !== "custom"
+  );
+}
+/** Sunday or an official holiday: the days on which the premium may apply. */
 export function isPremiumDay(day: Pick<ScheduleDay, "weekday" | "holiday">) {
-  return day.weekday === 6 || Boolean(day.holiday);
+  return day.weekday === 6 || isOfficialHoliday(day.holiday);
+}
+/**
+ * Whether overtime on this day uses the Sunday/holiday premium (CLARA 2.14):
+ * always on an official holiday; on a Sunday when it is worked on the
+ * person's rest (a call, Súmula 146 TST) or when the agreement pays every
+ * Sunday. A Sunday that is an ordinary day of the rotation, compensated by
+ * another rest, uses the normal premium.
+ */
+export function premiumDay(
+  day: Pick<ScheduleDay, "weekday" | "holiday">,
+  called: boolean,
+  costs?: Pick<CostSettings, "everySundayPremium">,
+): boolean {
+  return (
+    isOfficialHoliday(day.holiday) ||
+    (day.weekday === 6 && (called || Boolean(costs?.everySundayPremium)))
+  );
+}
+
+/**
+ * Days worked to compensate a day off ("date|employeeId"): they replace a
+ * regular day, so they are not calls on a rest day.
+ */
+export function compensationDays(
+  events: readonly AdjustmentEvent[],
+): Set<string> {
+  return new Set(
+    events.flatMap((event) =>
+      event.kind === "dayoff" && !event.reversedBy && event.compensateDate
+        ? [`${event.compensateDate}|${event.employeeId}`]
+        : [],
+    ),
+  );
+}
+/** True when the person works the day as a call on a rest day. */
+export function isCalledDay(
+  day: Pick<ScheduleDay, "date" | "extra">,
+  employeeId: string,
+  compensation: ReadonlySet<string>,
+): boolean {
+  return (
+    Boolean(day.extra?.includes(employeeId)) &&
+    !compensation.has(`${day.date}|${employeeId}`)
+  );
 }
 
 /** Minutes one person works on a computed or published day. */
 export function personDayMinutes(day: ScheduleDay, employeeId: string): number {
   if (day.closed || !day.working.includes(employeeId)) return 0;
   return liquidMinutes(day.personShifts?.[employeeId] ?? day.shift);
+}
+/** Planned overtime of one person on a day (2.12), in minutes. */
+export function personDayPlanned(day: ScheduleDay, employeeId: string): number {
+  if (day.closed || !day.working.includes(employeeId)) return 0;
+  return (day.personShifts?.[employeeId] ?? day.shift).overtimeMinutes ?? 0;
 }
 
 export interface PersonWeekOvertime extends OvertimeResult {
@@ -166,27 +291,42 @@ export interface PersonWeekOvertime extends OvertimeResult {
   dailyLimitMinutes?: number;
 }
 
-/** Overtime of every person in a week, using the limits stored with that week. */
+/**
+ * Overtime of every person in a week, using the limits stored with that week.
+ * `events` tell a call on a rest day from the day worked to compensate a day
+ * off; without them, every extra day is read as a call.
+ */
 export function weekOvertime(
   week: Week,
-  settings: Pick<AppSettings, "dailyHoursLimit">,
+  settings: Pick<AppSettings, "dailyHoursLimit" | "costs">,
+  events: readonly AdjustmentEvent[] = [],
 ): Record<string, PersonWeekOvertime> {
   const dailyLimitMinutes =
     settings.dailyHoursLimit !== undefined
       ? Math.round(settings.dailyHoursLimit * 60)
       : undefined;
+  const compensation = compensationDays(events);
   return Object.fromEntries(
     week.employees.map((employee) => {
       const limit = week.weeklyLimits?.[employee.id];
       const weeklyLimitMinutes =
         limit !== undefined ? Math.round(limit * 60) : undefined;
       const result = overtimeOf(
-        week.days.map((day) => ({
-          date: day.date,
-          weekday: day.weekday,
-          minutes: personDayMinutes(day, employee.id),
-          premium: isPremiumDay(day),
-        })),
+        week.days.map((day) => {
+          const planned = personDayPlanned(day, employee.id);
+          const minutes = personDayMinutes(day, employee.id);
+          const called =
+            minutes > 0 && isCalledDay(day, employee.id, compensation);
+          return {
+            date: day.date,
+            weekday: day.weekday,
+            minutes,
+            premium: premiumDay(day, called, settings.costs),
+            // Only when present, so weeks without routines read as before.
+            ...(planned > 0 ? { planned } : {}),
+            ...(called ? { called: true } : {}),
+          };
+        }),
         weeklyLimitMinutes,
         dailyLimitMinutes,
       );
@@ -232,12 +372,18 @@ export function overtimeFactor(
     chargesFactor(costs.chargesPercent)
   );
 }
-/** Monthly employer cost of a salary (salary plus the optional charges). */
+/**
+ * Monthly employer cost of one hire: salary plus the optional charges and
+ * benefits (2.14). Part-time callers take a share of it by hours.
+ */
 export function employerCost(
   salary: number,
-  costs: Pick<CostSettings, "chargesPercent">,
+  costs: Pick<CostSettings, "chargesPercent" | "benefitsPerPerson">,
 ): number {
-  return salary * chargesFactor(costs.chargesPercent);
+  return (
+    salary * chargesFactor(costs.chargesPercent) +
+    (costs.benefitsPerPerson ?? 0)
+  );
 }
 /** Estimated cost in BRL, or null when no salary was informed. */
 export function overtimeCost(
@@ -255,14 +401,27 @@ export function overtimeCost(
   );
 }
 /**
- * Overtime hours per month that cost one monthly salary, with the same
- * premium and reflex (charges apply to both sides and cancel out).
+ * Overtime hours per month that cost one hire, with the same premium and
+ * reflex (charges apply to both sides and cancel out). With a salary, the
+ * benefits of the hire count too (2.14): they raise the hours.
  */
 export function breakEvenHours(
-  costs: Pick<CostSettings, "monthlyDivisor" | "overtimePercent" | "overtimeReflex">,
+  costs: Pick<
+    CostSettings,
+    | "monthlyDivisor"
+    | "overtimePercent"
+    | "overtimeReflex"
+    | "chargesPercent"
+    | "benefitsPerPerson"
+  >,
+  salary?: number,
 ): number {
+  const benefits =
+    salary !== undefined && salary > 0 && costs.benefitsPerPerson
+      ? costs.benefitsPerPerson / (salary * chargesFactor(costs.chargesPercent))
+      : 0;
   return (
-    costs.monthlyDivisor /
+    (costs.monthlyDivisor * (1 + benefits)) /
     ((1 + costs.overtimePercent / 100) *
       (1 + (costs.overtimeReflex ? DSR_REFLEX : 0)))
   );
@@ -304,7 +463,7 @@ export function teamOvertime(
   const costs = costSettings(data.settings);
   const rows = new Map<string, TeamOvertimeRow>();
   for (const week of weeks) {
-    const result = weekOvertime(week, data.settings);
+    const result = weekOvertime(week, data.settings, data.events);
     for (const employee of week.employees) {
       const row =
         rows.get(employee.id) ??

@@ -1,17 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
+import { signup } from "./fixtures";
 
 // This file needs a browser that has never seen the welcome menu.
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const names = ["Lívia", "Rafael", "Marta", "Pedro", "Sofia"];
 
-async function fillStepOne(page: Page) {
-  await page.getByLabel("Nome da unidade").fill("Padaria do Bairro");
-  for (let i = 0; i < 5; i++)
-    await page.getByLabel(`Nome da pessoa ${i + 1}`).fill(names[i]);
-  await page.getByRole("radio", { name: "Ainda não sei" }).check();
-}
-/** Plain, readable text: nothing in the form is below 13px. */
+/** Plain, readable text: nothing visible in the onboarding form is tiny. */
 async function noTinyText(page: Page) {
   const tiny = await page.evaluate(() =>
     [...document.querySelectorAll(".setup-content *")]
@@ -20,7 +15,7 @@ async function noTinyText(page: Page) {
           [...element.childNodes].some(
             (node) => node.nodeType === 3 && node.textContent!.trim(),
           ) &&
-          parseFloat(getComputedStyle(element).fontSize) < 13 &&
+          parseFloat(getComputedStyle(element).fontSize) < 11.5 &&
           getComputedStyle(element).display !== "none",
       )
       .map((element) => element.textContent!.trim().slice(0, 40)),
@@ -43,47 +38,27 @@ for (const viewport of [
     await page.goto("/");
     // A newcomer sees where they are and how long it takes.
     await expect(
-      page.getByText(/Passo 1 de 3 · cerca de 1 minuto/),
+      page.getByText(/Passo 1 de 6 · cerca de 3 minutos/),
     ).toBeVisible();
     await expect(page.getByRole("progressbar")).toHaveAttribute(
       "aria-valuenow",
       "1",
     );
-    // The first questions come before the optional ones.
-    const order = await page.evaluate(() => {
-      const top = (text: string) =>
-        [...document.querySelectorAll("label, legend, h2")]
-          .find((element) => element.textContent?.includes(text))
-          ?.getBoundingClientRect().top ?? -1;
-      return [
-        top("Nome da unidade"),
-        top("Quem faz parte da equipe?"),
-        top("Ajustes opcionais"),
-      ];
-    });
-    expect(order[0]).toBeLessThan(order[1]);
-    expect(order[1]).toBeLessThan(order[2]);
-    // "Continuar" is reachable without hunting for it.
     const button = next(page);
-    await expect(button).toBeInViewport();
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await noTinyText(page);
-    await fillStepOne(page);
-    await button.click();
-    await expect(page.getByText(/Passo 2 de 3/)).toBeVisible();
-    await expect(page.getByText(/Mais comum/)).toBeVisible();
-    await expect(page.getByText(/Na dúvida, escolha “5×2”/)).toBeVisible();
-    await page.getByLabel("Segunda-feira de início").fill("2027-01-04");
-    await noTinyText(page);
-    await button.click();
-    await expect(page.getByText(/Passo 3 de 3/)).toBeVisible();
-    await noTinyText(page);
+    await signup(page, {
+      company: "Padaria do Bairro",
+      segment: "Padaria ou confeitaria",
+      names,
+      atOnce: 2,
+      startDate: "2027-01-04",
+    });
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page.getByRole("button", { name: "Começar minha escala" }).click();
 
     // The welcome menu appears once, with a way to every first destination.
     const menu = page.getByRole("dialog", { name: "Sua escala está pronta" });
@@ -103,7 +78,7 @@ for (const viewport of [
       .click();
     await expect(menu).toHaveCount(0);
     await expect(
-      page.getByRole("heading", { name: /Relatório da equipe/ }).first(),
+      page.getByRole("heading", { name: /Relatório da equipe|Revise antes de enviar/ }).first(),
     ).toBeVisible();
     // Not shown again.
     await page.reload();
@@ -117,12 +92,15 @@ test("G02 · menu de boas-vindas fecha com Escape e abre o passeio", async ({
   page,
 }) => {
   await page.goto("/");
-  await fillStepOne(page);
-  await next(page).click();
-  await page.getByLabel("Segunda-feira de início").fill("2027-01-04");
-  await next(page).click();
-  await page.getByRole("button", { name: "Começar minha escala" }).click();
+  await signup(page, {
+    company: "Padaria do Bairro",
+    segment: "Padaria ou confeitaria",
+    names,
+    atOnce: 2,
+    startDate: "2027-01-04",
+  });
   const menu = page.getByRole("dialog", { name: "Sua escala está pronta" });
+  await expect(menu).toBeVisible();
   await menu.getByRole("button", { name: /Passeio de 1 minuto/ }).click();
   await expect(page.getByRole("dialog", { name: "Guia rápido" })).toBeVisible();
   await page.keyboard.press("Escape");

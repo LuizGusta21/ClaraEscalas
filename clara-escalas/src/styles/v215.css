@@ -1,0 +1,514 @@
+/* CLARA 2.15: a escala nasce da necessidade de cada dia. Cores dos turnos,
+   conferidas para daltonismo e contraste nos dois temas, e a aura do que
+   a Clara considera essencial. */
+:root {
+  --on-pine: #fff;
+  /* Turns, always in this order: morning, afternoon, night, dawn. */
+  --turn-0: #0b7a59;
+  --turn-1: #c07a12;
+  --turn-2: #6a5aa8;
+  --turn-3: #b8402f;
+  --aura-edge: linear-gradient(120deg, #1fb98d, #f0c93a 48%, #1f8f73);
+  --aura-ring: rgb(31 185 141 / 0.16);
+  --aura-left: rgb(31 185 141 / 0.5);
+  --aura-right: rgb(240 201 58 / 0.55);
+}
+:root[data-theme="dark"] {
+  --on-pine: #10241e;
+  --turn-0: #2aa57f;
+  --turn-1: #c4871f;
+  --turn-2: #8a78d6;
+  --turn-3: #cf5f4c;
+  --aura-edge: linear-gradient(120deg, #46e3b4, #ffdc5e 48%, #2fc79b);
+  --aura-ring: rgb(70 227 180 / 0.18);
+  --aura-left: rgb(70 227 180 / 0.42);
+  --aura-right: rgb(255 220 94 / 0.34);
+}
+
+/* The aura: a lit edge around the few things that matter most on a screen.
+   It never carries the message alone; there is always a title that says it. */
+.aura {
+  border: 2px solid transparent !important;
+  background:
+    linear-gradient(var(--sheet), var(--sheet)) padding-box,
+    var(--aura-edge) border-box !important;
+  box-shadow:
+    0 0 0 4px var(--aura-ring),
+    -7px -3px 28px -6px var(--aura-left),
+    7px 5px 28px -6px var(--aura-right);
+  animation: aura-breath 3.6s ease-in-out infinite;
+}
+@keyframes aura-breath {
+  50% {
+    box-shadow:
+      0 0 0 5px var(--aura-ring),
+      -9px -4px 38px -4px var(--aura-left),
+      9px 7px 38px -4px var(--aura-right);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aura {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .aura {
+    border-color: Highlight !important;
+  }
+}
+
+/* Sidebar essential-suggestion indicator with subtle neon aura. */
+.nav-item.nav-essential {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--sheet), var(--sheet)) padding-box,
+    var(--aura-edge) border-box;
+  box-shadow:
+    0 0 0 3px var(--aura-ring),
+    0 2px 14px -4px var(--aura-left);
+}
+.nav-essential-dot {
+  margin-left: auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #1fb98d;
+  box-shadow: 0 0 0 3px var(--aura-ring), 0 0 10px var(--aura-left);
+}
+
+/* Each turn keeps its colour wherever it shows. */
+.turn-0 {
+  --turn: var(--turn-0);
+}
+.turn-1 {
+  --turn: var(--turn-1);
+}
+.turn-2 {
+  --turn: var(--turn-2);
+}
+.turn-3 {
+  --turn: var(--turn-3);
+}
+
+/* How the week stands: verdict, people of each day and the way out --------- */
+.wk-status {
+  container-type: inline-size;
+  display: grid;
+  gap: 16px;
+  margin: 14px 0 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: var(--sheet);
+  color: var(--ink);
+}
+.wk-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+.wk-icon {
+  flex: 0 0 auto;
+  color: var(--ok);
+}
+.wk-status.short .wk-icon {
+  color: var(--bad);
+}
+.wk-status h2 {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+}
+.wk-status .wk-detail {
+  margin-top: 3px;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.wk-status .wk-notes {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.wk-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-day {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 2px 9px;
+  border: 1.5px solid transparent;
+  border-radius: 13px;
+  background: none;
+  color: var(--ink);
+}
+button.wk-day:hover {
+  background: var(--sheet-soft);
+}
+.is-today .wk-day {
+  background: var(--sheet-soft);
+  border-color: var(--rule-strong);
+}
+.wk-day.short {
+  background: var(--bad-soft);
+}
+.wk-day b {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.wk-status .wk-day b small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.wk-day.short b {
+  color: var(--bad);
+}
+.wk-day > strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.is-sunday .wk-day > strong {
+  color: var(--sunday);
+}
+.wk-status .wk-day > small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.wk-bars {
+  --room: 96px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: min(62%, 40px);
+  min-height: var(--room);
+}
+.wk-bars > span {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+.wk-bars i {
+  display: block;
+  height: min(20px, calc(var(--room) / var(--scale) - 2px));
+  border-radius: 4px;
+  background: var(--turn);
+}
+.wk-bars i.extra,
+.wk-legend i.extra {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--turn);
+}
+.wk-bars i.missing,
+.wk-legend i.missing {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--bad) 0 2px,
+    transparent 2px 5px
+  );
+  box-shadow: inset 0 0 0 1.5px var(--bad);
+}
+.wk-closed {
+  display: grid;
+  place-items: center;
+  width: min(80%, 64px);
+  min-height: 96px;
+  padding: 4px;
+  border-radius: 9px;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6px,
+    var(--rule) 6px 7px
+  );
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.wk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: -4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.wk-legend i {
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  background: var(--turn);
+}
+.wk-wait {
+  color: var(--muted);
+  font-size: 14px;
+}
+.wk-way,
+.new-way {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px 17px;
+  border-radius: 16px;
+}
+.wk-way > div,
+.new-way > div {
+  display: grid;
+  flex: 1 1 auto;
+  justify-items: start;
+  gap: 3px;
+}
+.wk-way strong,
+.new-way strong {
+  font-size: 16px;
+  line-height: 1.35;
+}
+.wk-status .wk-way p,
+.new-way.new-way p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.wk-way-icon,
+.new-way-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+.wk-way-actions {
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: center;
+  gap: 2px;
+}
+.wk-way-actions .text-button {
+  min-height: 34px;
+  font-size: 14px;
+}
+.new-way {
+  margin: 0 0 18px;
+}
+.new-way .button {
+  flex: 0 0 auto;
+}
+.wk-compare {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  margin: -8px 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.wk-turn + .wk-turn {
+  margin-top: 12px;
+}
+/* The date of a day card: number and month on one line, today said by name. */
+.day-head-side .day-date.day-date {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  padding: 4px 0 0;
+  background: none;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.day-head-side .day-date.day-date small {
+  margin: 0;
+  font-size: 14px;
+}
+.wk-turn-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.wk-turn-name i,
+.quick-turn i {
+  flex-shrink: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+  background: var(--turn);
+}
+.quick-people .quick-turn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.wk-turn-name strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+@container (max-width: 560px) {
+  .wk-chart {
+    gap: 2px;
+  }
+  .wk-bars {
+    --room: 76px;
+  }
+  .wk-closed {
+    width: 92%;
+    min-height: 76px;
+    font-size: 13px;
+    writing-mode: vertical-rl;
+  }
+  .wk-way {
+    flex-wrap: wrap;
+  }
+  .wk-way > div {
+    flex-basis: calc(100% - 60px);
+  }
+  .wk-way-actions {
+    flex: 1 1 100%;
+  }
+  .wk-way > .button,
+  .wk-way-actions .button {
+    width: 100%;
+  }
+}
+@media (max-width: 640px) {
+  .wk-status {
+    padding: 15px 13px;
+  }
+  .new-way {
+    flex-wrap: wrap;
+  }
+  .new-way > div {
+    flex-basis: calc(100% - 110px);
+  }
+  .new-way .button {
+    order: 3;
+    flex: 1 1 100%;
+  }
+}
+
+/* Holidays standing policy & inline row toggle (2.15) --------------------- */
+.holiday-policy-card {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--sheet);
+}
+.holiday-policy-head h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  color: var(--ink);
+}
+.holiday-policy-head p,
+.holiday-policy-except {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+.holiday-policy-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  align-items: center;
+}
+.holiday-policy-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.holiday-policy-group > span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.holiday-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.holiday-quick {
+  display: inline-flex;
+  border: 1px solid var(--rule-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--sheet-soft);
+}
+.holiday-quick button {
+  min-width: 54px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.holiday-quick button + button {
+  border-left: 1px solid var(--rule);
+}
+.holiday-quick button.active {
+  background: var(--pine);
+  color: var(--on-pine);
+}
+.holiday-yearly {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 12px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.setup-name-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: -6px;
+}
+.setup-name-ideas > span {
+  font-size: 14px;
+  color: var(--muted);
+}

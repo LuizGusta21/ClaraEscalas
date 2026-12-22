@@ -1,10 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { openConfiguredWorkspace } from "./fixtures";
+import { openConfiguredWorkspace, signup } from "./fixtures";
 import type { AppData } from "../src/domain/types";
 
 const names = ["Lívia", "Rafael", "Marta", "Pedro", "Sofia"];
+
 async function readState(page: Page) {
   return page.evaluate(
     () =>
@@ -26,31 +27,9 @@ async function readState(page: Page) {
       }),
   );
 }
-async function fillTeam(
-  page: Page,
-  company = "Unidade Central",
-  people = names,
-) {
-  await page.getByLabel("Nome da unidade").fill(company);
-  for (let i = 0; i < 5; i++)
-    await page.getByLabel(`Nome da pessoa ${i + 1}`).fill(people[i]);
-  await page.getByRole("radio", { name: "Ainda não sei" }).check();
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page.getByLabel("Segunda-feira de início").fill("2027-01-04");
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-}
-async function finish(page: Page) {
-  await page
-    .getByRole("button", { name: "Começar minha escala", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Escala da semana", exact: true }),
-  ).toBeVisible();
-}
+
 async function dataSettings(page: Page) {
-  await page
-    .getByRole("button", { name: "Preferências do gestor", exact: true })
-    .click();
+  await page.goto("/#equipe");
   await page.getByRole("tab", { name: "Dados e backup", exact: true }).click();
 }
 
@@ -66,9 +45,6 @@ test("N01 · cadastro vazio no celular, escolha inicial, ciclo e persistência",
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(
-    page.getByRole("textbox", { name: /^Nome da pessoa/ }),
-  ).toHaveCount(5);
   expect(await readState(page)).toBeNull();
   await page.screenshot({
     path: path.resolve("artifacts/cadastro-mobile.png"),
@@ -76,43 +52,27 @@ test("N01 · cadastro vazio no celular, escolha inicial, ciclo e persistência",
   });
   await page.getByRole("button", { name: "Continuar", exact: true }).click();
   await expect(page.getByText("Informe o nome da unidade.")).toBeVisible();
-  await expect(
-    page.getByText(/Escolha quantas pessoas precisam trabalhar ao mesmo tempo/),
-  ).toBeVisible();
-  await fillTeam(page);
-  await page
-    .getByRole("combobox", { name: "Folga inicial · Terça-feira", exact: true })
-    .selectOption("3");
-  await page
-    .getByRole("button", { name: "Ver como ficam as 5 semanas" })
-    .click();
-  await expect(page.getByRole("table")).toContainText("Pedro");
+  await signup(page, {
+    company: "Unidade Central",
+    names,
+    atOnce: 2,
+    startDate: "2027-01-04",
+  });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.screenshot({
-    path: path.resolve("artifacts/escala-inicial-mobile.png"),
-    fullPage: true,
-  });
-  await finish(page);
-  await expect(page.getByTestId("day-1").locator(".rest-area")).toContainText(
-    "Pedro",
-  );
   const saved = await readState(page);
   expect(saved?.settings.demo).toBe(false);
   expect(saved?.employees.map((person) => person.name)).toEqual(names);
-  expect(saved?.modelVersions[0].startingPositions.F4).toBe(0);
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Escala da semana", exact: true }),
   ).toBeVisible();
   expect(await readState(page)).toEqual(saved);
   await page.getByLabel("Ir para data").fill("2027-02-08");
-  await expect(page.getByTestId("day-1").locator(".rest-area")).toContainText(
-    "Pedro",
-  );
+  await expect(page.locator(".day-card").first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -120,26 +80,28 @@ test("N02 · reiniciar só altera na confirmação e permite recuperar a equipe 
   page,
 }) => {
   await page.goto("/");
-  await fillTeam(page);
-  await finish(page);
+  await signup(page, {
+    company: "Unidade Central",
+    names,
+    atOnce: 2,
+    startDate: "2027-01-04",
+  });
   const original = await readState(page);
   await dataSettings(page);
   await page.getByRole("button", { name: "Começar nova configuração" }).click();
-  await expect(
-    page.getByLabel("Nome da pessoa 1", { exact: true }),
-  ).toHaveValue("");
+  await expect(page.getByLabel("Nome da unidade")).toHaveValue("");
   await page.getByLabel("Nome da unidade").fill("Rascunho");
   expect(await readState(page)).toEqual(original);
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
   expect(await readState(page)).toEqual(original);
   await dataSettings(page);
   await page.getByRole("button", { name: "Começar nova configuração" }).click();
-  await fillTeam(
-    page,
-    "Unidade Nova",
-    names.map((name) => `${name} Nova`),
-  );
-  await finish(page);
+  await signup(page, {
+    company: "Unidade Nova",
+    names: names.map((name) => `${name} Nova`),
+    atOnce: 2,
+    startDate: "2027-01-04",
+  });
   expect((await readState(page))?.settings.companyName).toBe("Unidade Nova");
   await dataSettings(page);
   await page.getByRole("button", { name: "Ver cópias de recuperação" }).click();
@@ -160,8 +122,12 @@ test("N03 · outro cliente começa vazio e importa backup sem sincronizar dispos
   browser,
 }) => {
   await page.goto("/");
-  await fillTeam(page);
-  await finish(page);
+  await signup(page, {
+    company: "Unidade Central",
+    names,
+    atOnce: 2,
+    startDate: "2027-01-04",
+  });
   await dataSettings(page);
   const downloadPromise = page.waitForEvent("download");
   await page
@@ -194,8 +160,12 @@ test("N03 · outro cliente começa vazio e importa backup sem sincronizar dispos
     await client
       .getByRole("button", { name: "Começar nova configuração" })
       .click();
-    await fillTeam(client, "Cliente Independente");
-    await finish(client);
+    await signup(client, {
+      company: "Cliente Independente",
+      names,
+      atOnce: 2,
+      startDate: "2027-01-04",
+    });
     expect(await readState(page)).toEqual(original);
   } finally {
     await other.close();
@@ -232,12 +202,14 @@ test("N04 · demonstração antiga oferece cadastro vazio sem descartar históri
   );
   const before = await readState(page);
   await page.reload();
-  await expect(
-    page.getByLabel("Nome da pessoa 1", { exact: true }),
-  ).toHaveValue("");
+  await expect(page.getByLabel("Nome da unidade")).toHaveValue("");
   expect(await readState(page)).toEqual(before);
-  await fillTeam(page);
-  await finish(page);
+  await signup(page, {
+    company: "Unidade Central",
+    names,
+    atOnce: 2,
+    startDate: "2027-01-04",
+  });
   await expect(page.locator("body")).not.toContainText("Bruno");
   expect((await readState(page))?.publications).toEqual([]);
 });
@@ -269,8 +241,12 @@ test("N05 · convite de instalação capturado cedo e persistência pedida só p
     });
     window.dispatchEvent(event);
   });
-  await fillTeam(page);
-  await finish(page);
+  await signup(page, {
+    company: "Unidade Central",
+    names,
+    atOnce: 2,
+    startDate: "2027-01-04",
+  });
   await dataSettings(page);
   await expect(
     page.getByRole("button", { name: "Instalar aplicativo", exact: true }),

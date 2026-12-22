@@ -408,7 +408,7 @@ describe("Desfazer um ajuste específico, não só o último", () => {
 
 describe("Mudar a equipe não muda o mínimo que o gestor pediu", () => {
   it("rodízio 02: contratar ou desligar mantém o mínimo (limitado ao tamanho da equipe)", async () => {
-    const { changeTeam } = await import("../domain/mutations");
+    const { changeTeam } = await import("../domain/ruleChanges");
     const data = workspace({
       count: 5,
       mode: "M2",

@@ -1,11 +1,16 @@
-import { MODEL_LABELS } from "../../domain/rotation";
 import { isWeeklyModel } from "../../domain/rotation";
-import { shiftEnd, shiftLabel } from "../../domain/hours";
+import { breakLabel, shiftLabel } from "../../domain/hours";
+import {
+  dayWindow,
+  hasTurns,
+  sameBreak,
+  turnGroups,
+} from "../../domain/dayTurns";
 import { rhythmLabel } from "../../domain/restPlan";
 import { forwardRef } from "react";
 import type { ScheduleDay, Shift, WeekSnapshot } from "../../domain/types";
 import { BrandMark } from "../../components/ui";
-import { restingOnly } from "../../components/format";
+import { firstName, regimeLabel, restingOnly } from "../../components/format";
 import "./report.css";
 
 export interface ReportSheetProps {
@@ -19,15 +24,32 @@ export interface ReportSheetProps {
 function shortDate(value: string): string {
   return `${value.slice(8, 10)}/${value.slice(5, 7)}`;
 }
+// The lunch time (2.12) is part of a person's hours: same hours with another
+// lunch time still shows as individual hours.
 const key = (shift: Shift) =>
-  `${shift.start}|${shift.end}|${shift.breakMinutes}`;
+  `${shift.start}|${shift.end}|${shift.breakMinutes}|${shift.breakStart ?? ""}`;
+/** "almoço 12:00–13:00" or "intervalo 30 min" alone when only the break differs. */
+function individual(own: Shift, day: Shift): string {
+  const lunch = breakLabel(own);
+  const sameWindow = own.start === day.start && own.end === day.end;
+  if (lunch) return sameWindow ? lunch : `${shiftLabel(own)}, ${lunch}`;
+  if (sameWindow && own.breakMinutes !== day.breakMinutes)
+    return `intervalo ${own.breakMinutes} min`;
+  return shiftLabel(own);
+}
+
+/** The hours of a day, turn by turn. */
+const hoursKey = (day: ScheduleDay) =>
+  turnGroups(day)
+    .map((turn) => key(turn.shift))
+    .join("/");
 
 /** The hours most open days use; other days are highlighted for the team. */
-function usualShiftKey(days: ScheduleDay[]): string | undefined {
+function usualHours(days: ScheduleDay[]): string | undefined {
   const counts = new Map<string, number>();
   for (const day of days)
     if (!day.closed)
-      counts.set(key(day.shift), (counts.get(key(day.shift)) ?? 0) + 1);
+      counts.set(hoursKey(day), (counts.get(hoursKey(day)) ?? 0) + 1);
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
@@ -50,13 +72,13 @@ export const ReportSheet = forwardRef<HTMLElement, ReportSheetProps>(
       const full =
         snapshot.employees.find((employee) => employee.id === id)?.name ??
         "Colaborador";
-      return nameStyle === "first" ? full.trim().split(/\s+/)[0] : full;
+      return nameStyle === "first" ? firstName(full) : full;
     };
     const names = (ids: string[]) => ids.map(nameOf);
     const days = snapshot.days.filter(
       (day) => day.weekday < 6 || isWeeklyModel(snapshot.model),
     );
-    const usual = usualShiftKey(days);
+    const usual = usualHours(days);
     const end = days.at(-1)?.date ?? snapshot.monday;
     const updated = new Intl.DateTimeFormat("pt-BR", {
       timeZone: "America/Bahia",
@@ -99,7 +121,7 @@ export const ReportSheet = forwardRef<HTMLElement, ReportSheetProps>(
           </h2>
           <p className="report-sheet__company">{snapshot.companyName}</p>
           <div className="report-sheet__model">
-            Modelo {MODEL_LABELS[snapshot.model]}
+            {regimeLabel(snapshot)}
             <span> · {rhythm}</span>
           </div>
         </header>
@@ -111,9 +133,17 @@ export const ReportSheet = forwardRef<HTMLElement, ReportSheetProps>(
         <div className="report-sheet__days">
           {days.map((day) => {
             const different =
-              !day.closed && usual !== undefined && key(day.shift) !== usual;
-            const personal = Object.entries(day.personShifts ?? {}).filter(
-              ([, shift]) => key(shift) !== key(day.shift),
+              !day.closed && usual !== undefined && hoursKey(day) !== usual;
+            const turns = turnGroups(day);
+            const divided = hasTurns(day);
+            const ownHours = (id: string, shift: Shift) => {
+              const own = day.personShifts?.[id];
+              return own && key(own) !== key(shift)
+                ? individual(own, shift)
+                : "";
+            };
+            const personal = turns.some((turn) =>
+              turn.people.some((id) => ownHours(id, turn.shift)),
             );
             return (
               <section
@@ -128,12 +158,12 @@ export const ReportSheet = forwardRef<HTMLElement, ReportSheetProps>(
                     </span>
                   </div>
                   <span className="report-sheet__time">
-                    {day.closed
-                      ? "Unidade fechada"
-                      : `${day.shift.start} – ${shiftEnd(day.shift)}`}
+                    {day.closed ? "Unidade fechada" : dayWindow(day)}
                     <small>
                       {!day.closed &&
-                        `Intervalo de ${day.shift.breakMinutes} min`}
+                        sameBreak(day) &&
+                        turns[0].shift.breakMinutes > 0 &&
+                        `Intervalo de ${turns[0].shift.breakMinutes} min`}
                     </small>
                     {different && (
                       <em className="report-sheet__different">
@@ -152,28 +182,42 @@ export const ReportSheet = forwardRef<HTMLElement, ReportSheetProps>(
                         : ""}
                   </p>
                 )}
-                {!day.closed && (
-                  <div className="report-sheet__people">
-                    <span className="report-sheet__label">EM SERVIÇO</span>
-                    <p>
-                      {day.working.length
-                        ? day.working
-                            .map((id) => {
-                              const own = day.personShifts?.[id];
-                              return own && key(own) !== key(day.shift)
-                                ? `${nameOf(id)} (${shiftLabel(own)})`
-                                : nameOf(id);
-                            })
-                            .join(" · ")
-                        : "Ninguém escalado"}
-                    </p>
-                    {personal.length > 0 && (
-                      <small className="report-sheet__personal">
-                        Horário individual indicado entre parênteses.
-                      </small>
-                    )}
-                  </div>
-                )}
+                {!day.closed &&
+                  turns.map((turn, index) => (
+                    <div
+                      className={`report-sheet__people ${divided ? "report-sheet__people--turn" : ""}`}
+                      key={turn.label}
+                    >
+                      <span className="report-sheet__label">
+                        {divided ? (
+                          <>
+                            <i className={`report-sheet__turn-${index}`} />
+                            {turn.label}
+                            <small>{shiftLabel(turn.shift)}</small>
+                          </>
+                        ) : (
+                          "EM SERVIÇO"
+                        )}
+                      </span>
+                      <p>
+                        {turn.people.length
+                          ? turn.people
+                              .map((id) => {
+                                const own = ownHours(id, turn.shift);
+                                return own
+                                  ? `${nameOf(id)} (${own})`
+                                  : nameOf(id);
+                              })
+                              .join(" · ")
+                          : "Ninguém escalado"}
+                      </p>
+                      {personal && index === turns.length - 1 && (
+                        <small className="report-sheet__personal">
+                          Horário individual indicado entre parênteses.
+                        </small>
+                      )}
+                    </div>
+                  ))}
                 {restingOnly(day).length > 0 && (
                   <div className="report-sheet__people report-sheet__people--off">
                     <span className="report-sheet__label">DE FOLGA</span>

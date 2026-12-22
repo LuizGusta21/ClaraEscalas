@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import {
+  ArrowDown,
   ArrowRight,
-  CalendarDays,
   Check,
   Clock3,
   Download,
+  Lightbulb,
   Plus,
+  RotateCcw,
   Sparkles,
   Trash2,
   Users,
@@ -15,15 +17,23 @@ import type { AppData } from "../../domain/types";
 import { DAY_NAMES } from "../../domain/dates";
 import { employeesForWeek } from "../../domain/rotation";
 import {
-  defaultStaffingInput,
   validateStaffingInput,
   type StaffingInput,
   type StaffingResult,
   type StaffingShift,
 } from "../../domain/staffing";
 import { compareRosterToStaffing } from "../../domain/staffingComparison";
+import {
+  answersFromStudy,
+  sameStudyHours,
+  studyFromSchedule,
+  studyIdeas,
+} from "../../domain/staffingStudy";
 import { Badge, Field, Notice } from "../../components/ui";
 import { fmt } from "../../components/format";
+import type { OpenSchedule } from "../schedule/answers";
+import { Stepper } from "../schedule/controls";
+import { onDays } from "../schedule/scheduleText";
 import "./staffing.css";
 
 interface Props {
@@ -32,6 +42,8 @@ interface Props {
   value: StaffingInput | undefined;
   onChange: (value: StaffingInput) => void;
   onNavigate: (page: string) => void;
+  /** Takes the hours of the study to Montar escala, as a suggestion. */
+  onSchedule: OpenSchedule;
 }
 type Period = StaffingInput["days"][number]["periods"][number];
 type Completed = { key: string; result: StaffingResult };
@@ -99,18 +111,6 @@ function PeriodEditor({
                 ))}
               </select>
             </Field>
-            <Field label={`Pessoas juntas · ${label} ${index + 1}`}>
-              <input
-                type="number"
-                min="1"
-                max="30"
-                step="1"
-                value={period.posts}
-                onChange={(event) =>
-                  change(index, "posts", Number(event.target.value))
-                }
-              />
-            </Field>
             <button
               className="icon-button"
               aria-label={`Remover ${label} ${index + 1}`}
@@ -119,6 +119,12 @@ function PeriodEditor({
               <Trash2 size={17} />
             </button>
           </div>
+          <Stepper
+            label={`Pessoas juntas · ${label} ${index + 1}`}
+            value={period.posts}
+            onChange={(posts) => change(index, "posts", posts)}
+            size="small"
+          />
           {period.end < period.start && (
             <p>Termina na madrugada do dia seguinte.</p>
           )}
@@ -279,8 +285,18 @@ export default function StaffingPlanner({
   value,
   onChange,
   onNavigate,
+  onSchedule,
 }: Props) {
-  const input = useMemo(() => value ?? defaultStaffingInput(), [value]);
+  // The schedule already answers hours, people and limits: the study starts
+  // there, and only a study the manager kept replaces it.
+  const saved = useMemo(() => studyFromSchedule(data, monday), [data, monday]);
+  const input = value ?? saved;
+  const asSchedule = sameStudyHours(input, saved);
+  const ideas = useMemo(
+    () => studyIdeas(input, (day) => onDays([day])),
+    [input],
+  );
+  const wanted = asSchedule ? null : answersFromStudy(input);
   const key = JSON.stringify(input);
   const [customDays, setCustomDays] = useState(() => !uniformDays(input));
   const [completed, setCompleted] = useState<Completed | null>(() =>
@@ -288,6 +304,7 @@ export default function StaffingPlanner({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [idea, setIdea] = useState("");
   const worker = useRef<Worker | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const result = completed?.key === key ? completed.result : null;
@@ -330,6 +347,7 @@ export default function StaffingPlanner({
   function update(next: StaffingInput) {
     stop();
     setError("");
+    setIdea("");
     setCompleted(null);
     onChange(next);
   }
@@ -357,34 +375,30 @@ export default function StaffingPlanner({
       ),
     );
   }
-  function applyExample(example: "bakery" | "station" | "farm") {
-    const periods: Period[] =
-      example === "bakery"
-        ? [{ start: "06:00", end: "20:00", posts: 2 }]
-        : example === "station"
-          ? [{ start: "00:00", end: "24:00", posts: 2 }]
-          : [
-              { start: "05:00", end: "09:00", posts: 2 },
-              { start: "16:00", end: "20:00", posts: 2 },
-            ];
-    update({
-      ...input,
-      days: Array.from({ length: 7 }, (_, weekday) => ({
-        weekday,
-        periods: structuredClone(periods),
-      })),
-    });
-    setCustomDays(false);
+  /** One tap: the new hours and the answer for them, without another button. */
+  function tryDays(days: StaffingInput["days"], label: string) {
+    const next = { ...input, days: structuredClone(days) };
+    update(next);
+    setCustomDays(!uniformDays(next));
+    setIdea(label);
+    generate(next);
   }
-  function generate() {
+  function showResult(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    const target = document.getElementById("resultado-do-estudo");
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+    target?.focus({ preventScroll: true });
+  }
+  function generate(study: StaffingInput = input) {
     stop();
     setError("");
-    if (invalid) {
-      setError(invalid);
+    try {
+      validateStaffingInput(study);
+    } catch (cause) {
+      setError((cause as Error).message);
       return;
     }
-    // Persist the displayed example only when the user chooses to study it.
-    if (!value) onChange(structuredClone(input));
+    const key = JSON.stringify(study);
     setCompleted(null);
     try {
       const job = new Worker(new URL("./staffing.worker.ts", import.meta.url), {
@@ -419,7 +433,7 @@ export default function StaffingPlanner({
           "Não foi possível iniciar o cálculo local. Recarregue o aplicativo e tente novamente.",
         );
       };
-      job.postMessage(input);
+      job.postMessage(study);
     } catch (cause) {
       stop();
       setError((cause as Error).message);
@@ -428,46 +442,60 @@ export default function StaffingPlanner({
 
   return (
     <div className="staffing-planner">
-      <section className="staffing-intro">
+      <section className="staffing-intro" aria-label="E se…?">
         <Badge tone="violet">
-          <CalendarDays size={13} /> DO HORÁRIO À EQUIPE
+          <Lightbulb size={13} /> TESTE SEM MEXER NA ESCALA
         </Badge>
-        <h2>Seu negócio abre todos os dias. A equipe pode se revezar.</h2>
+        <h2>E se o seu negócio funcionasse de outro jeito?</h2>
         <p>
-          Informe quando precisa de pessoas trabalhando juntas. A CLARA procura
-          uma semana de turnos que cubra esses horários, incluindo as pausas e
-          os descansos.
+          {asSchedule
+            ? "Os horários vieram da sua escala. Toque em uma ideia e a CLARA calcula quantas pessoas ela pediria, com pausas e descansos."
+            : "Você está testando horários diferentes dos da sua escala. Ela continua como está."}
         </p>
-        <div
-          className="staffing-examples"
-          aria-label="Exemplos de funcionamento"
-        >
-          <button
-            className="button secondary"
-            onClick={() => applyExample("bakery")}
-          >
-            Exemplo: padaria 6h–20h
-          </button>
-          <button
-            className="button secondary"
-            onClick={() => applyExample("station")}
-          >
-            Exemplo: posto 24 horas
-          </button>
-          <button
-            className="button secondary"
-            onClick={() => applyExample("farm")}
-          >
-            Exemplo: atividade rural em 2 períodos
-          </button>
+        <div className="staffing-examples" role="group" aria-label="Ideias">
+          {ideas.map(({ id, label, days }) => (
+            <button
+              key={id}
+              type="button"
+              className="button secondary"
+              onClick={() => tryDays(days, label)}
+            >
+              {label}
+            </button>
+          ))}
+          {!asSchedule && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                update({ ...input, days: structuredClone(saved.days) });
+                setCustomDays(!uniformDays(saved));
+              }}
+            >
+              <RotateCcw size={16} /> Voltar aos horários da escala
+            </button>
+          )}
         </div>
-        <p>
-          <small>
-            Os exemplos mudam apenas os horários e as pessoas juntas. Revise os
-            limites da equipe abaixo. São hipóteses para experimentar, sem
-            médias de mercado embutidas.
-          </small>
-        </p>
+        <div className="staffing-answer" role="status">
+          {busy ? (
+            <p>
+              {idea ? `${idea}: ` : ""}calculando quantas pessoas seriam
+              precisas…
+            </p>
+          ) : result?.recommendedPeople ? (
+            <>
+              <strong>{result.recommendedPeople}</strong>
+              <p>
+                {result.recommendedPeople === 1 ? "pessoa" : "pessoas"} para
+                {idea ? ` “${idea}”` : " estes horários"}, já com reserva para
+                férias e faltas. Hoje você tem {configuredPeople}.{" "}
+                <a href="#resultado-do-estudo" onClick={showResult}>
+                  Ver turnos e folgas <ArrowDown size={15} />
+                </a>
+              </p>
+            </>
+          ) : null}
+        </div>
       </section>
 
       <section className="planning-card">
@@ -476,10 +504,19 @@ export default function StaffingPlanner({
             <Clock3 size={22} />
           </span>
           <div>
-            <h2>1. Quando precisa de gente trabalhando?</h2>
+            <h2>
+              1. {asSchedule ? "Os horários da sua escala" : "Horários do teste"}
+            </h2>
             <p>
-              Inclua preparação, limpeza ou troca de turno quando também
-              exigirem cobertura.
+              Ajuste o que quiser testar. Para mudar a escala de verdade, use{" "}
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => onSchedule("hours")}
+              >
+                Montar escala
+              </button>
+              .
             </p>
           </div>
         </div>
@@ -590,12 +627,21 @@ export default function StaffingPlanner({
             <Users size={22} />
           </span>
           <div>
-            <h2>2. Qual ritmo cada pessoa pode cumprir?</h2>
+            <h2>2. O que cada pessoa pode cumprir</h2>
             <p>
-              O negócio abrir 7 dias não significa alguém trabalhar os 7 dias.
+              Até {number(input.weeklyHoursPerPerson)} h por semana,{" "}
+              {number(input.maxDailyHours)} h por dia e {input.maxDaysPerWeek}{" "}
+              {input.maxDaysPerWeek === 1 ? "dia" : "dias"}, com{" "}
+              {number(input.minRestHours)} h entre um dia e outro
+              {input.breakMinutes
+                ? ` e ${input.breakMinutes} min de pausa`
+                : ""}
+              {value ? "." : ", como na sua escala."}
             </p>
           </div>
         </div>
+        <details className="planning-details">
+          <summary>Mudar estes limites para o teste</summary>
         <div className="staffing-constraints">
           <Field
             label="Horas semanais por pessoa"
@@ -643,15 +689,6 @@ export default function StaffingPlanner({
             />
           </Field>
         </div>
-        <div className="staffing-limits-summary">
-          <span>{number(input.minRestHours)}h entre jornadas</span>
-          <span>{input.breakMinutes} min de pausa por jornada</span>
-          <span>
-            {number(input.reserveFraction * 100)}% de horas para reserva
-          </span>
-        </div>
-        <details className="planning-details">
-          <summary>Ajustar pausas, descanso e reserva</summary>
           <div className="staffing-constraints">
             <Field label="Descanso entre jornadas (horas)">
               <input
@@ -714,13 +751,13 @@ export default function StaffingPlanner({
         <div className="staffing-actions">
           <button
             className="button primary"
-            onClick={generate}
+            onClick={() => generate()}
             disabled={busy || Boolean(invalid)}
           >
             <Sparkles size={18} />{" "}
             {busy
               ? "Procurando cobertura e folgas…"
-              : "Gerar sugestão de equipe"}
+              : "Calcular a equipe"}
           </button>
           {busy && (
             <button className="button secondary" onClick={stop}>
@@ -740,7 +777,7 @@ export default function StaffingPlanner({
         <div className="staffing-pending" role="status">
           {busy
             ? "Estou testando a cobertura dos horários e o encaixe das jornadas. Você pode continuar usando a página ou cancelar."
-            : "Sua sugestão aparecerá aqui, com o tamanho da equipe, a cobertura de cada dia e um exemplo de turnos. Ao mudar os dados, gere novamente para conferir o novo cenário."}
+            : "O resultado aparece aqui: o tamanho da equipe, a cobertura de cada dia e um exemplo de turnos."}
         </div>
       )}
 
@@ -748,6 +785,8 @@ export default function StaffingPlanner({
         <section
           className="planning-card staffing-result"
           aria-label="Resultado do dimensionamento"
+          id="resultado-do-estudo"
+          tabIndex={-1}
         >
           <div className="staffing-title-row">
             <h2>3. A equipe para este funcionamento</h2>
@@ -1043,11 +1082,31 @@ export default function StaffingPlanner({
               </ul>
             )}
           </details>
-          <p>
-            <strong>A escala da equipe permanece como está.</strong> Use este
-            estudo para avaliar contratações, abertura e turnos. Salvar guarda
-            as premissas; não coloca pessoas em novas jornadas automaticamente.
-          </p>
+          <div className="staffing-next">
+            <p>
+              <strong>Sua escala continua como está.</strong>{" "}
+              {asSchedule
+                ? "Para mudar horários, pessoas por dia ou folgas, abra Montar escala."
+                : wanted
+                  ? "Gostou destes horários? Veja como ficaria a escala com a sua equipe, antes de decidir."
+                  : "Estes horários mudam de quantidade de pessoas no mesmo dia. Em Montar escala, isso se resolve com turnos."}
+            </p>
+            <button
+              type="button"
+              className="button primary"
+              onClick={() =>
+                wanted
+                  ? onSchedule("result", {
+                      ...wanted,
+                      why: "Estes são os horários e as pessoas que você testou em Planejar equipe.",
+                    })
+                  : onSchedule("hours")
+              }
+            >
+              {wanted ? "Montar a escala com estes horários" : "Montar escala"}{" "}
+              <ArrowRight size={17} />
+            </button>
+          </div>
         </section>
       )}
     </div>

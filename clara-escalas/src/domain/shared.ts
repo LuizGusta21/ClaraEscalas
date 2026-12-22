@@ -1,4 +1,5 @@
 import type { AppData, PreviewSource, Week } from "./types";
+import { isCoverageIssue } from "./dayTurns";
 import { coverageAuthorizationFingerprint, getLiveWeek } from "./engine";
 export const newId = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
@@ -73,7 +74,7 @@ export function authorizeCoverage(
   for (const week of weeks) {
     const actual = getLiveWeek(data, week.monday);
     const deficits = actual.issues.filter(
-      (issue) => issue.code === "coverage" && !issue.authorized,
+      (issue) => isCoverageIssue(issue) && !issue.authorized,
     );
     if (!deficits.length) continue;
     if (!reason || reason.trim().length < 5)

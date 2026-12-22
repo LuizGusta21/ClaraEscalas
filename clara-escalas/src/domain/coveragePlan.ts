@@ -1,27 +1,30 @@
-import { restAvoidAt } from "./profileInsights";
-import { addDays, weeksBetween } from "./dates";
+import {
+  currentRestDays,
+  reorganizeAvoidAt,
+  rulePlanOf,
+  unavailableAt,
+} from "./profileInsights";
+import { addDays, mondayOf, todayCivil, weeksBetween } from "./dates";
+import { missingPeople } from "./dayTurns";
 import { getLiveWeek } from "./engine";
 import { liquidMinutes } from "./hours";
 import { costSettings, overtimeCost, weekOvertime } from "./overtime";
 import {
   closedOn,
   dayShiftsOf,
-  effectivePlan,
   employeesForWeek,
+  fullCycleWeeks,
   isRestDay,
-  isWeeklyModel,
   modelForWeek,
   openDaysOf,
   restAssignmentFor,
-  rotationSequence,
   shiftForWeekday,
-  versionCycleLength,
+  weeklyLimitFor,
   workDaysOf,
 } from "./rotation";
-import { buildRestPlan } from "./restPlan";
+import { buildRestPlan, ruleDraft } from "./restPlan";
 import {
   adviseCoverage,
-  ruleDraft,
   type CoverageAdvice,
   type CoverageCase,
 } from "./coverageAdvisor";
@@ -29,8 +32,7 @@ import { weekdayPriority } from "./segments";
 import { sundayRuleWeeks } from "./sundayRules";
 import { suggestOvertimeCover } from "./capacity";
 import { applyExtraDuties, previewExtraDuties } from "./adjustments";
-import { unavailableAt } from "./profileInsights";
-import { rotationAsPlan } from "./fitPlan";
+import { weekLaw } from "./laborLaw";
 import type { AppData, Model, RuleChange } from "./types";
 
 /**
@@ -40,27 +42,6 @@ import type { AppData, Model, RuleChange } from "./types";
  * reversible extra events, only for weeks they fully cover).
  */
 
-/** The rest plan of a rule; rotations 01/02 read as the equivalent weekly plan. */
-function rulePlanOf(version: ReturnType<typeof modelForWeek>) {
-  const count = Object.keys(version.startingPositions).length;
-  return isWeeklyModel(version.mode)
-    ? effectivePlan(version)!
-    : rotationAsPlan(rotationSequence(version.mode, count));
-}
-
-/** People who cannot work each weekday in the week of `monday`. */
-function blockedOn(data: AppData, monday: string): number[] {
-  const unavailable = unavailableAt(data, monday);
-  const employees = employeesForWeek(data, monday);
-  return Array.from(
-    { length: 7 },
-    (_, day) =>
-      employees.filter((employee) =>
-        (unavailable.get(employee.id) ?? []).includes(day),
-      ).length,
-  );
-}
-
 /** The rule of a week read as a coverage case: team, need, hours, rests. */
 export function coverageCaseFor(data: AppData, monday: string): CoverageCase {
   const version = modelForWeek(data, monday);
@@ -68,13 +49,17 @@ export function coverageCaseFor(data: AppData, monday: string): CoverageCase {
   const openDays = openDaysOf(version);
   const rulePlan = rulePlanOf(version);
   const weekIndex = weeksBetween(version.anchorMonday, monday);
-  const cycle = Math.max(1, Math.min(versionCycleLength(version), 12));
+  // The whole cycle (2.14: it was cut at 12 weeks).
+  const cycle = fullCycleWeeks(version);
   const unavailable = unavailableAt(data, monday);
-  const contract = data.settings.contractWeeklyHours;
+  const contract = weeklyLimitFor(data, version);
   const policy = data.settings.staffingPolicy;
+  // Today's fixed rests: a reorganization keeps them unless a minimum needs it.
+  const keep = currentRestDays(version);
   return {
     people: employees.map((employee) => {
-      const hours = employee.maxWeeklyHours ?? contract;
+      const hours = weeklyLimitFor(data, version, employee.id);
+      const keepRest = keep?.[version.startingPositions[employee.id]];
       return {
         id: employee.id,
         name: employee.name,
@@ -86,6 +71,7 @@ export function coverageCaseFor(data: AppData, monday: string): CoverageCase {
           data.settings.planning?.preferences.find(
             (row) => row.employeeId === employee.id,
           )?.preferredOffDays ?? [],
+        ...(keepRest?.length ? { keepRest: [...keepRest] } : {}),
       };
     }),
     openDays,
@@ -133,6 +119,12 @@ export function coverageCaseFor(data: AppData, monday: string): CoverageCase {
       ...(rulePlan.turnSlots ? { keepLoad: true } : {}),
     },
     ...(openDays.includes(6) ? { sundayRule: sundayRuleWeeks(data.settings) } : {}),
+    law: (({ ec141, weeklyHours, maxWorkDays, agreement }) => ({
+      ec141,
+      weeklyHours,
+      maxWorkDays,
+      agreement,
+    }))(weekLaw(monday, data.settings)),
   };
 }
 
@@ -156,7 +148,9 @@ const modeFor = (workDays: number): Model =>
  * `coverage`, when the manager accepts fewer people); rests rebuilt to meet
  * the minimums, calm days first. Rotations 01/02 become the equivalent weekly
  * regime that rotates every week. With the same work days it reorganizes the
- * rest days only.
+ * rest days only. The plan is the one the advice evaluated
+ * (checkArrangement): with fixed rests, a rest goes first to a day the person
+ * cannot work, and only the rests a minimum needs change day.
  */
 export function moreDaysRuleChange(
   data: AppData,
@@ -172,26 +166,23 @@ export function moreDaysRuleChange(
   const openDays = [...plan.openDays];
   if (workDays < 1 || workDays > 6 || workDays > openDays.length)
     throw new Error("Escolha de 1 a 6 dias de trabalho, até os dias abertos.");
-  // Same rhythm (the hybrid while it stays valid), the same draft the advice
-  // evaluates; people who cannot work a weekday hold a place without covering.
+  // Same rhythm (the hybrid while it stays valid), the same draft, minimums,
+  // priority and per-person days the advice evaluates.
   const draft = ruleDraft(
     { ...plan, keepLoad: Boolean(plan.turnSlots) },
     openDays,
     workDays,
   );
-  const blocked = blockedOn(data, monday);
   const restPlan = buildRestPlan(
     draft,
     count,
-    minimums.map((value, day) =>
-      openDays.includes(day) ? value + blocked[day] : value,
-    ),
+    minimums.map((value, day) => (openDays.includes(day) ? value : 0)),
     [],
     weekdayPriority(
       data.settings.demandProfile,
       data.settings.businessSegment,
     ) ?? [],
-    restAvoidAt(data, monday, version.startingPositions),
+    reorganizeAvoidAt(data, monday, version),
   );
   return {
     mode: modeFor(workDays),
@@ -218,11 +209,18 @@ export function acceptedMinimums(
 
 export interface CallPlanWeek {
   monday: string;
-  calls: { date: string; employeeId: string }[];
+  calls: { date: string; employeeId: string; turn?: number }[];
   /** People still missing after the calls (sum over the week's days). */
   uncovered: number;
   /** Why the week is left out (published, or calls do not cover it). */
   skipped?: "published" | "partial";
+}
+/** Someone who would work more days than EC 141/2026 allows without an agreement. */
+export interface CallPlanLawNote {
+  monday: string;
+  employeeId: string;
+  name: string;
+  workDays: number;
 }
 export interface CallPlan {
   weeks: CallPlanWeek[];
@@ -230,14 +228,23 @@ export interface CallPlan {
   overtimeMinutes: number;
   /** Estimated cost in BRL; null when a called person has no salary. */
   cost: number | null;
+  /**
+   * Weeks and people the calls take beyond the work days of the law (EC
+   * 141/2026, no agreement informed). Saving them needs `acknowledgeLaw`.
+   */
+  lawNotes: CallPlanLawNote[];
+  /** Work days a week the law allows (with lawNotes). */
+  lawWorkDays?: number;
 }
 
 /**
  * Overtime calls that close the gaps of the next `count` weeks, from
  * `fromMonday`. Each week uses suggestOvertimeCover (only people on a rest
- * day, never absent, no 7th day in a row, 11 h between shifts) on top of the
- * calls planned for the weeks before. Weeks that are published without a
- * revision, or that calls cannot fully cover, are listed and left out.
+ * day, never absent, no 7th day in a row, 11 h between shifts, calls within
+ * the law's weekly work days first) on top of the calls planned for the weeks
+ * before. Weeks that are published without a revision, or that calls cannot
+ * fully cover, are listed and left out. Calls beyond the work days of EC
+ * 141/2026 are listed in lawNotes: the manager decides, aware of them.
  */
 export function planCoverCalls(
   data: AppData,
@@ -247,6 +254,8 @@ export function planCoverCalls(
   const costs = costSettings(data.settings);
   let simulated: AppData = { ...data, events: [...data.events] };
   const weeks: CallPlanWeek[] = [];
+  const lawNotes: CallPlanLawNote[] = [];
+  let lawWorkDays: number | undefined;
   let calls = 0;
   let overtimeMinutes = 0;
   let cost: number | null = 0;
@@ -254,8 +263,7 @@ export function planCoverCalls(
     const monday = addDays(fromMonday, offset * 7);
     const before = getLiveWeek(simulated, monday);
     const missing = before.days.reduce(
-      (sum, day) =>
-        sum + (day.closed ? 0 : Math.max(0, day.minimum - day.working.length)),
+      (sum, day) => sum + missingPeople(day),
       0,
     );
     if (missing === 0) continue;
@@ -286,13 +294,18 @@ export function planCoverCalls(
           kind: "extra" as const,
           date: call.date,
           employeeId: call.employeeId,
+          ...(call.turn !== undefined ? { turn: call.turn } : {}),
           createdAt: "2026-01-01T00:00:00.000Z",
           reason: "Prévia do plano de hora extra",
         })),
       ],
     };
-    const plain = weekOvertime(before, data.settings);
-    const called = weekOvertime(getLiveWeek(next, monday), data.settings);
+    const plain = weekOvertime(before, data.settings, simulated.events);
+    const called = weekOvertime(
+      getLiveWeek(next, monday),
+      data.settings,
+      next.events,
+    );
     for (const employee of before.employees) {
       const a = plain[employee.id];
       const b = called[employee.id];
@@ -313,14 +326,65 @@ export function planCoverCalls(
       cost = after === null || earlier === null ? null : cost + after - earlier;
     }
     calls += result.suggestions.length;
-    weeks.push({ monday, calls: result.suggestions, uncovered: 0 });
+    weeks.push({
+      monday,
+      calls: result.suggestions.map(({ date, employeeId, turn }) => ({
+        date,
+        employeeId,
+        ...(turn !== undefined ? { turn } : {}),
+      })),
+      uncovered: 0,
+    });
+    for (const call of result.suggestions) {
+      if (!call.beyondLaw) continue;
+      lawWorkDays = weekLaw(monday, data.settings).maxWorkDays;
+      const known = lawNotes.find(
+        (note) => note.monday === monday && note.employeeId === call.employeeId,
+      );
+      if (known) known.workDays = Math.max(known.workDays, call.workDays ?? 0);
+      else
+        lawNotes.push({
+          monday,
+          employeeId: call.employeeId,
+          name:
+            before.employees.find((employee) => employee.id === call.employeeId)
+              ?.name ?? "Pessoa",
+          workDays: call.workDays ?? 0,
+        });
+    }
     simulated = next;
   }
-  return { weeks, calls, overtimeMinutes, cost };
+  return {
+    weeks,
+    calls,
+    overtimeMinutes,
+    cost,
+    lawNotes,
+    ...(lawWorkDays !== undefined ? { lawWorkDays } : {}),
+  };
 }
 
-/** Records the planned calls of the weeks they fully cover. */
-export function applyCoverCalls(data: AppData, plan: CallPlan): AppData {
+/** First Monday whose days were not worked yet, from the week on screen on. */
+export function coverCallStart(monday: string, today = todayCivil()): string {
+  const thisMonday = mondayOf(today);
+  const next = today === thisMonday ? thisMonday : addDays(thisMonday, 7);
+  return monday > next ? monday : next;
+}
+
+/**
+ * Records the planned calls of the weeks they fully cover. When the plan
+ * takes someone beyond the work days of EC 141/2026, the manager must say
+ * they are aware (`acknowledgeLaw`): the app warns and never decides for them.
+ */
+export function applyCoverCalls(
+  data: AppData,
+  plan: CallPlan,
+  options: { acknowledgeLaw?: boolean } = {},
+): AppData {
+  if (plan.lawNotes.length && !options.acknowledgeLaw)
+    throw new Error(
+      "Confirme que você está ciente das semanas com mais dias de trabalho do que a EC 141/2026 permite sem acordo ou convenção coletiva.",
+    );
   let next = data;
   for (const week of plan.weeks) {
     if (week.skipped || !week.calls.length) continue;

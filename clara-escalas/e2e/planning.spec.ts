@@ -161,7 +161,9 @@ test("P01 · movimento real, duplicação recusada e mínimos aplicados após pr
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goto("/#semana");
   await page.getByLabel("Ir para data").fill("2027-01-04");
-  await expect(page.getByTestId("day-0")).toContainText("mínimo de 3");
+  await expect(
+    page.getByRole("button", { name: /Segunda-feira.*de 3 pessoas/ }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -242,11 +244,11 @@ test("P03 · limite de disponibilidade preserva passado e mostra déficit futuro
   await page.goto("/#semana");
   await page.getByLabel("Ir para data").fill("2026-11-16");
   await expect(
-    page.getByTestId("day-0").locator(".day-people > .person-list"),
+    page.getByTestId("day-0").locator(".day-people .person-list").first(),
   ).toContainText("Ana");
   await page.getByLabel("Ir para data").fill("2026-11-23");
   await expect(
-    page.getByTestId("day-0").locator(".day-people > .person-list"),
+    page.getByTestId("day-0").locator(".day-people .person-list").first(),
   ).not.toContainText("Ana");
   await expect(page.getByTestId("day-0")).toContainText("Ana");
 });

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openConfiguredWorkspace } from "./fixtures";
+import { openConfiguredWorkspace, signup } from "./fixtures";
 
 test("X01 · legado conserva o menu completo e níveis são reversíveis", async ({
   page,
@@ -9,10 +9,8 @@ test("X01 · legado conserva o menu completo e níveis são reversíveis", async
     name: "Navegação principal",
     exact: true,
   });
-  const reports = page.getByRole("navigation", {
-    name: "Relatórios",
-    exact: true,
-  });
+  // 2.14: one menu in three groups (Escala, Análise, Configurar).
+  const reports = mainMenu;
   await expect(
     mainMenu.getByRole("button", { name: "Agenda e ciclo", exact: true }),
   ).toBeVisible();
@@ -78,8 +76,12 @@ test("X01 · legado conserva o menu completo e níveis são reversíveis", async
     page.getByRole("button", { name: "Modo Guiado", exact: true }),
   ).toBeVisible();
   await expect(
-    mainMenu.getByRole("button", { name: "Modelos de escala", exact: true }),
+    mainMenu.getByRole("button", { name: "Feriados", exact: true }),
   ).toBeVisible();
+  // "Modelos de escala" became part of Horários e regras.
+  await expect(
+    mainMenu.getByRole("button", { name: "Modelos de escala", exact: true }),
+  ).toHaveCount(0);
   await expect(
     mainMenu.getByRole("button", { name: "Planejar equipe", exact: true }),
   ).toBeVisible();
@@ -92,6 +94,11 @@ test("X02 · dicas podem ser desligadas, persistem e podem voltar", async ({
   page,
 }) => {
   await openConfiguredWorkspace(page);
+  // 2.13: the leadership tip lives on Sugestões, not on the week.
+  await expect(
+    page.getByRole("complementary", { name: "Dica de gestão do dia" }),
+  ).toHaveCount(0);
+  await page.goto("/#sugestoes");
   await expect(
     page.getByRole("complementary", { name: "Dica de gestão do dia" }),
   ).toBeVisible();
@@ -135,48 +142,31 @@ test("X03 · novo cadastro começa essencial e escolha funciona no celular", asy
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(
-    page.getByRole("radio", { name: "Essencial", exact: true }),
-  ).toBeChecked();
-  await page.getByRole("radio", { name: "Guiado", exact: true }).check();
-  await page.screenshot({
-    path: "artifacts/experience-onboarding-mobile.png",
-    fullPage: true,
+  await signup(page, {
+    company: "Minha equipe",
+    names: ["Pessoa 1", "Pessoa 2", "Pessoa 3", "Pessoa 4", "Pessoa 5"],
+    atOnce: 2,
+    startDate: "2027-01-04",
   });
-  await page
-    .getByLabel("Nome da unidade", { exact: true })
-    .fill("Minha equipe");
-  for (let i = 1; i <= 5; i++)
-    await page
-      .getByLabel(`Nome da pessoa ${i}`, { exact: true })
-      .fill(`Pessoa ${i}`);
-  await page.getByRole("radio", { name: "Ainda não sei" }).check();
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page.getByLabel("Segunda-feira de início").fill("2027-01-04");
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Começar minha escala", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Escala da semana", exact: true }),
-  ).toBeVisible();
   await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Modo Guiado", exact: true }),
+    page.getByRole("button", { name: "Modo Essencial", exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole("button", { name: "Modo Guiado", exact: true }).click();
+  await page.getByRole("button", { name: "Modo Essencial", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Seu jeito de usar a Clara" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("radio", { name: "Guiado", exact: true }).check();
+  await dialog
+    .getByRole("button", { name: "Salvar preferências", exact: true })
+    .click();
   await expect(
-    page.getByRole("dialog", { name: "Seu jeito de usar a Clara" }),
+    page.getByRole("button", { name: "Modo Guiado", exact: true }),
   ).toBeVisible();
-  await page.screenshot({
-    path: "artifacts/experience-mobile.png",
-    fullPage: true,
-  });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

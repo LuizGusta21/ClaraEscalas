@@ -1,5 +1,6 @@
 import { idleHoursBeforeHiring } from "../../domain/hoursPanel";
 import { getWeek } from "../../domain/engine";
+import { modelForWeek } from "../../domain/rotation";
 import { useMemo } from "react";
 import {
   CircleCheck,
@@ -16,33 +17,52 @@ import { costSettings } from "../../domain/overtime";
 import { shortDays, hours } from "../../components/format";
 import { capacityHeadline } from "./headline";
 import CoverageOptions from "./CoverageOptions";
+import type { OpenSchedule } from "../schedule/answers";
+import PlanCapacity from "./PlanCapacity";
 import "./capacity.css";
 
 const people = (count: number) =>
   `${count} ${count === 1 ? "pessoa" : "pessoas"}`;
 
+interface Props {
+  data: AppData;
+  monday: string;
+  onAskSalary?: () => void;
+  /** Enables the actions (overtime plan, more work days, rest changes). */
+  onSave?: (next: AppData, message: string) => Promise<void>;
+  /** Opens Montar escala, at a part of it or trying a way out. */
+  onSchedule?: OpenSchedule;
+  compact?: boolean;
+}
+
+/**
+ * "Sua equipe dá conta?", in the words of the rule in force: a schedule
+ * composed from the answers reads its own plan back (2.15); an earlier one
+ * keeps the diagnosis of its regime.
+ */
+export default function CapacityPanel(props: Props) {
+  const version = modelForWeek(props.data, props.monday);
+  return version.brief && version.restPlan?.table ? (
+    <PlanCapacity {...props} version={version} />
+  ) : (
+    <RegimeCapacity {...props} />
+  );
+}
+
 /**
  * Hiring diagnosis connected to the real roster: opening days, hours, minimums,
  * work days per person and weekly limits. Costs are estimates for management.
  */
-export default function CapacityPanel({
+function RegimeCapacity({
   data,
   monday,
   onAskSalary,
-  onAdjustRules,
   onSave,
-  onOpenTeam,
+  onSchedule,
   compact = false,
-}: {
-  data: AppData;
-  monday: string;
-  onAskSalary?: () => void;
-  onAdjustRules?: () => void;
-  /** Enables the actions (overtime plan, more work days, rest changes). */
-  onSave?: (next: AppData, message: string) => Promise<void>;
-  onOpenTeam?: () => void;
-  compact?: boolean;
-}) {
+}: Props) {
+  const onAdjustRules = onSchedule ? () => onSchedule("hours") : undefined;
+  const onOpenTeam = onSchedule ? () => onSchedule("team") : undefined;
   const diagnosis = useMemo(
     () => diagnoseCapacity(data, monday),
     [data, monday],
@@ -171,8 +191,7 @@ export default function CapacityPanel({
             {hours(idle.minutes)} já contratadas estão sem uso nesta semana (
             {idle.names.slice(0, 4).join(", ")}
             {idle.names.length > 4 ? ` +${idle.names.length - 4}` : ""}). Veja
-            em Equipe se manter carga cheia, mais dias ou jornada maior fecham a
-            falta.
+            em Montar escala se a sua equipe de hoje já fecha a falta.
           </p>
         </div>
       )}

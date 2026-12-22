@@ -13,10 +13,19 @@ import {
   Users,
 } from "lucide-react";
 import type { AppData } from "../domain/types";
-import { addDays, getWeek, mondayOf, todayCivil } from "../domain";
+import { addDays, mondayOf, todayCivil } from "../domain";
+import { modelForWeek, versionCycleLength } from "../domain/rotation";
 import { shiftOfPerson } from "../domain/engine";
+import {
+  dayWindow,
+  hasTurns,
+  missingPeople,
+  sameBreak,
+  turnGroups,
+  turnOfPerson,
+} from "../domain/dayTurns";
 import { Avatar, Badge, Dialog, PageHeading } from "../components/ui";
-import { fmt, hours, restingOnly, shortDays } from "../components/format";
+import { fmt, hours, regimeShortLabel, restingOnly, shortDays } from "../components/format";
 import { personDayMinutes } from "../domain/overtime";
 import CycleSummary from "./CycleSummary";
 import type { QuickEditTarget } from "./QuickEditDialog";
@@ -74,7 +83,7 @@ export default function AgendaPlanner({
       ? days.filter((day) => day.date >= bounds.start && day.date <= bounds.end)
       : days;
   const covered = visibleDays.filter(
-    (day) => !day.closed && day.working.length >= day.minimum,
+    (day) => !day.closed && missingPeople(day) === 0,
   ).length;
   const open = visibleDays.filter((day) => !day.closed).length;
   const pending = visibleDays.filter((day) => day.issues.length > 0).length;
@@ -93,7 +102,7 @@ export default function AgendaPlanner({
             mondayOf(anchor),
             direction *
               (view === "cycle"
-                ? getWeek(data, mondayOf(anchor)).employees.length * 7
+                ? versionCycleLength(modelForWeek(data, mondayOf(anchor))) * 7
                 : span * 7),
           ),
     );
@@ -257,7 +266,7 @@ export default function AgendaPlanner({
                   const outside =
                     day.date < bounds.start || day.date > bounds.end;
                   const deficient =
-                    !day.closed && day.working.length < day.minimum;
+                    !day.closed && missingPeople(day) > 0;
                   return (
                     <div
                       role="gridcell"
@@ -364,7 +373,7 @@ export default function AgendaPlanner({
                       <ArrowRight size={12} />
                     </button>
                     <small>
-                      {week.model} · {statusOfWeek(week.monday)}
+                      {regimeShortLabel(week)} · {statusOfWeek(week.monday)}
                     </small>
                   </th>
                 ))}
@@ -428,7 +437,7 @@ export default function AgendaPlanner({
                   <td
                     key={day.date}
                     className={
-                      !day.closed && day.working.length < day.minimum
+                      !day.closed && missingPeople(day) > 0
                         ? "agenda-count-deficit"
                         : ""
                     }
@@ -473,7 +482,7 @@ export default function AgendaPlanner({
   const chosenShift =
     chosenDay && person !== "all" && chosenDay.working.includes(person)
       ? shiftOfPerson(chosenDay, person)
-      : chosenDay?.shift;
+      : undefined;
   return (
     <>
       <PageHeading
@@ -506,7 +515,9 @@ export default function AgendaPlanner({
           subtitle={
             chosenDay.closed
               ? "Unidade fechada"
-              : `${chosenShift!.start} – ${shiftEnd(chosenShift!)} · ${chosenShift!.breakMinutes} min de intervalo`
+              : chosenShift
+                ? `${chosenShift.start} – ${shiftEnd(chosenShift)} · ${chosenShift.breakMinutes} min de intervalo`
+                : `${dayWindow(chosenDay)}${sameBreak(chosenDay) ? ` · ${turnGroups(chosenDay)[0].shift.breakMinutes} min de intervalo` : ""}`
           }
           onClose={() => setSelectedDay(null)}
         >
@@ -533,6 +544,12 @@ export default function AgendaPlanner({
                   <span className={`agenda-focus-status ${status.kind}`}>
                     {status.label}
                   </span>
+                  {hasTurns(chosenDay) &&
+                    turnOfPerson(chosenDay, employee.id) && (
+                      <small>
+                        {turnOfPerson(chosenDay, employee.id)!.label}
+                      </small>
+                    )}
                   {chosenDay.off.includes(employee.id) &&
                     status.kind !== "rest" && (
                       <small>Folga do rodízio prevista</small>

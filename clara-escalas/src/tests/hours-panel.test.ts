@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspace, type SetupInput } from "../domain/setup";
 import { engineIndex, getWeek } from "../domain/engine";
-import { changeTeam } from "../domain/mutations";
+import { changeTeam } from "../domain/ruleChanges";
 import { publishWeek } from "../domain/publication";
 import {
   monthHoursSummary,

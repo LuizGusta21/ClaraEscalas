@@ -11,7 +11,7 @@ import { ArrowRight, CalendarDays, CalendarSync, Coffee } from "lucide-react";
 import type { AppData } from "../domain/types";
 import { addDays, engineIndex, getWeek, weeksBetween } from "../domain";
 import { Avatar, Badge } from "../components/ui";
-import { fmt, hours, shortDays, restLabel } from "../components/format";
+import { fmt, hours, regimeShortLabel, restLabel, shortDays } from "../components/format";
 
 export default function CycleSummary({
   data,
@@ -114,7 +114,7 @@ export default function CycleSummary({
                       {fmt(w.monday)} — {fmt(addDays(w.monday, weekly ? 6 : 5))}
                     </strong>
                     <span className="table-meta">
-                      Semana {w.cycleWeek} · {w.model}
+                      Semana {w.cycleWeek} · {regimeShortLabel(w)}
                       {w.adjusted ? " · Ajustada" : ""}
                       {data.revisions.includes(w.monday)
                         ? " · Em revisão"

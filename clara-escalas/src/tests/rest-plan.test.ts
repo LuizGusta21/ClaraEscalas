@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createWorkspace, type SetupInput } from "../domain/setup";
 import { addDays, weeksBetween } from "../domain/dates";
 import { getWeek, getLiveWeek } from "../domain/engine";
-import { changeModel, changeTeam } from "../domain/mutations";
+import { changeModel } from "../domain/mutations";
+import { changeTeam } from "../domain/ruleChanges";
 import { publishWeek } from "../domain/publication";
 import { previewSwap, applySwap } from "../domain/optimizer";
 import {

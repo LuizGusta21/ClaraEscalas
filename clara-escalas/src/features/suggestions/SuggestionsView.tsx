@@ -1,16 +1,24 @@
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
+  BedDouble,
+  CalendarCheck,
   CalendarClock,
   CalendarDays,
   CalendarRange,
   Check,
   CircleCheck,
+  Clock3,
+  Coffee,
   HandCoins,
   Info,
+  LifeBuoy,
+  Lock,
   Pencil,
   Plane,
   Scale,
+  Send,
+  Sparkles,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -23,8 +31,14 @@ import {
   SHORT_DAYS,
   todayCivil,
 } from "../../domain/dates";
-import { engineIndex, getWeek } from "../../domain/engine";
-import { weekOvertime, formatMoney } from "../../domain/overtime";
+import { engineIndex } from "../../domain/engine";
+import { formatMoney } from "../../domain/overtime";
+import {
+  RECOMMENDATION_WEEKS,
+  recommendationsFor,
+  type Recommendation,
+  type RecommendationTarget,
+} from "../../domain/recommendations";
 import { changeModel } from "../../domain/mutations";
 import { modelForWeek, openDaysOf } from "../../domain/rotation";
 import {
@@ -51,9 +65,16 @@ import { KindMeter } from "../../components/DayKind";
 import type { QuickEditTarget } from "../QuickEditDialog";
 import ProfileGlance, { WeekShape } from "./ProfileGlance";
 import { useFitAnalysis } from "./useFitAnalysis";
+import CapacityPanel from "../capacity/CapacityPanel";
 import CoverageOptions from "../capacity/CoverageOptions";
+import type { OpenSchedule } from "../schedule/answers";
 import { adviseCoverageFor } from "../../domain/coveragePlan";
-import { featureLabel } from "../../domain/plans";
+import {
+  canUse,
+  EXPERT_HELP,
+  expertHelpOffer,
+  featureLabel,
+} from "../../domain/plans";
 import "./suggestions.css";
 
 interface Props {
@@ -65,10 +86,16 @@ interface Props {
   onEditProfile: () => void;
   onAskSalary: () => void;
   onAbsence: () => void;
+  /** Report of a week, to send it to the team. */
+  onOpenReport: (monday: string) => void;
+  /** Holidays of the year of this week. */
+  onOpenHolidays: (monday: string) => void;
+  /** A tab of Equipe ("team", or "breaks" for Almoço e descanso). */
+  onOpenTeam: (tab: "team" | "breaks") => void;
+  /** Opens Montar escala, at a part of it or trying a suggestion. */
+  onSchedule: OpenSchedule;
 }
 
-const people = (count: number) =>
-  `${count} ${count === 1 ? "pessoa" : "pessoas"}`;
 const round1 = (value: number) =>
   value.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 /** "1 chamada", "2,5 chamadas": the word agrees with the rounded number. */
@@ -243,13 +270,13 @@ function RebalanceCard({
   analysis,
   rebalance,
   onSave,
-  onNavigate,
+  onSchedule,
 }: {
   data: AppData;
   analysis: FitAnalysis;
   rebalance: RebalanceResult;
   onSave: Props["onSave"];
-  onNavigate: Props["onNavigate"];
+  onSchedule: OpenSchedule;
 }) {
   const first = [suggestionStart(data).start, analysis.start].sort().at(-1)!;
   const mondays = Array.from({ length: 8 }, (_, index) =>
@@ -368,7 +395,7 @@ function RebalanceCard({
       {rebalance.personal && (
         <p className="sg-note soft">
           Converse com quem muda antes de aplicar. Se alguém tem um acordo de
-          folga, ajuste em Horários e regras.
+          folga, ajuste em Montar escala.
         </p>
       )}
       {error && <Notice tone="red">{error}</Notice>}
@@ -440,9 +467,9 @@ function RebalanceCard({
           <button
             type="button"
             className="text-button"
-            onClick={() => onNavigate("equipe")}
+            onClick={() => onSchedule("need")}
           >
-            Prefiro ajustar em Horários e regras
+            Prefiro ajustar em Montar escala
           </button>
         </div>
       )}
@@ -611,7 +638,7 @@ function HireCard({
           : advice.verdict === "part-time" && partTime
             ? `Uma pessoa trabalha ${partTime.days.length} ${partTime.days.length === 1 ? "dia" : "dias"} por semana (${partDays}), ${Math.round(partTime.weeklyHours)} h, nos dias que mais pedem gente${partTime.overtimeMinutesPerMonth >= 30 ? ", e algumas horas extras cobrem os picos" : ""}. Sai mais em conta do que hora extra o ano todo ou uma pessoa em tempo integral.`
             : advice.verdict === "unknown"
-              ? "Cadastre a carga semanal e o salário em Equipe e preferências para a Clara separar o que é hora extra."
+              ? "Cadastre a carga semanal em Montar escala e o salário em Equipe e preferências para a Clara separar o que é hora extra."
               : advice.costKnown
                 ? advice.verdict === "hire"
                   ? "Na soma do mês, o salário de mais uma pessoa fica abaixo das horas extras para reforçar a equipe atual."
@@ -867,6 +894,133 @@ function HireCard({
   );
 }
 
+const KIND_ICON: Record<Recommendation["kind"], typeof Users> = {
+  coverage: Users,
+  law: Scale,
+  rest: BedDouble,
+  sunday: CalendarDays,
+  lunch: Coffee,
+  publish: Send,
+  holiday: CalendarCheck,
+  hours: Clock3,
+  overtime: HandCoins,
+};
+const NOW_VISIBLE = 4;
+
+/** One thing to do: what, why, and the button that opens the right place. */
+function TodoItem({
+  item,
+  onAct,
+}: {
+  item: Recommendation;
+  onAct: (target: RecommendationTarget) => void;
+}) {
+  const Icon = KIND_ICON[item.kind];
+  return (
+    <li className={`sg-todo-item ${item.tone}${item.tone === "risk" ? " aura" : ""}`}>
+      <span className="sg-todo-icon" aria-hidden="true">
+        <Icon size={17} />
+      </span>
+      <div className="sg-todo-text">
+        <strong>{item.title}</strong>
+        <span>{item.detail}</span>
+      </div>
+      <button
+        type="button"
+        className="button secondary small"
+        onClick={() => onAct(item.action.target)}
+      >
+        {item.action.label} <ArrowRight size={14} />
+      </button>
+    </li>
+  );
+}
+
+/** Free, always: the risks and to-dos of the next weeks, most urgent first. */
+function NowList({
+  items,
+  onAct,
+}: {
+  items: Recommendation[];
+  onAct: (target: RecommendationTarget) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const visible = all ? items : items.slice(0, NOW_VISIBLE);
+  return (
+    <section className="sg-now" aria-labelledby="sg-now-title">
+      <header className="sg-now-head">
+        <h2 id="sg-now-title">O que resolver agora</h2>
+        <span>
+          Próximas {RECOMMENDATION_WEEKS} semanas · em ordem de urgência ·
+          sempre gratuito
+        </span>
+      </header>
+      {items.length ? (
+        <ol className="sg-todo" aria-label="O que resolver agora">
+          {visible.map((item) => (
+            <TodoItem key={item.id} item={item} onAct={onAct} />
+          ))}
+        </ol>
+      ) : (
+        <p className="sg-good">
+          <CircleCheck size={17} /> Nada a resolver nas próximas{" "}
+          {RECOMMENDATION_WEEKS} semanas: gente suficiente, jornada, descanso,
+          domingos e almoços em dia, e a escala já enviada.
+        </p>
+      )}
+      {items.length > NOW_VISIBLE && (
+        <button
+          type="button"
+          className="button ghost small sg-now-more"
+          aria-expanded={all}
+          onClick={() => setAll((value) => !value)}
+        >
+          {all ? "Mostrar menos" : `Ver mais ${items.length - NOW_VISIBLE}`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** What the advanced layer will hold once packages are charged. */
+function PremiumLocked() {
+  return (
+    <div className="sg-locked">
+      <Lock size={18} aria-hidden="true" />
+      <p>
+        No pacote Premium: quanto custa a hora extra da sua escala, onde pôr
+        mais gente pelo seu movimento, o que compensa mais entre hora extra,
+        folguista e contratação, e os melhores meses para férias.
+      </p>
+    </div>
+  );
+}
+
+/** Help from a person: shown only when a real channel is configured. */
+function ExpertHelpCard() {
+  const help = expertHelpOffer(EXPERT_HELP);
+  if (!help) return null;
+  return (
+    <section className="sg-card sg-expert" aria-labelledby="sg-expert-title">
+      <header className="sg-card-head">
+        <span className="sg-card-icon" aria-hidden="true">
+          <LifeBuoy size={18} />
+        </span>
+        <h2 id="sg-expert-title">{help.title}</h2>
+      </header>
+      <p className="sg-lead">{help.description}</p>
+      <a
+        className="button secondary small"
+        href={help.href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {help.label} <ArrowRight size={14} />
+      </a>
+    </section>
+  );
+}
+
 export default function SuggestionsView({
   data,
   onSave,
@@ -876,36 +1030,56 @@ export default function SuggestionsView({
   onEditProfile,
   onAskSalary,
   onAbsence,
+  onOpenReport,
+  onOpenHolidays,
+  onOpenTeam,
+  onSchedule,
 }: Props) {
   const profile = data.settings.demandProfile;
   const fit = useFitAnalysis(data, Boolean(profile));
   const today = todayCivil();
   const monday = mondayOf(today);
-  const openDays = useMemo(() => {
+  const { openDays, composed } = useMemo(() => {
     const { lastRule } = suggestionStart(data, today);
-    return openDaysOf(modelForWeek(data, lastRule));
+    const version = modelForWeek(data, lastRule);
+    return {
+      openDays: openDaysOf(version),
+      composed: Boolean(version.brief && version.restPlan?.table),
+    };
   }, [data, today]);
   const index = useMemo(() => engineIndex(data), [data]);
-  const glance = useMemo(() => {
-    let open = 0,
-      covered = 0,
-      overtime = 0;
-    const away = new Set<string>();
-    for (let week = 0; week < 4; week++) {
-      const current = getWeek(data, addDays(monday, week * 7), index);
-      for (const day of current.days) {
-        if (day.closed) continue;
-        open++;
-        if (day.working.length >= day.minimum) covered++;
-        for (const id of day.unavailable) away.add(id);
-      }
-      overtime += Object.values(weekOvertime(current, data.settings)).reduce(
-        (sum, person) => sum + person.overtimeMinutes,
-        0,
-      );
+  const recommendations = useMemo(() => {
+    try {
+      return recommendationsFor(data, today, { index });
+    } catch {
+      // The week screen shows what a week that cannot be built needs.
+      return [];
     }
-    return { open, covered, overtime, away: away.size };
-  }, [data, index, monday]);
+  }, [data, today, index]);
+  const now = recommendations.filter((item) => item.tier === "free");
+  const opportunities = recommendations.filter(
+    (item) => item.tier === "premium",
+  );
+  function act(target: RecommendationTarget) {
+    switch (target.kind) {
+      case "day":
+        return onQuickEdit({ monday: target.monday, date: target.date });
+      case "week":
+        return onOpenWeek(target.monday);
+      case "report":
+        return onOpenReport(target.monday);
+      case "holidays":
+        return onOpenHolidays(target.monday);
+      case "breaks":
+        return onOpenTeam("breaks");
+      case "team":
+        return onOpenTeam("team");
+      case "costs":
+        return onAskSalary();
+      case "schedule":
+        return onSchedule(target.focus ?? "result");
+    }
+  }
   const upcoming = useMemo(
     () =>
       profile ? upcomingNeeds(data, profile, monday, 8, index, today) : [],
@@ -919,27 +1093,34 @@ export default function SuggestionsView({
     () => (profile ? recordsAgainstProfile(data, profile) : null),
     [data, profile],
   );
-  const gapDays = upcoming.reduce((sum, week) => sum + week.gaps.length, 0);
   const hasSalary = Boolean(
     data.settings.costs?.defaultMonthlySalary ||
     Object.keys(data.settings.costs?.salaries ?? {}).length,
   );
   const analysis = fit.analysis;
-  // The minimums of the rules, week by week: how to reach them (any profile).
+  // The minimums of the rules, week by week: legacy advisor only for non-composed schedules.
   const coverage = useMemo(() => {
+    if (composed) return null;
     try {
       return adviseCoverageFor(data, monday);
     } catch {
       return null;
     }
-  }, [data, monday]);
-  const coverageSection =
-    coverage && coverage.status !== "enough" ? (
+  }, [composed, data, monday]);
+  const coverageSection = composed ? (
+    <CapacityPanel
+      data={data}
+      monday={monday}
+      onSave={onSave}
+      onAskSalary={onAskSalary}
+      onSchedule={onSchedule}
+      compact
+    />
+  ) : coverage && coverage.status !== "enough" ? (
       <Section
         id="sg-minimum"
         icon={Users}
         title="Como ter o mínimo todos os dias"
-        tag={featureLabel("coverageAdvisor") ?? undefined}
       >
         <p className="sg-lead">
           <strong>{coverage.headline}.</strong> {coverage.detail}
@@ -955,11 +1136,12 @@ export default function SuggestionsView({
         />
       </Section>
     ) : null;
+  const advanced = featureLabel("advancedSuggestions");
   return (
     <div className="suggestions-page">
       <PageHeading
         title="Sugestões"
-        description="A partir do movimento que você contou e da escala salva. Os cálculos rodam em segundo plano; nada muda sem você confirmar."
+        description="O que fazer agora e onde a sua escala pode render mais, com o que a Clara calcula nos bastidores. Nada muda sem você confirmar."
         action={
           profile ? (
             <button
@@ -972,266 +1154,276 @@ export default function SuggestionsView({
           ) : undefined
         }
       />
-      <section className="sg-glance" aria-label="Em poucas palavras">
-        <div>
-          <span>Próximas 4 semanas</span>
-          <strong>
-            {glance.covered} de {glance.open} dias
-          </strong>
-          <small>com o mínimo de pessoas</small>
-        </div>
-        <div>
-          <span>Hora extra prevista</span>
-          <strong>
-            {glance.overtime ? hoursText(glance.overtime) : "nenhuma"}
-          </strong>
-          <small>nas próximas 4 semanas</small>
-        </div>
-        <div>
-          <span>Dias que pedem reforço</span>
-          <strong>
-            {profile
-              ? gapDays
-                ? count(gapDays, "dia", "dias")
-                : "nenhum"
-              : "—"}
-          </strong>
-          <small>
-            {profile
-              ? "nas próximas 8 semanas, pelo seu movimento"
-              : "conte o seu movimento para saber"}
-          </small>
-        </div>
-        <div>
-          <span>Ausências marcadas</span>
-          <strong>{glance.away ? people(glance.away) : "nenhuma"}</strong>
-          <small>nas próximas 4 semanas</small>
-        </div>
-      </section>
-      {!profile ? (
-        <section className="sg-invite" aria-labelledby="sg-invite-title">
-          <div>
-            <h2 id="sg-invite-title">Como é o movimento do seu negócio?</h2>
-            <p>
-              Sete perguntas rápidas sobre o seu negócio, os dias da semana, o
-              mês, o ano e como cobrir quem falta. Com elas, a Clara simula as
-              próximas 52 semanas da sua escala e mostra:
-            </p>
-            <ul>
-              <li>onde pôr mais gente, mudando o mínimo de folgas;</li>
-              <li>quais semanas pedem reforço;</li>
-              <li>
-                se vale mais pagar hora extra, ter um folguista ou contratar;
-              </li>
-              <li>os melhores meses para férias.</li>
-            </ul>
-            <button
-              type="button"
-              className="button primary"
-              onClick={onEditProfile}
-            >
-              Responder agora · 1 minuto <ArrowRight size={16} />
-            </button>
-          </div>
-          <div className="sg-invite-art" aria-hidden="true">
-            <span>Sua semana</span>
-            <WeekShape levels={[1, -1, 0, 0, 1, 1, -1]} openDays={openDays} />
-            <small>Exemplo</small>
-          </div>
-        </section>
-      ) : null}
-      {!profile && coverageSection}
-      {!profile ? null : (
-        <div className="sg-layout">
-          <div className="sg-main">
-            {fit.pending && (
-              <Section
-                id="sg-calc"
-                icon={Scale}
-                title="Mais gente nos dias cheios"
+      <NowList items={now} onAct={act} />
+      <section className="sg-advanced" aria-labelledby="sg-advanced-title">
+        <header className="sg-advanced-head">
+          <h2 id="sg-advanced-title">
+            <Sparkles size={18} aria-hidden="true" /> Análise avançada
+          </h2>
+          {advanced && <Badge tone="neutral">{advanced}</Badge>}
+          <p>
+            Custos, simulação de 52 semanas e o movimento do seu negócio: onde
+            economizar, onde reforçar e quando contratar. Os avisos de
+            cobertura, jornada e descanso acima são sempre gratuitos.
+          </p>
+        </header>
+        {!canUse("advancedSuggestions") ? (
+          <PremiumLocked />
+        ) : (
+          <>
+            {opportunities.length > 0 && (
+              <ol
+                className="sg-todo sg-opportunities"
+                aria-label="Oportunidades"
               >
-                <Pending />
-              </Section>
+                {opportunities.map((item) => (
+                  <TodoItem key={item.id} item={item} onAct={act} />
+                ))}
+              </ol>
             )}
-            {fit.error && (
-              <Notice tone="amber">
-                Não foi possível calcular as sugestões agora: {fit.error}
-              </Notice>
-            )}
-            {analysis?.rebalance && (
-              <RebalanceCard
-                key={analysis.start + analysis.rebalance.moves.length}
-                data={data}
-                analysis={analysis}
-                rebalance={analysis.rebalance}
-                onSave={onSave}
-                onNavigate={onNavigate}
-              />
-            )}
-            {analysis && !analysis.rebalance && (
-              <Section
-                id="sg-fit"
-                icon={Scale}
-                title="Sua escala e o seu movimento"
-              >
-                <p className="sg-good">
-                  <CircleCheck size={17} /> As folgas já estão nos melhores dias
-                  para o movimento que você contou: nenhuma mudança de folga
-                  traria ganho que valha a troca.
-                </p>
-                <div className="sg-meters">
-                  <Meter
-                    label="Dias com a gente que o seu movimento pede, no próximo ano"
-                    before={analysis.current.enough}
-                    total={analysis.current.dates}
-                  />
-                </div>
-              </Section>
-            )}
-            {coverageSection}
-            <ReinforcementCard
-              weeks={upcoming}
-              onOpenWeek={onOpenWeek}
-              onQuickEdit={onQuickEdit}
-            />
-            {analysis && (
-              <HireCard
-                advice={analysis.advice}
-                hasSalary={hasSalary}
-                chargesPercent={data.settings.costs?.chargesPercent ?? 0}
-                overtimeReflex={Boolean(data.settings.costs?.overtimeReflex)}
-                onAskSalary={onAskSalary}
-              />
-            )}
-            {vacations &&
-              (vacations.calmMonths.length > 0 ||
-                vacations.busyMonths.length > 0) && (
-                <Section id="sg-vacation" icon={Plane} title="Férias">
-                  {vacations.calmMonths.length > 0 && (
-                    <p className="sg-lead">
-                      Bons meses para férias:{" "}
-                      <strong>
-                        {list(
-                          vacations.calmMonths.map(
-                            (month) => MONTH_NAMES[month],
-                          ),
-                        )}
-                      </strong>
-                      ,{" "}
-                      {vacations.calmMonths.length === 1
-                        ? "o mês mais calmo"
-                        : "os meses mais calmos"}
-                      .
-                    </p>
-                  )}
-                  {vacations.busyMonths.length > 0 && (
-                    <p className="sg-note">
-                      Se der, evite{" "}
-                      {list(
-                        vacations.busyMonths.map((month) => MONTH_NAMES[month]),
-                      )}
-                      ,{" "}
-                      {vacations.busyMonths.length === 1
-                        ? "o mês mais cheio"
-                        : "os meses mais cheios"}
-                      .
-                    </p>
-                  )}
-                  {vacations.conflicts.map((conflict) => (
-                    <p
-                      className="sg-note warn"
-                      key={conflict.name + conflict.start}
-                    >
-                      As férias de {conflict.name} ({fmt(conflict.start)} a{" "}
-                      {fmt(conflict.end)}) caem em{" "}
-                      {list(conflict.months.map((month) => MONTH_NAMES[month]))}
-                      , um período mais cheio.
-                    </p>
-                  ))}
+            {!profile ? (
+              <section className="sg-invite" aria-labelledby="sg-invite-title">
+                <div>
+                  <h2 id="sg-invite-title">
+                    Como é o movimento do seu negócio?
+                  </h2>
+                  <p>
+                    {composed
+                      ? "Quatro perguntas rápidas sobre as épocas do mês, os meses do ano e como cobrir quem falta. Com elas, a Clara simula as próximas 52 semanas da sua escala e mostra:"
+                      : "Sete perguntas rápidas sobre o seu negócio, os dias da semana, o mês, o ano e como cobrir quem falta. Com elas, a Clara simula as próximas 52 semanas da sua escala e mostra:"}
+                  </p>
+                  <ul>
+                    <li>onde pôr mais gente, mudando o mínimo de folgas;</li>
+                    <li>quais semanas pedem reforço;</li>
+                    <li>
+                      se vale mais pagar hora extra, ter um folguista ou
+                      contratar;
+                    </li>
+                    <li>os melhores meses para férias.</li>
+                  </ul>
                   <button
                     type="button"
-                    className="button secondary small"
-                    onClick={onAbsence}
+                    className="button primary"
+                    onClick={onEditProfile}
                   >
-                    <CalendarDays size={15} /> Marcar férias
+                    Responder agora · 1 minuto <ArrowRight size={16} />
                   </button>
-                </Section>
-              )}
-            {records && (
-              <Section
-                id="sg-records"
-                icon={Info}
-                title="Seus registros de movimento"
-              >
-                <p className="sg-lead">
-                  Os {records.records} dias registrados em Planejar equipe têm a
-                  maior média em{" "}
-                  <strong>{list(records.busiest.map(dayWord))}</strong>.{" "}
-                  {records.matches
-                    ? "Bate com o que você contou."
-                    : "É diferente do que você contou: vale refazer as perguntas."}
-                </p>
-              </Section>
+                </div>
+                <div className="sg-invite-art" aria-hidden="true">
+                  <span>Sua semana</span>
+                  <WeekShape
+                    levels={[1, -1, 0, 0, 1, 1, -1]}
+                    openDays={openDays}
+                  />
+                  <small>Exemplo</small>
+                </div>
+              </section>
+            ) : null}
+            {!profile && coverageSection}
+            {!profile ? null : (
+              <div className="sg-layout">
+                <div className="sg-main">
+                  {fit.pending && (
+                    <Section
+                      id="sg-calc"
+                      icon={Scale}
+                      title="Mais gente nos dias cheios"
+                    >
+                      <Pending />
+                    </Section>
+                  )}
+                  {fit.error && (
+                    <Notice tone="amber">
+                      Não foi possível calcular as sugestões agora: {fit.error}
+                    </Notice>
+                  )}
+                  {analysis?.rebalance && (
+                    <RebalanceCard
+                      key={analysis.start + analysis.rebalance.moves.length}
+                      data={data}
+                      analysis={analysis}
+                      rebalance={analysis.rebalance}
+                      onSave={onSave}
+                      onSchedule={onSchedule}
+                    />
+                  )}
+                  {analysis && !analysis.rebalance && (
+                    <Section
+                      id="sg-fit"
+                      icon={Scale}
+                      title="Sua escala e o seu movimento"
+                    >
+                      <p className="sg-good">
+                        <CircleCheck size={17} /> As folgas já estão nos
+                        melhores dias para o movimento que você contou: nenhuma
+                        mudança de folga traria ganho que valha a troca.
+                      </p>
+                      <div className="sg-meters">
+                        <Meter
+                          label="Dias com a gente que o seu movimento pede, no próximo ano"
+                          before={analysis.current.enough}
+                          total={analysis.current.dates}
+                        />
+                      </div>
+                    </Section>
+                  )}
+                  {coverageSection}
+                  <ReinforcementCard
+                    weeks={upcoming}
+                    onOpenWeek={onOpenWeek}
+                    onQuickEdit={onQuickEdit}
+                  />
+                  {analysis && (
+                    <HireCard
+                      advice={analysis.advice}
+                      hasSalary={hasSalary}
+                      chargesPercent={data.settings.costs?.chargesPercent ?? 0}
+                      overtimeReflex={Boolean(
+                        data.settings.costs?.overtimeReflex,
+                      )}
+                      onAskSalary={onAskSalary}
+                    />
+                  )}
+                  {vacations &&
+                    (vacations.calmMonths.length > 0 ||
+                      vacations.busyMonths.length > 0) && (
+                      <Section id="sg-vacation" icon={Plane} title="Férias">
+                        {vacations.calmMonths.length > 0 && (
+                          <p className="sg-lead">
+                            Bons meses para férias:{" "}
+                            <strong>
+                              {list(
+                                vacations.calmMonths.map(
+                                  (month) => MONTH_NAMES[month],
+                                ),
+                              )}
+                            </strong>
+                            ,{" "}
+                            {vacations.calmMonths.length === 1
+                              ? "o mês mais calmo"
+                              : "os meses mais calmos"}
+                            .
+                          </p>
+                        )}
+                        {vacations.busyMonths.length > 0 && (
+                          <p className="sg-note">
+                            Se der, evite{" "}
+                            {list(
+                              vacations.busyMonths.map(
+                                (month) => MONTH_NAMES[month],
+                              ),
+                            )}
+                            ,{" "}
+                            {vacations.busyMonths.length === 1
+                              ? "o mês mais cheio"
+                              : "os meses mais cheios"}
+                            .
+                          </p>
+                        )}
+                        {vacations.conflicts.map((conflict) => (
+                          <p
+                            className="sg-note warn"
+                            key={conflict.name + conflict.start}
+                          >
+                            As férias de {conflict.name} ({fmt(conflict.start)}{" "}
+                            a {fmt(conflict.end)}) caem em{" "}
+                            {list(
+                              conflict.months.map(
+                                (month) => MONTH_NAMES[month],
+                              ),
+                            )}
+                            , um período mais cheio.
+                          </p>
+                        ))}
+                        <button
+                          type="button"
+                          className="button secondary small"
+                          onClick={onAbsence}
+                        >
+                          <CalendarDays size={15} /> Marcar férias
+                        </button>
+                      </Section>
+                    )}
+                  {records && (
+                    <Section
+                      id="sg-records"
+                      icon={Info}
+                      title="Seus registros de movimento"
+                    >
+                      <p className="sg-lead">
+                        Os {records.records} dias registrados em Planejar equipe
+                        têm a maior média em{" "}
+                        <strong>{list(records.busiest.map(dayWord))}</strong>.{" "}
+                        {records.matches
+                          ? "Bate com o que você contou."
+                          : "É diferente do que você contou: vale refazer as perguntas."}
+                      </p>
+                    </Section>
+                  )}
+                  <details className="sg-method">
+                    <summary>Como a Clara calcula</summary>
+                    <p>
+                      Cada data das próximas 52 semanas vira um dia calmo,
+                      normal, cheio ou de pico, somando o que você marcou para o
+                      dia da semana, a época do mês, o mês e a véspera de
+                      feriado. Cada tipo pede a quantidade de pessoas que você
+                      informou; o pico é um passo acima do dia cheio.
+                    </p>
+                    <p>
+                      A Clara compara essa necessidade com quem trabalha pela
+                      escala salva, sem contar faltas e férias, e procura o
+                      menor número de mudanças de folga que põe gente onde
+                      falta. Cada mudança precisa atender pelo menos 3 dias a
+                      mais por ano; o domingo livre, as indisponibilidades e o
+                      limite de 6 dias seguidos são respeitados.
+                    </p>
+                    <p>
+                      Para hora extra × contratar, simula quem pode ser chamado
+                      em dia de folga (sempre com uma folga na semana), calcula
+                      as horas extras pelos limites de cada pessoa (sem carga
+                      semanal cadastrada, todo reforço além da escala normal
+                      conta como hora extra) e compara com o salário de mais uma
+                      pessoa. Quando a falta se concentra em até 3 meses, a
+                      sugestão é um reforço temporário nesse período. É uma
+                      estimativa para decidir com calma, não um cálculo de folha
+                      nem certificação trabalhista.
+                    </p>
+                  </details>
+                </div>
+                <aside className="sg-aside" aria-labelledby="sg-profile-title">
+                  <div className="sg-profile">
+                    <h2 id="sg-profile-title">Seu movimento</h2>
+                    <p className="sg-profile-meta">
+                      Respondido em{" "}
+                      {fmt(civilDateOf(profile.updatedAt), {
+                        day: "numeric",
+                        month: "long",
+                      })}{" "}
+                      · pelo que você contou
+                    </p>
+                    <ProfileGlance profile={profile} openDays={openDays} />
+                    <p className="sg-people-line">
+                      Calmo {profile.calmPeople} · Normal {profile.normalPeople}{" "}
+                      · Cheio {profile.busyPeople} · Pico {peakPeople(profile)}
+                    </p>
+                    {profile.note && (
+                      <p className="sg-profile-note">“{profile.note}”</p>
+                    )}
+                    <button
+                      type="button"
+                      className="button secondary small"
+                      onClick={onEditProfile}
+                    >
+                      <Pencil size={15} /> Editar respostas
+                    </button>
+                  </div>
+                </aside>
+              </div>
             )}
-            <details className="sg-method">
-              <summary>Como a Clara calcula</summary>
-              <p>
-                Cada data das próximas 52 semanas vira um dia calmo, normal,
-                cheio ou de pico, somando o que você marcou para o dia da
-                semana, a época do mês, o mês e a véspera de feriado. Cada tipo
-                pede a quantidade de pessoas que você informou; o pico é um
-                passo acima do dia cheio.
-              </p>
-              <p>
-                A Clara compara essa necessidade com quem trabalha pela escala
-                salva, sem contar faltas e férias, e procura o menor número de
-                mudanças de folga que põe gente onde falta. Cada mudança precisa
-                atender pelo menos 3 dias a mais por ano; o domingo livre, as
-                indisponibilidades e o limite de 6 dias seguidos são
-                respeitados.
-              </p>
-              <p>
-                Para hora extra × contratar, simula quem pode ser chamado em dia
-                de folga (sempre com uma folga na semana), calcula as horas
-                extras pelos limites de cada pessoa (sem carga semanal
-                cadastrada, todo reforço além da escala normal conta como hora
-                extra) e compara com o salário de mais uma pessoa. Quando a
-                falta se concentra em até 3 meses, a sugestão é um reforço
-                temporário nesse período. É uma estimativa para decidir com
-                calma, não um cálculo de folha nem certificação trabalhista.
-              </p>
-            </details>
-          </div>
-          <aside className="sg-aside" aria-labelledby="sg-profile-title">
-            <div className="sg-profile">
-              <h2 id="sg-profile-title">Seu movimento</h2>
-              <p className="sg-profile-meta">
-                Respondido em{" "}
-                {fmt(civilDateOf(profile.updatedAt), {
-                  day: "numeric",
-                  month: "long",
-                })}{" "}
-                · pelo que você contou
-              </p>
-              <ProfileGlance profile={profile} openDays={openDays} />
-              <p className="sg-people-line">
-                Calmo {profile.calmPeople} · Normal {profile.normalPeople} ·
-                Cheio {profile.busyPeople} · Pico {peakPeople(profile)}
-              </p>
-              {profile.note && (
-                <p className="sg-profile-note">“{profile.note}”</p>
-              )}
-              <button
-                type="button"
-                className="button secondary small"
-                onClick={onEditProfile}
-              >
-                <Pencil size={15} /> Editar respostas
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
+          </>
+        )}
+      </section>
+      <ExpertHelpCard />
     </div>
   );
 }

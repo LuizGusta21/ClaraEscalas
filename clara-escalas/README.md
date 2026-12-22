@@ -2,7 +2,7 @@
 
 **Para continuar o desenvolvimento com qualquer IA:** leia primeiro [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md). Esse contexto deve ser atualizado sempre que houver mudanças, decisões, validações ou trabalho interrompido. As orientações de entrada estão em [AGENTS.md](AGENTS.md).
 
-Aplicativo para planejar, ajustar e compartilhar a escala de equipes de 2 a 30 pessoas. Interface em português, jornadas 5×2, 4×3, 6×1 e personalizadas, além de dois modelos de rodízio adaptados ao tamanho da equipe. Cada dia da semana pode ter seu próprio horário; as folgas podem ser fixas, girar entre as pessoas ou combinar folga fixa com domingo revezado. A semana é editada direto na tela, com antes e depois. O cadastro pergunta quantas pessoas precisam trabalhar ao mesmo tempo e, quando a equipe não dá conta, a Clara mostra como ter esse mínimo todos os dias: hora extra (com quanto custa e os cuidados), um folguista de meio período, mais dias de trabalho, contratar ou aceitar menos gente nos dias calmos. Para quem abre aos domingos, acompanha de quanto em quanto tempo cada pessoa tem um domingo livre e avisa antes de alguém passar da regra. Com sete perguntas sobre o negócio e o movimento (ramo, dias, épocas do mês e do ano, pessoas e o que fazer quando faltar gente), sugere onde pôr mais gente, quais semanas pedem reforço e se vale mais hora extra, contratar ou um temporário no pico, com os cálculos feitos no próprio aparelho. Um guia rápido opcional mostra o essencial em um minuto. Cadastro inicial sem nomes preenchidos. A mesma aplicação pode ser entregue por link: cada navegador mantém sua própria base local.
+Aplicativo para planejar, ajustar e compartilhar a escala de equipes de 2 a 30 pessoas. Interface em português, jornadas 5×2, 4×3, 6×1 e personalizadas, além de dois modelos de rodízio adaptados ao tamanho da equipe. Cada dia da semana pode ter seu próprio horário; as folgas podem ser fixas, girar entre as pessoas ou combinar folga fixa com domingo revezado. A semana é editada direto na tela, com antes e depois. O cadastro pergunta quantas pessoas precisam trabalhar ao mesmo tempo e, quando a equipe não dá conta, a Clara mostra como ter esse mínimo todos os dias: hora extra (com quanto custa e os cuidados), um folguista de meio período, mais dias de trabalho, contratar ou aceitar menos gente nos dias calmos. Para quem abre aos domingos, acompanha de quanto em quanto tempo cada pessoa tem um domingo livre e avisa antes de alguém passar da regra. Com sete perguntas sobre o negócio e o movimento (ramo, dias, épocas do mês e do ano, pessoas e o que fazer quando faltar gente), sugere onde pôr mais gente, quais semanas pedem reforço e se vale mais hora extra, contratar ou um temporário no pico, com os cálculos feitos no próprio aparelho. Desde a 2.12, a Clara conhece a nova jornada (EC 141/2026): avisa quem passa do limite semanal ou de 5 dias de trabalho, adapta a escala com prévia e guarda, para cada pessoa, turno, horário de almoço e hora extra combinada, com o dia visto hora a hora. Na 2.13, o almoço de toda a equipe se ajusta numa tela só, e Sugestões abre com o que resolver agora, em ordem de urgência. Na 2.14, as contas de hora extra, os feriados e a reorganização das folgas foram auditados e corrigidos, os feriados ganharam um calendário do ano e o menu passou a seguir a tarefa, com cada configuração num lugar só. Na 2.15, a escala passou a nascer da necessidade de cada dia em **Montar escala** (sem repetir perguntas entre cadastro, **Planejar equipe** e **Sugestões**), com turnos integrados na semana, no relatório e nas horas extras, regra geral anual de feriados, adaptação da escala composta à EC 141, destaque em aura para alertas essenciais e fluxo guiado para criar outra equipe reaproveitando horários e feriados. Um guia rápido opcional mostra o essencial em um minuto. Cadastro inicial sem nomes preenchidos. A mesma aplicação pode ser entregue por link: cada navegador mantém sua própria base local.
 
 ## Executar
 
@@ -43,7 +43,7 @@ Esse teste usa a porta 4173, espera o service worker, desliga a rede, recarrega 
 ## Configurar e começar
 
 1. Na primeira visita, o cadastro tem três etapas. **Sua equipe:** unidade, tipo de negócio (opcional), quantidade de funcionários, nomes e quantas pessoas precisam estar trabalhando ao mesmo tempo (ou **Ainda não sei**). **Horários:** dias e horários de funcionamento (o domingo pode ser marcado em qualquer regime), regime (5×2, 4×3, 6×1, personalizado ou, quando a empresa abre de segunda a sábado, os rodízios 01/02), limite de horas e a segunda-feira de início. **Folgas:** como as folgas funcionam, a regra de domingo livre, quem ocupa cada posição e, se quiser, quantas pessoas cada dia precisa. Quando falta gente, essa etapa já mostra quanto falta e como cobrir. Ao lado, uma folhinha mostra o que você preenche. Confira a prévia e confirme **Começar minha escala**. Também é possível importar um backup na tela inicial.
-2. Navegue pelas semanas e veja **quem trabalha e quem folga**. O topo da semana responde se há gente suficiente, quem trabalha hoje, se há hora extra prevista e se a equipe já foi avisada. Com o domingo aberto, a semana mostra o quadro do domingo: quem trabalha, quantos domingos seguidos e quando cada pessoa volta a folgar no domingo. Os rodízios 01 e 02 funcionam de segunda a sábado; para abrir aos domingos, use **Abrir aos domingos** na semana.
+2. Navegue pelas semanas e veja **quem trabalha e quem folga**. O topo da semana diz, numa frase, quantos dias têm gente suficiente, onde falta gente, a hora extra prevista e se a equipe já foi avisada; as horas de cada pessoa ficam num cartão no fim da semana. Com o domingo aberto, a semana mostra o quadro do domingo: quem trabalha, quantos domingos seguidos e quando cada pessoa volta a folgar no domingo. Os rodízios 01 e 02 funcionam de segunda a sábado; para abrir aos domingos, use **Abrir aos domingos** na semana.
 3. Revise o funcionamento dos feriados. O aplicativo não presume fechamento. Para outras cidades, adicione os feriados locais pela tela **Feriados**.
 4. Toque no nome de uma pessoa ou em **Editar** no dia para trocar folga, marcar falta ou férias e mudar horário. Os botões **Trocar folga** e **Faltou alguém** ficam na própria semana. Leia o antes e depois na prévia antes de confirmar.
 5. Gere o relatório e confira sua imagem. Baixe o PNG, imprima/salve em PDF, use **Enviar no WhatsApp** ou copie o texto pronto.
@@ -56,6 +56,99 @@ Ao atualizar uma demonstração antiga ainda não configurada, o app apresenta o
 ## Publicar no GitHub Pages
 
 O fluxo `.github/workflows/pages.yml` (na raiz do repositório, uma pasta acima de clara-escalas) roda a cada envio para `main`: lint, testes, build com `CLARA_BASE=/ClaraEscalas/` e publicação. Endereço: https://luizgusta21.github.io/ClaraEscalas/. Na primeira vez, em Settings > Pages, escolha Source: GitHub Actions. Localmente o build usa a base `/`.
+
+## Versão 2.15: escala composta pela necessidade do dia, EC 141 e auditorias de confiabilidade
+
+Publicada em 22/12/2026 (`v2.15.0`), consolidando a evolução 2.12 → 2.15 e duas rodadas completas de auditoria (65 achados corrigidos, 770 testes unitários/fuzzer e 123/123 testes E2E em produção).
+
+- **Montar escala como casa única:** a escala nasce da necessidade de cada dia (horário de abertura, turnos integrados, equipe, regras individuais, almoço e feriados), sem repetir perguntas entre cadastro, **Planejar equipe** e **Sugestões**.
+- **Turnos, interjornada e limites versionados:** compositor garantindo ≥ 11 h entre jornadas (inclusive em viradas de semana, sábado curto e turnos noturnos/24 h), limites contratuais e individuais versionados por vigência (`ModelVersion.contractWeeklyHours` / `weeklyLimitFor`) sem alterar semanas anteriores, e cobertura por turno bloqueando publicação até autorização explícita.
+- **EC 141/2026, dimensionamento e custos:** adaptação de escalas compostas e legadas aos limites de 42 h (2026) e 40 h (2027), dimensionamento 24 h priorizando pausas CLT art. 71 (1 h–6 h) e divisor proporcional automático mesmo sem salário cadastrado.
+- **Relatórios, impressão e armazenamento:** folha da semana ajustada para caber em 1 página A4 no PDF, histórico de revisões com comparação de turnos/intervalos e poda automática de backups antigos e PNGs órfãos no IndexedDB.
+
+## Versão 2.14: hora extra com o preço certo, feriados no calendário e folgas reorganizadas
+
+Entregue em 20/12/2026, só localmente (nada foi publicado ou comitado). Veio de uma auditoria completa das contas; cada correção virou teste.
+
+- **Hora extra com o preço certo:**
+  - a hora acima do limite da semana fica no dia de folga trabalhado; sem folga trabalhada, num dia comum. Antes, a mesma hora podia custar mais só porque a semana terminava num domingo;
+  - o adicional de domingo vale quando a pessoa é chamada no domingo de folga. Se a convenção paga todo domingo, marque **A convenção paga o adicional de domingo em todo domingo trabalhado** em Equipe e preferências › Custos e horas extras;
+  - ponto facultativo e data da empresa não são feriado: usam o adicional de dia normal. Feriado oficial sempre usa o adicional de domingo ou feriado;
+  - quando a jornada do contrato muda (por exemplo, de 44 h para 42 h), o divisor da hora acompanha (220 → 210), se for o padrão. Um divisor escolhido por você não muda;
+  - campo novo e opcional **Benefícios por pessoa** (vale-transporte, vale-refeição, plano): entra no custo de contratar;
+  - o CSV diz se o custo inclui encargos e reflexo.
+- **Feriados do seu jeito:**
+  - **Calendário** com os 12 meses: toque num dia para dizer se a unidade abre ou fecha, ou para marcar uma data da empresa;
+  - **Abrimos em todas** e **Fechamos em todas** decidem várias datas de uma vez; semanas já enviadas ficam de fora;
+  - o cadastro sugere **Só os feriados nacionais**, e você acrescenta o resto. Quem quase nunca fecha, como uma fazenda, resolve o ano em dois toques.
+- **Reorganizar as folgas primeiro:** quando trocar folgas de dia resolve, a Clara diz isso, sem custo, e mostra quem muda (por exemplo, “só a folga da Ana muda: segunda → quarta”). Quem não pode trabalhar num dia folga nele primeiro, e as folgas de hoje só mudam quando um mínimo precisa.
+- **Nova jornada (EC 141/2026):**
+  - o plano de hora extra chama primeiro quem ainda cabe nos 5 dias da semana. Se alguém passar de 5 dias, a caixa mostra quem é e só grava com **Estou ciente e decido manter essas chamadas**: a decisão é sua;
+  - a verificação da lei lê a chamada no dia de folga como hora extra, não como jornada normal;
+  - a hora extra combinada na rotina não gera mais o alerta “Ajuste os horários” toda semana.
+- **Mais segurança:**
+  - rotina, horário fixo e almoço começam a partir da próxima segunda; os dias que já passaram não mudam;
+  - a folga avulsa recusa como cobertura quem está ausente no dia;
+  - mudar a equipe mantém o mínimo 0 que você escolheu;
+  - o relatório de gestão usa o ciclo real do rodízio;
+  - equipes de 13 pessoas ou mais são analisadas no ciclo inteiro, não só nas primeiras 12 semanas.
+- **Cada coisa no seu lugar:**
+  - o menu segue a tarefa: **Escala** (Semana, Agenda e ciclo, Ajustes e histórico, Relatório da equipe), **Análise** (Sugestões, Planejar equipe, Análise gerencial) e **Configurar** (Equipe e preferências, Feriados);
+  - “Modelos de escala” deixou de ser uma tela à parte. A regra fica só em **Equipe e preferências › Horários e regras**, com as mudanças agendadas e, nos rodízios 01 e 02, **Comparar os dois rodízios** (simular e agendar). Links antigos para Modelos de escala abrem essa aba;
+  - quando você sai de uma análise para informar o salário ou ajustar uma regra, aparece **Voltar para…** no topo e no aviso de salvo;
+  - a mensagem para a equipe e o jeito de mostrar os nomes ficam no **Relatório da equipe**, ao lado da imagem que a equipe recebe.
+
+## Versão 2.13: almoço da equipe, equipes mais claras e sugestões que dizem o que fazer
+
+Entregue em 20/12/2026, só localmente (nada foi publicado ou comitado). Funciona nos três modos. Justificativa de cada mudança em [docs/REFINAMENTOS_2.13.md](docs/REFINAMENTOS_2.13.md).
+
+- **Almoço e descanso** (Equipe e preferências → Equipe e unidade). Mostra a equipe inteira numa tela:
+  - uma linha por pessoa, com o turno, o início do almoço (só horários que cabem) e a duração;
+  - **Escalonar automaticamente** espalha os almoços para não faltar gente;
+  - o gráfico do dia mostra o efeito antes de salvar;
+  - salva tudo de uma vez, a partir de uma segunda;
+  - mantém a hora extra combinada; semanas enviadas não mudam;
+  - avisa pela CLT, art. 71, sem bloquear;
+  - quando a equipe do dia é o próprio mínimo, explica que um almoço por vez é o melhor possível.
+- **Uma lista só de pessoas** em Equipe. O botão **Horário** de cada pessoa abre turno, almoço e hora extra combinada. Saíram as listas repetidas “Horário de cada pessoa” e “Equipes e jornadas”. O filtro do cartão de horas agrupa sozinho por turno.
+- **Equipes com orientação:** o seletor explica quando criar outra equipe. Se só muda o horário, use o **Horário** da pessoa. Se o grupo tem dias, folgas ou mínimo próprios, crie outra equipe. O botão agora diz **Criar outra equipe**.
+- **Semana mais curta:**
+  - uma frase diz os dias cobertos, onde falta gente, a hora extra prevista e se a semana foi enviada;
+  - um só cartão de horas no fim, onde tocar numa pessoa abre a edição;
+  - saíram os quatro blocos de resumo, o rodapé do rodízio e a dica genérica (que foi para Sugestões).
+- **Sugestões:**
+  - **O que resolver agora**, sempre gratuito: falta de gente, jornada, descanso, domingos, almoços, envio da escala, feriados e carga semanal. Cada item vem com nomes, datas e números, em ordem de urgência, e o botão abre o lugar certo;
+  - **Análise avançada** (selo Premium, liberada no teste): custo da hora extra em reais, como ter o mínimo todos os dias e as análises do movimento.
+
+## Versão 2.12: nova jornada, horário de cada pessoa e o dia hora a hora
+
+Entregue em 19/12/2026, só localmente (nada foi publicado ou comitado). Funciona nos três modos.
+
+- **Nova jornada (EC 141/2026).** Desde 16/12/2026 a semana tem até 42 h, em 5 dias de trabalho e 2 de descanso. A partir de 16/12/2027, o limite passa a 40 h e 8 h por dia. Seis dias só com acordo ou convenção coletiva, que o gestor informa em **Equipe e preferências → Horários e regras** ou na tela de adaptação.
+  - A semana mostra um cartão quando alguém passa do limite ou trabalha mais de 5 dias.
+  - **Adaptar a escala** propõe, a partir de uma segunda futura, tudo isto, com prévia e confirmação:
+    - o 5×2 com folgas reorganizadas;
+    - saída mais cedo só quando alguém ainda passa do limite (dias de 9 h viram 8h24);
+    - o limite de horas no valor da lei;
+    - uma virada sem 7 dias seguidos. Se for preciso, a folga de alguém muda de dia na primeira semana, e a pessoa continua com 5 dias de trabalho.
+  - Semanas publicadas não mudam.
+- **Horário de cada pessoa** (na 2.13: botão **Horário** na lista de Equipe, ou tocando no nome na semana). Para cada pessoa, a partir de uma segunda escolhida:
+  - **turno**, com opções prontas de abertura e fechamento e, para posto, academia, saúde e indústria, manhã, tarde e noite;
+  - **horário do almoço**;
+  - **hora extra combinada**: quanto tempo, em quais dias, antes da entrada ou depois da saída. Ela entra nas horas, na hora extra e nos custos.
+  - O relatório mostra o almoço de cada um.
+- **O dia hora a hora** (Editar no dia → Ver o dia hora a hora). Faixas de 15 minutos mostram:
+  - quem trabalha, quem está no almoço e a hora extra combinada;
+  - os momentos com menos gente que o mínimo;
+  - os almoços ao mesmo tempo.
+  - **Sugerir almoços escalonados** propõe um horário fixo de almoço por pessoa para a semana toda.
+- **Contas com a lei.**
+  - Os atalhos de horas usam o limite da semana de início.
+  - O divisor do salário-hora segue a jornada: 210 com 42 h e 200 com 40 h.
+  - O conselho de cobertura só sugere 6 dias de trabalho com acordo.
+  - Chamar alguém para um 6º dia pede confirmação.
+
+Avaliação, fontes da lei, sugestões por tipo de negócio e roteiro de piloto em [docs/AVALIACAO_2.12.md](docs/AVALIACAO_2.12.md). Esquema dos dados (2) e IndexedDB (3) inalterados; campos novos são opcionais. Backups com horário de almoço, hora extra combinada ou acordo coletivo são para a 2.12 em diante: uma versão anterior pode recusar o arquivo ou descartar esses campos (não testado).
 
 ## Versão 2.11: telas mais simples
 
@@ -321,7 +414,7 @@ O botão de **sol/lua**, no cabeçalho e no cadastro, alterna entre **claro e es
 
 ## Jornadas 5×2, 4×3, 6×1 e personalizada
 
-No cadastro ou em **Modelos de escala** (**Configurar 5×2**, **Configurar 6×1**, **Configurar 4×3** ou **Configurar dias**), escolha a jornada e os dias de trabalho:
+No cadastro ou em **Equipe e preferências → Horários e regras** (“Quantos dias cada pessoa trabalha por semana?”), escolha a jornada e os dias de trabalho:
 
 | Jornada | Dias de trabalho | Folgas semanais |
 | --- | --- | --- |
@@ -408,7 +501,7 @@ O catálogo de 2026 se baseia no [calendário oficial da Prefeitura de Vitória 
 
 Como o artigo municipal contém uma lista não exaustiva, 15/11 também tem referência em um [calendário oficial de 2026 que identifica a data nacional](https://www.legislacao.pr.gov.br/legislacao/listarAtosAno.do?action=exibirImpressao&codAto=379324). A Paixão de Cristo conserva a classificação usada no portal municipal, com observação para revisão de sua natureza jurídica e tratamento operacional.
 
-Feriado confirmado significa que a data consta da fonte; não que a lotérica deve fechar. A ação operacional inicial é **Pendente de confirmação**, inclusive para pontos facultativos. O gestor escolhe funcionamento normal, horário especial ou fechamento. Anos diferentes de 2026 começam como projeções a validar. Pontes administrativas extraordinárias de 2026 não se repetem automaticamente em outros anos.
+Feriado confirmado significa que a data consta da fonte; não que a lotérica deve fechar. A ação operacional inicial é **Pendente de confirmação**, inclusive para pontos facultativos. O gestor escolhe funcionamento normal, horário especial ou fechamento. Desde a 2.14, a aba **Calendário** mostra o ano inteiro, decide várias datas de uma vez e aceita datas da empresa; ponto facultativo e data da empresa não contam como feriado no custo da hora extra. Anos diferentes de 2026 começam como projeções a validar. Pontes administrativas extraordinárias de 2026 não se repetem automaticamente em outros anos.
 
 Não há consulta automática a órgãos públicos. A página de orientações da CAIXA indicada na especificação não pôde ser validada nesta implementação por redirecionamento do portal; nenhuma regra operacional da rede é inferida dessa página. O gestor deve revisar anualmente as fontes oficiais e as orientações aplicáveis à unidade.
 
@@ -450,9 +543,9 @@ React e TypeScript compõem a interface; Vite gera o build; Dexie cuida do Index
 - Compartilhamento nativo varia por navegador; quando indisponível, o PNG pode ser baixado. PDF usa a impressão do navegador.
 - Feriados futuros e funcionamento da lotérica precisam de revisão humana. O catálogo não é uma certificação jurídica ou uma integração em tempo real.
 - Alertas de jornada e os totais planejados não certificam atendimento à CLT, contrato, CCT ou acordos locais. A regra de domingo livre é um aviso: aparece na semana, nas folgas e na análise; a cobertura com hora extra sugerida não a quebra, mas as prévias de troca, falta e chamada manual ainda não a mostram.
-- O custo de hora extra é uma estimativa gerencial: salário ÷ divisor × (1 + adicional), com encargos e reflexo no descanso semanal opcionais e aproximados. Não inclui adicional noturno, banco de horas controlado ou regras de convenção.
+- O custo de hora extra é uma estimativa gerencial: salário ÷ divisor × (1 + adicional), com encargos e reflexo no descanso semanal opcionais e aproximados. Desde a 2.14, o adicional de domingo vale no domingo de folga trabalhado (ou em todo domingo, se a convenção pagar) e o ponto facultativo usa o adicional de dia normal: confirme essa leitura com o contador. Não inclui adicional noturno, banco de horas controlado nem outras regras de convenção.
 - O movimento informado no questionário é a sua percepção, não uma medição. As sugestões são estimativas para decidir, não garantia de atendimento. A escala semanal não muda de mês para mês: picos de fim de mês ou de uma época do ano são cobertos com reforço (chamada em dia de folga) ou temporário.
-- Na comparação hora extra × contratar, o salário é o salário-base, mais os encargos quando informados.
+- Na comparação hora extra × contratar, o salário é o salário-base, mais os encargos e os benefícios por pessoa quando informados.
 - As opções de cobertura usam a escala regular (sem faltas, férias ou trocas pontuais). O folguista sugerido vai até 2 pessoas e 30 h por semana, e a Clara não o cadastra sozinha; o plano de hora extra cobre 4 semanas por vez. Os tipos de negócio marcam padrões comuns como ponto de partida, não estatística do setor. Para quem não tem carga semanal cadastrada, todo reforço além da escala normal conta como hora extra.
 - O diagnóstico “precisa de +X pessoas” considera dias inteiros e o mínimo de pessoas por dia, não filas por hora nem competências. A reserva é um percentual, não um plano de substituição.
 - A busca limitada de compensação pode não encontrar uma solução existente fora da janela/profundidade. Nesse caso, a pendência permanece explícita.

@@ -70,13 +70,13 @@
   border: 1px solid #62645b;
   border-radius: 6px;
   padding: 5px 9px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1px;
 }
 .report-sheet__eyebrow {
   color: #cccdc6;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 1.5px;
 }
@@ -106,7 +106,7 @@
   overflow-wrap: anywhere;
 }
 .report-sheet__model {
-  font-size: 10px;
+  font-size: 13px;
   color: #bfe0d5;
   margin-top: 12px;
 }
@@ -115,7 +115,7 @@
   color: #164237;
   padding: 9px 20px;
   text-align: center;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 .report-sheet__days {
@@ -156,18 +156,18 @@
 .report-sheet__time > small {
   display: block;
   color: #5a5c54;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 400;
 }
 .report-sheet__people {
   display: grid;
-  grid-template-columns: 83px minmax(0, 1fr);
+  grid-template-columns: 100px minmax(0, 1fr);
   align-items: baseline;
   gap: 6px;
   margin-top: 4px;
 }
 .report-sheet__label {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.5px;
   font-weight: 700;
   color: #44605a;
@@ -176,6 +176,38 @@
   font-size: 14px;
   font-weight: 550;
   overflow-wrap: anywhere;
+}
+/* Days with turns (2.15): each turn with its hours and its people. */
+.report-sheet__people--turn {
+  margin-top: 8px;
+}
+.report-sheet__people--turn .report-sheet__label {
+  color: #1d211f;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.report-sheet__label i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 3px;
+}
+.report-sheet__turn-0 {
+  background: #0b7a59;
+}
+.report-sheet__turn-1 {
+  background: #c07a12;
+}
+.report-sheet__turn-2 {
+  background: #6a5aa8;
+}
+.report-sheet .report-sheet__people--turn .report-sheet__label small {
+  display: block;
+  color: #44605a;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .report-sheet__people--off > p {
   color: #45695e;
@@ -189,8 +221,8 @@
   color: #8b4d2b;
 }
 .report-sheet__holiday {
-  font-size: 11px;
-  color: #9a6512;
+  font-size: 13px;
+  color: #8a5a0d;
   margin-bottom: 8px !important;
   font-weight: 550;
 }
@@ -211,6 +243,8 @@
   color: #a8352a;
 }
 .report-sheet__day--holiday:not(.report-sheet__day--closed) {
+  margin-left: -10px;
+  padding-left: 13px;
   box-shadow: inset 3px 0 0 #b13b2b;
 }
 .report-sheet__different {
@@ -220,7 +254,7 @@
   border-radius: 999px;
   background: #e9f6ef;
   color: #135c37;
-  font-size: 9px;
+  font-size: 11px;
   font-style: normal;
   font-weight: 700;
   letter-spacing: 0.3px;
@@ -228,7 +262,7 @@
 .report-sheet__personal {
   grid-column: 2;
   color: #55574f;
-  font-size: 10px;
+  font-size: 12px;
 }
 .report-sheet__version--updated {
   background: #fff1c2;
@@ -271,7 +305,7 @@
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 8px;
+  font-size: 11px;
   margin-top: 15px;
 }
 .report-sheet__footer strong {
@@ -303,7 +337,7 @@
     font-size: 11px;
   }
   .report-sheet__people {
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: 92px minmax(0, 1fr);
   }
   .report-sheet__people > p {
     font-size: 13px;
@@ -317,7 +351,7 @@
 @media print {
   @page {
     size: A4 portrait;
-    margin: 10mm;
+    margin: 8mm;
   }
   body:has(.report-sheet) {
     margin: 0 !important;
@@ -337,25 +371,83 @@
   body:has(.report-sheet) .report-sheet {
     display: block !important;
     position: static !important;
-    width: 190mm;
+    width: 194mm;
     max-width: none;
     margin: 0;
     border: 0;
     border-radius: 0;
-    font-size: 12px;
+    font-size: 11px;
+    line-height: 1.35;
     box-shadow: none;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
   .report-sheet__header {
-    padding-top: 16px;
-    padding-bottom: 14px;
+    padding: 12px 20px 10px;
   }
   .report-sheet__brand-row {
-    margin-bottom: 12px;
+    margin-bottom: 6px;
+  }
+  .report-sheet__brand {
+    font-size: 22px;
+  }
+  .report-sheet__header h2 {
+    font-size: 24px;
+    line-height: 1.2;
+    margin: 2px 0;
+  }
+  .report-sheet__model {
+    margin-top: 4px;
+    font-size: 11.5px;
+  }
+  .report-sheet__revision {
+    padding: 5px 16px;
+    font-size: 11px;
+  }
+  .report-sheet__days {
+    padding: 4px 18px 0;
   }
   .report-sheet__day {
-    padding-top: 10px;
-    padding-bottom: 10px;
+    padding: 7px 2px 7px;
+  }
+  .report-sheet__day-heading {
+    margin-bottom: 4px;
+  }
+  .report-sheet__day-heading h3 {
+    font-size: 13.5px;
+  }
+  .report-sheet__people {
+    margin-top: 2px;
+    gap: 4px;
+  }
+  .report-sheet__people > p {
+    font-size: 12px;
+  }
+  .report-sheet__people--turn {
+    margin-top: 4px;
+  }
+  .report-sheet__different {
+    margin-top: 2px;
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+  .report-sheet__holiday {
+    margin-bottom: 4px !important;
+    font-size: 11.5px;
+  }
+  .report-sheet__sunday {
+    padding: 8px 20px;
+    font-size: 11px;
+  }
+  .report-sheet__footer {
+    padding: 10px 20px 12px;
+  }
+  .report-sheet__note {
+    margin-bottom: 4px !important;
+    font-size: 11px;
+  }
+  .report-sheet__footer > div {
+    margin-top: 8px;
+    font-size: 10px;
   }
 }

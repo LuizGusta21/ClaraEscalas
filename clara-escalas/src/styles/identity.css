@@ -584,21 +584,12 @@ button.status-tile:hover {
 .saturday .day-title h3 {
   color: var(--ink);
 }
-/* Today: a highlighter stroke under the date. */
+/* Today: named beside the weekday, with the highlighter colour. */
 .day-card.today {
   border-color: var(--rule-strong);
   box-shadow: 0 0 0 1px var(--rule-strong);
 }
-.day-card.today .day-date {
-  background: linear-gradient(transparent 52%, var(--mark) 52%, var(--mark) 88%, transparent 88%);
-}
-:root[data-theme="dark"] .day-card.today .day-date {
-  background: linear-gradient(transparent 52%, #6d5d1e 52%, #6d5d1e 88%, transparent 88%);
-}
 .today-tag {
-  position: absolute;
-  top: -16px;
-  right: 0;
   font-family: "Inter Variable", Inter, system-ui, sans-serif;
   font-style: normal;
   font-size: 14px;
@@ -947,8 +938,7 @@ button.status-tile:hover {
   color: var(--bad);
   font-weight: 600;
 }
-.regime-note,
-.setup-regime-note {
+.regime-note {
   margin: 12px 0 0;
   padding: 10px 12px;
   border-radius: var(--radius-small);
@@ -957,15 +947,8 @@ button.status-tile:hover {
   font-size: 14px;
   line-height: 1.5;
 }
-:root[data-theme="dark"] .regime-note,
-:root[data-theme="dark"] .setup-regime-note {
+:root[data-theme="dark"] .regime-note {
   background: #3b3417;
-}
-.setup-regime-hint {
-  margin: 0 0 10px;
-  color: var(--muted);
-  font-size: 14px;
-  grid-column: 1 / -1;
 }
 
 /* Notices and badges keep their meaning, on paper ----------------------- */

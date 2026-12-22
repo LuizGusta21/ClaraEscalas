@@ -1,6 +1,5 @@
-import { standingShiftOn } from "./standingShifts";
 import { addDays, civilStamp, mondayOf, weeksBetween } from "./dates";
-import { engineIndex, getWeek } from "./engine";
+import { engineIndex, getWeek, ownShiftOn } from "./engine";
 import { liquidMinutes } from "./hours";
 import {
   closedOn,
@@ -8,8 +7,18 @@ import {
   isWeeklyModel,
   restAssignmentFor,
   shiftForWeekday,
+  turnCodeFor,
+  turnShiftOn,
 } from "./rotation";
-import { personDayMinutes, teamOvertime } from "./overtime";
+import { isCoverageIssue, missingPeople } from "./dayTurns";
+import {
+  compensationDays,
+  costSettings,
+  isCalledDay,
+  personDayMinutes,
+  personDayPlanned,
+  teamOvertime,
+} from "./overtime";
 import type {
   AppData,
   Employee,
@@ -19,7 +28,7 @@ import type {
   Week,
 } from "./types";
 
-export type AnalysisRange = "cycle" | "month" | "quarter";
+export type AnalysisRange = "week" | "cycle" | "month" | "quarter";
 export interface AnalysisPeriod {
   start: string;
   end: string;
@@ -34,7 +43,10 @@ export function analysisPeriod(
     const start = mondayOf(date);
     return {
       start,
-      end: addDays(start, (range === "cycle" ? cycleLength * 7 : 84) - 1),
+      end: addDays(
+        start,
+        (range === "week" ? 7 : range === "cycle" ? cycleLength * 7 : 84) - 1,
+      ),
       range,
     };
   }
@@ -55,7 +67,9 @@ export function shiftAnalysisPeriod(
   return addDays(
     period.start,
     direction *
-      (period.range === "cycle"
+      (period.range === "week"
+        ? 7
+        : period.range === "cycle"
         ? (civilStamp(period.end) - civilStamp(period.start)) / 86400000 + 1
         : 84),
   );
@@ -106,6 +120,7 @@ export function analyzeSchedule(data: AppData, period: AnalysisPeriod) {
   const issues: AnalysisIssue[] = [];
   // One index for every week of the period: the analysis only reads the data.
   const lookup = engineIndex(data);
+  const compensation = compensationDays(data.events);
   for (let index = 0; index < count; index++) {
     const week = getWeek(data, addDays(first, index * 7), lookup);
     const version = data.modelVersions.find(
@@ -118,9 +133,9 @@ export function analyzeSchedule(data: AppData, period: AnalysisPeriod) {
       .map((day) => ({
         ...day,
         monday: week.monday,
-        deficit: day.closed ? 0 : Math.max(0, day.minimum - day.working.length),
+        deficit: missingPeople(day),
         authorized: day.issues.some(
-          (issue) => issue.code === "coverage" && issue.authorized,
+          (issue) => isCoverageIssue(issue) && issue.authorized,
         ),
       }));
     for (const employee of week.employees) {
@@ -139,17 +154,20 @@ export function analyzeSchedule(data: AppData, period: AnalysisPeriod) {
         sundaysWorked: 0,
         sundayStreak: 0,
       };
-      const baseRest = restAssignmentFor(
-        version,
-        version.startingPositions[employee.id] ?? employee.position,
-        weeksBetween(version.anchorMonday, week.monday),
-      );
+      const position =
+        version.startingPositions[employee.id] ?? employee.position;
+      const weekIndex = weeksBetween(version.anchorMonday, week.monday);
+      const baseRest = restAssignmentFor(version, position, weekIndex);
+      const baseTurns = turnCodeFor(version, position, weekIndex);
       for (const day of days) {
         const scheduledRest = isRestDay(
           week.assignments[employee.id],
           day.weekday,
         );
-        if (scheduledRest) {
+        const effectiveRest =
+          (scheduledRest && !day.extra?.includes(employee.id)) ||
+          Boolean(day.dayOff?.includes(employee.id));
+        if (effectiveRest) {
           person.restDays[day.weekday as RestDay]++;
           if (day.weekday === 5) person.saturdayRest++;
           else if (day.weekday < 5) person.weekdayRest++;
@@ -159,18 +177,18 @@ export function analyzeSchedule(data: AppData, period: AnalysisPeriod) {
         if (
           !closedOn(version, day.weekday) &&
           !isRestDay(baseRest, day.weekday)
-        )
+        ) {
+          const base =
+            turnShiftOn(version, baseTurns, day.weekday) ??
+            shiftForWeekday(version, day.weekday);
           person.baseMinutes += liquidMinutes(
-            standingShiftOn(
-              data.settings.standingShifts,
-              employee.id,
-              day.date,
-            ) ?? shiftForWeekday(version, day.weekday),
+            ownShiftOn(data, employee.id, day.date, day.weekday, base) ?? base,
           );
+        }
         if (day.working.includes(employee.id)) {
           person.minutes += personDayMinutes(day, employee.id);
           person.workDays++;
-          if (day.extra?.includes(employee.id)) person.extraDays++;
+          if (isCalledDay(day, employee.id, compensation)) person.extraDays++;
         }
         if (!scheduledRest && !closedOn(version, day.weekday)) {
           if (day.closed) person.closedWorkDays++;
@@ -284,22 +302,28 @@ export function analyzeSchedule(data: AppData, period: AnalysisPeriod) {
     });
   const contractExceedances = weeks.flatMap((row) =>
     row.fullWeek
-      ? row.week.employees
-          .filter(
-            (person) =>
-              row.week.minutes[person.id] >
-              (row.week.weeklyLimits?.[person.id] ?? Infinity) * 60,
-          )
-          .map((person) => ({
-            monday: row.week.monday,
-            employee: person,
-            minutes: row.week.minutes[person.id],
-            limitHours: row.week.weeklyLimits![person.id],
-            excessMinutes: Math.round(
-              row.week.minutes[person.id] -
-                row.week.weeklyLimits![person.id] * 60,
-            ),
-          }))
+      ? row.week.employees.flatMap((person) => {
+          const limitHours = row.week.weeklyLimits?.[person.id];
+          if (limitHours === undefined) return [];
+          const agreed = row.week.days.reduce(
+            (sum, day) => sum + personDayPlanned(day, person.id),
+            0,
+          );
+          const regularMinutes = Math.max(
+            0,
+            row.week.minutes[person.id] - agreed,
+          );
+          if (regularMinutes <= limitHours * 60) return [];
+          return [
+            {
+              monday: row.week.monday,
+              employee: person,
+              minutes: regularMinutes,
+              limitHours,
+              excessMinutes: Math.round(regularMinutes - limitHours * 60),
+            },
+          ];
+        })
       : [],
   );
   const overtime = teamOvertime(
@@ -307,6 +331,12 @@ export function analyzeSchedule(data: AppData, period: AnalysisPeriod) {
     weeks.map((row) => row.week),
     { start: period.start, end: period.end },
   );
+  // What the overtime cost includes, so exports say it (CLARA 2.14).
+  const costs = costSettings(data.settings);
+  const costBasis = {
+    chargesPercent: costs.chargesPercent || undefined,
+    overtimeReflex: Boolean(costs.overtimeReflex),
+  };
   const hasAttention =
     issues.length > 0 ||
     deficitDays.length > 0 ||
@@ -315,6 +345,7 @@ export function analyzeSchedule(data: AppData, period: AnalysisPeriod) {
   return {
     period,
     overtime,
+    costBasis,
     weeks,
     days,
     people: employees,
@@ -359,6 +390,20 @@ export function csvCell(value: string | number): string {
   const safe = /^[\s\uFEFF]*[=+@-]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replaceAll('"', '""')}"`;
 }
+/** Header of the overtime cost column: what the estimate includes. */
+export function overtimeCostHeader(basis: {
+  chargesPercent?: number;
+  overtimeReflex: boolean;
+}): string {
+  const parts = [
+    basis.chargesPercent
+      ? `com encargos de ${String(basis.chargesPercent).replace(".", ",")}%`
+      : "sem encargos",
+    ...(basis.overtimeReflex ? ["com reflexo no descanso semanal"] : []),
+  ];
+  return `Custo estimado (R$) — estimativa gerencial, ${parts.join(", ")}`;
+}
+
 export function analysisCsv(analysis: ScheduleAnalysis): string {
   const rows: (string | number)[][] = [
     ["CLARA · Relatório gerencial", analysis.period.start, analysis.period.end],
@@ -390,10 +435,11 @@ export function analysisCsv(analysis: ScheduleAnalysis): string {
       "Folgas sábado do rodízio",
       "Ausências em dias de trabalho",
       "Fechamentos em dias de trabalho",
+      // Day by day, Monday to Sunday (Saturday also has its own column).
+      "Folgas segunda",
       "Folgas terça",
       "Folgas quarta",
       "Folgas quinta",
-      "Folgas segunda",
       "Folgas sexta",
       "Folgas domingo",
       "Domingos trabalhados",
@@ -409,10 +455,10 @@ export function analysisCsv(analysis: ScheduleAnalysis): string {
       person.saturdayRest,
       person.absenceWorkDays,
       person.closedWorkDays,
+      person.restDays[0],
       person.restDays[1],
       person.restDays[2],
       person.restDays[3],
-      person.restDays[0],
       person.restDays[4],
       person.restDays[6],
       person.sundaysWorked,
@@ -462,7 +508,7 @@ export function analysisCsv(analysis: ScheduleAnalysis): string {
       "Horas extras previstas",
       "Em dia normal",
       "Em domingo ou feriado",
-      "Custo estimado (R$) — estimativa gerencial, sem encargos",
+      overtimeCostHeader(analysis.costBasis),
     ],
     ...analysis.overtime.rows
       .filter((row) => row.overtimeMinutes > 0)

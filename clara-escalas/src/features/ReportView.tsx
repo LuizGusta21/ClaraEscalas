@@ -10,7 +10,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { AppData, Week } from "../domain/types";
-import { authorizeWeek, publicationStatus, publishWeek } from "../domain";
+import {
+  authorizeWeek,
+  publicationStatus,
+  publishWeek,
+  updateSettings,
+} from "../domain";
+import { isCoverageIssue } from "../domain/dayTurns";
 import { getPublishedReport, savePublishedReport } from "../data/db";
 import { ReportSheet } from "./report/ReportSheet";
 import RevisionDiff from "./report/RevisionDiff";
@@ -23,7 +29,7 @@ import {
   reportFilename,
   shareReport,
 } from "./report/export";
-import { Badge, Dialog, Notice, PageHeading } from "../components/ui";
+import { Badge, Dialog, Field, Notice, PageHeading } from "../components/ui";
 import { fmt } from "../components/format";
 export default function ReportView({
   data,
@@ -44,6 +50,12 @@ export default function ReportView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
+  // The message and the names live next to the image the team gets (2.14).
+  const [note, setNote] = useState(data.settings.publicNote);
+  const [nameStyle, setNameStyle] = useState(data.settings.nameStyle);
+  const noteChanged =
+    note !== data.settings.publicNote ||
+    nameStyle !== data.settings.nameStyle;
   const publications = data.publications.filter(
     (p) => p.weekMonday === week.monday,
   );
@@ -67,7 +79,7 @@ export default function ReportView({
     !snapshot.issues.some((i) => i.code === "holiday_pending") &&
     snapshot.issues
       .filter((i) => i.severity === "error" && !i.authorized)
-      .every((i) => i.code === "coverage");
+      .every((i) => isCoverageIssue(i));
   const [exception, setException] = useState("");
   const version = historical?.version ?? status.version;
   const timestamp =
@@ -107,11 +119,15 @@ export default function ReportView({
         .filter((p) => p.weekMonday === week.monday)
         .at(-1)!;
       const blob = await createReportBlob(sheet.current!);
-      await savePublishedReport(pub.id, blob);
       await onSave(
         next,
         `Versão ${pub.version} marcada como publicada pelo gestor.`,
       );
+      try {
+        await savePublishedReport(pub.id, blob);
+      } catch {
+        // Publication is already committed; retain image best-effort.
+      }
       setConfirm(false);
     });
   }
@@ -259,6 +275,47 @@ export default function ReportView({
             </div>
           </div>
           {error && <Notice tone="red">{error}</Notice>}
+          {!historical && (
+            <details className="panel report-note">
+              <summary>Mensagem e nomes no relatório</summary>
+              <Field label="Nomes">
+                <select
+                  value={nameStyle}
+                  onChange={(event) =>
+                    setNameStyle(event.target.value as "full" | "first")
+                  }
+                >
+                  <option value="full">Nome completo</option>
+                  <option value="first">Primeiro nome</option>
+                </select>
+              </Field>
+              <Field
+                label="Mensagem para a equipe"
+                hint="Aparece na imagem, no PDF e no texto do WhatsApp. Numa semana já publicada, a mudança vira uma revisão."
+              >
+                <textarea
+                  value={note}
+                  maxLength={300}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              </Field>
+              <button
+                type="button"
+                className="button secondary full"
+                disabled={busy || !noteChanged}
+                onClick={() =>
+                  action(() =>
+                    onSave(
+                      updateSettings(data, { publicNote: note, nameStyle }),
+                      "Mensagem e nomes do relatório salvos.",
+                    ),
+                  )
+                }
+              >
+                Salvar mensagem e nomes
+              </button>
+            </details>
+          )}
           {isDraft && snapshot.issues.length > 0 && (
             <Notice>
               <strong>Confira os pontos de atenção</strong>

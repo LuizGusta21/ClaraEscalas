@@ -1,4 +1,8 @@
-import { isWeeklyModel } from "../../domain/rotation";
+import {
+  isWeeklyModel,
+  modelForWeek,
+  versionCycleLength,
+} from "../../domain/rotation";
 import { useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine,
@@ -17,7 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import { Avatar, Badge, PageHeading } from "../../components/ui";
-import { fmt, hours, shortDays } from "../../components/format";
+import { fmt, hours, regimeLabel, regimeShortLabel, shortDays } from "../../components/format";
 import { addDays } from "../../domain/dates";
 import {
   analysisCsv,
@@ -33,11 +37,13 @@ import { sundayRuleLabel, sundayRuleWeeks } from "../../domain/sundayRules";
 import { mondayOf } from "../../domain/dates";
 import type { AppData } from "../../domain/types";
 import CapacityPanel from "../capacity/CapacityPanel";
+import type { OpenSchedule } from "../schedule/answers";
 import { downloadBlob } from "../report/download";
 import { printManagementReport } from "./print";
 import "./management.css";
 
 const baseRangeLabels: Record<AnalysisRange, string> = {
+  week: "Semana",
   cycle: "Ciclo",
   month: "Mês",
   quarter: "12 semanas",
@@ -55,13 +61,15 @@ export default function ManagementReport({
   monday,
   onSelectWeek,
   onAskSalary,
+  onSchedule,
 }: {
   data: AppData;
   monday: string;
   onSelectWeek?: (date: string) => void;
   onAskSalary?: () => void;
+  onSchedule?: OpenSchedule;
 }) {
-  const [range, setRange] = useState<AnalysisRange>("cycle");
+  const [range, setRange] = useState<AnalysisRange>("week");
   const [anchor, setAnchor] = useState(monday);
   const [error, setError] = useState("");
   const [shut, setShut] = useState<Set<number>>(() => new Set([5]));
@@ -69,10 +77,14 @@ export default function ManagementReport({
   const reportRef = useRef<HTMLDivElement>(null);
   // One computation of the reference week (it was repeated four times per render).
   const anchorWeek = useMemo(() => getWeek(data, anchor), [data, anchor]);
-  const cycleLength = anchorWeek.employees.length;
+  // The arrangement's real cycle (2.14: it was the team size). A fixed rest
+  // repeats every week, so 4 weeks show how the weekends are shared; a very
+  // long rotation shows its first year.
+  const fullCycle = versionCycleLength(modelForWeek(data, anchor));
+  const cycleLength = fullCycle > 1 ? Math.min(fullCycle, 52) : 4;
   const rangeLabels = {
     ...baseRangeLabels,
-    cycle: `${isWeeklyModel(anchorWeek.model) ? "Período" : "Ciclo"} · ${cycleLength} semanas`,
+    cycle: `${fullCycle > 1 && cycleLength === fullCycle ? "Ciclo" : "Período"} · ${cycleLength} semanas`,
   };
   const period = useMemo(
     () => analysisPeriod(anchor, range, cycleLength),
@@ -407,7 +419,8 @@ export default function ManagementReport({
                         {fmt(row.week.monday)} <ArrowRight size={13} />
                       </button>
                       <small>
-                        {row.week.model} · {publicationLabels[row.publication]}
+                        {regimeShortLabel(row.week)} ·{" "}
+                        {publicationLabels[row.publication]}
                         {row.publicationVersion
                           ? ` v${row.publicationVersion}`
                           : ""}
@@ -558,8 +571,8 @@ export default function ManagementReport({
                 </div>
               ) : (
                 <p className="management-small-note">
-                  Para acompanhar o máximo semanal, informe os limites em Equipe
-                  e preferências.
+                  Para acompanhar o máximo semanal, informe os limites em Montar
+                  escala.
                 </p>
               )}
             </div>
@@ -577,7 +590,7 @@ export default function ManagementReport({
                     semana.
                   </p>
                 </div>
-                <a className="button secondary small" href="#equipe">
+                <a className="button secondary small" href="#escala">
                   Ajustar limites e horários
                 </a>
               </div>
@@ -689,7 +702,7 @@ export default function ManagementReport({
             Folgas são posições do rodízio, inclusive quando coincidem com
             fechamento ou ausência. Domingos são contados quando fazem parte das
             folgas do modelo. Domingos trabalhados: só domingos abertos dentro
-            do período; a regra escolhida em Horários e regras é{" "}
+            do período; a regra escolhida em Montar escala é{" "}
             {sundayRule > 0
               ? sundayRuleLabel(sundayRule).toLowerCase()
               : "não acompanhar"}
@@ -894,6 +907,7 @@ export default function ManagementReport({
             data={data}
             monday={mondayOf(period.start)}
             onAskSalary={onAskSalary}
+            onSchedule={onSchedule}
           />
         </section>
         <section
@@ -937,7 +951,7 @@ export default function ManagementReport({
                         <small>Somente dias dentro do período</small>
                       )}
                     </th>
-                    <td>{row.week.model}</td>
+                    <td>{regimeLabel(row.week)}</td>
                     <td>
                       <Badge
                         tone={

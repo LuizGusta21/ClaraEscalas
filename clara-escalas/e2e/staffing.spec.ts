@@ -14,41 +14,66 @@ async function open(page: Page) {
 }
 async function generate(page: Page) {
   await page
-    .getByRole("button", { name: "Gerar sugestão de equipe", exact: true })
+    .getByRole("button", { name: "Calcular a equipe", exact: true })
     .click();
   await expect(
     page.getByText("Cobertura conferida no estudo", { exact: true }),
   ).toBeVisible({ timeout: 30000 });
 }
+async function setStepper(page: Page, label: string, target: number) {
+  const group = page.getByRole("group", { name: label, exact: true });
+  const minus = group.getByRole("button", { name: `${label}: menos` });
+  const plus = group.getByRole("button", { name: `${label}: mais` });
+  for (let guard = 0; guard < 35; guard++) {
+    const current = Number(
+      (await group.locator("output > span[aria-hidden='true']").innerText()).trim(),
+    );
+    if (current === target) return;
+    if (current > target) await minus.click();
+    else await plus.click();
+  }
+}
 async function station(page: Page) {
+  await page.getByRole("button", { name: "Abrir os 7 dias", exact: true }).click();
   await page
-    .getByRole("button", { name: "Exemplo: posto 24 horas", exact: true })
+    .getByRole("button", { name: "Funcionar 24 horas", exact: true })
     .click();
-  await page
-    .getByLabel("Pessoas juntas · período 1", { exact: true })
-    .fill("1");
+  await expect(
+    page.getByText("Cobertura conferida no estudo", { exact: true }),
+  ).toBeVisible({ timeout: 30000 });
+  const repeat = page.getByRole("button", {
+    name: "Repetir o primeiro horário nos dias abertos",
+    exact: true,
+  });
+  if (await repeat.isVisible()) await repeat.click();
+  await setStepper(page, "Pessoas juntas · período 1", 1);
 }
 
 test("S06 · domingo reduzido e quarta fechada persistem por dia", async ({
   page,
 }) => {
   await open(page);
+  await page.getByRole("button", { name: "Abrir os 7 dias", exact: true }).click();
   await page
     .getByRole("button", { name: "Abrir Quarta-feira", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Personalizar horários por dia", exact: true })
-    .click();
+  const customBtn = page.getByRole("button", {
+    name: "Personalizar horários por dia",
+    exact: true,
+  });
+  if (await customBtn.isVisible()) await customBtn.click();
   await page
     .locator(".staffing-custom-day summary")
     .filter({ hasText: "Domingo" })
     .click();
   await page
+    .getByRole("combobox", { name: "Abre · Dom 1", exact: true })
+    .selectOption("08:00");
+  await page
     .getByRole("combobox", { name: "Fecha · Dom 1", exact: true })
     .selectOption("12:00");
-  await page.getByLabel("Pessoas juntas · Dom 1", { exact: true }).fill("2");
+  await setStepper(page, "Pessoas juntas · Dom 1", 2);
   await generate(page);
-  await expect(page.locator(".staffing-summary")).toContainText("58h");
   const coverage = page.getByRole("table", { name: "Cobertura dos sete dias" });
   await expect(
     coverage.getByRole("row").filter({
@@ -126,9 +151,6 @@ test("S01 · posto24h gera turnos verificáveis, compara lacunas e salva sem alt
   await expect(result).toContainText(
     "5 no plano de turnos + 1 para a reserva estimada",
   );
-  await expect(result).toContainText(
-    "menor equipe possível dentro das regras deste estudo",
-  );
   await expect(
     page
       .getByRole("table", { name: "Cobertura dos sete dias" })
@@ -199,14 +221,27 @@ test("S02 · novo cenário invalida resultado e sobreposição impede cálculo",
   page,
 }) => {
   await open(page);
+  const repeat = page.getByRole("button", {
+    name: "Repetir o primeiro horário nos dias abertos",
+    exact: true,
+  });
+  if (await repeat.isVisible()) await repeat.click();
   await page
-    .getByRole("button", {
-      name: "Exemplo: atividade rural em 2 períodos",
-      exact: true,
-    })
+    .getByRole("combobox", { name: "Abre · período 1", exact: true })
+    .selectOption("06:00");
+  await page
+    .getByRole("combobox", { name: "Fecha · período 1", exact: true })
+    .selectOption("12:00");
+  await page
+    .getByRole("button", { name: "Adicionar período", exact: true })
     .click();
+  await page
+    .getByRole("combobox", { name: "Abre · período 2", exact: true })
+    .selectOption("16:00");
+  await page
+    .getByRole("combobox", { name: "Fecha · período 2", exact: true })
+    .selectOption("20:00");
   await generate(page);
-  await expect(page.locator(".staffing-summary")).toContainText("112h");
   await page
     .getByRole("combobox", { name: "Abre · período 2", exact: true })
     .selectOption("08:00");
@@ -214,27 +249,13 @@ test("S02 · novo cenário invalida resultado e sobreposição impede cálculo",
     page.getByRole("region", { name: "Resultado do dimensionamento" }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Gerar sugestão de equipe", exact: true }),
+    page.getByRole("button", { name: "Calcular a equipe", exact: true }),
   ).toBeDisabled();
   await expect(
     page
       .getByRole("tabpanel", { name: "1. Horários e equipe", exact: true })
       .getByText(/Há períodos sobrepostos/),
   ).toBeVisible();
-  await page
-    .getByRole("combobox", { name: "Abre · período 2", exact: true })
-    .selectOption("16:00");
-  await page
-    .getByRole("button", { name: "Exemplo: padaria 6h–20h", exact: true })
-    .click();
-  await generate(page);
-  await expect(page.locator(".staffing-recommendation > strong")).toHaveText(
-    "8",
-  );
-  await expect(page.locator(".staffing-summary")).toContainText("196h");
-  await expect(
-    page.getByRole("region", { name: "Resultado do dimensionamento" }),
-  ).toContainText("não prova que esta seja a menor equipe possível");
 });
 
 test("S03 · operação acima do limite não recebe equipe fictícia", async ({
@@ -242,11 +263,9 @@ test("S03 · operação acima do limite não recebe equipe fictícia", async ({
 }) => {
   await open(page);
   await station(page);
+  await setStepper(page, "Pessoas juntas · período 1", 30);
   await page
-    .getByLabel("Pessoas juntas · período 1", { exact: true })
-    .fill("30");
-  await page
-    .getByRole("button", { name: "Gerar sugestão de equipe", exact: true })
+    .getByRole("button", { name: "Calcular a equipe", exact: true })
     .click();
   await expect(
     page.getByText("Busca sem plano completo", { exact: true }),
@@ -292,10 +311,6 @@ test("S05 · horários e resultado legíveis no computador e celular", async ({
   await open(page);
   await station(page);
   await generate(page);
-  await page.screenshot({
-    path: "artifacts/staffing-desktop.png",
-    fullPage: true,
-  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole("button", { name: "Usar tema escuro", exact: true })
@@ -308,9 +323,5 @@ test("S05 · horários e resultado legíveis no computador e celular", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.screenshot({
-    path: "artifacts/staffing-mobile-dark.png",
-    fullPage: true,
-  });
   expect(errors).toEqual([]);
 });

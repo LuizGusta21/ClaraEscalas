@@ -15,11 +15,15 @@ import type { Holiday } from "./types";
 
 /** -1: calmer than usual · 0: usual · 1: busier than usual. */
 export type ProfileLevel = -1 | 0 | 1;
+/** 1–5 movement intensity scale, kept alongside the 3-level profile. */
+export type WeekdayIntensity = 1 | 2 | 3 | 4 | 5;
 export type DayKind = "calm" | "normal" | "busy" | "peak";
 
 export interface DemandProfile {
   /** Monday … Sunday. */
   weekdays: ProfileLevel[];
+  /** Optional 1–5 intensity scale (Monday … Sunday) to restore levels 1 & 5 losslessly. */
+  weekdayScale?: WeekdayIntensity[];
   /** Days 1–10, 11–20 and 21 to the last day of the month. */
   monthParts: ProfileLevel[];
   /** January … December. */
@@ -117,6 +121,15 @@ export function validateDemandProfile(
     throw new Error(
       "Marque cada dia, época do mês e mês como mais calmo, normal ou mais cheio.",
     );
+  if (
+    profile.weekdayScale !== undefined &&
+    (!Array.isArray(profile.weekdayScale) ||
+      profile.weekdayScale.length !== 7 ||
+      profile.weekdayScale.some(
+        (value) => !Number.isInteger(value) || value < 1 || value > 5,
+      ))
+  )
+    throw new Error("A escala de movimento da semana vai de 1 a 5.");
   if (typeof profile.holidayEves !== "boolean")
     throw new Error("Diga se a véspera de feriado costuma ser mais cheia.");
   if (

@@ -24,17 +24,15 @@ import {
 } from "../../domain/coverageAdvisor";
 import {
   acceptedMinimums,
-  applyCoverCalls,
+  coverCallStart,
   moreDaysRuleChange,
-  planCoverCalls,
-  type CallPlan,
 } from "../../domain/coveragePlan";
 import { changeModel } from "../../domain/mutations";
 import { suggestionStart } from "../../domain/profileInsights";
-import { addDays, mondayOf, todayCivil } from "../../domain/dates";
-import { formatMoney } from "../../domain/overtime";
+import { addDays } from "../../domain/dates";
 import { featureLabel } from "../../domain/plans";
 import { fmt, shortDays } from "../../components/format";
+import CoverCalls from "./CoverCalls";
 import "./coverage.css";
 
 const ICONS: Record<StrategyKind, typeof Users> = {
@@ -152,13 +150,6 @@ export default function CoverageOptions({
       .filter((date) => !taken.has(date))
       .slice(0, 8);
   }, [compact, data, onSave]);
-  const callStart = useMemo(() => {
-    const today = todayCivil();
-    const thisMonday = mondayOf(today);
-    const next = today === thisMonday ? thisMonday : addDays(thisMonday, 7);
-    return monday > next ? monday : next;
-  }, [monday]);
-  const [callPlan, setCallPlan] = useState<CallPlan | null>(null);
   if (advice.status === "enough" && compact) return null;
   const recommended = advice.strategies.find(
     (strategy) => strategy.kind === advice.recommended,
@@ -173,7 +164,6 @@ export default function CoverageOptions({
     try {
       await onSave(next(), message);
       setPending(null);
-      setCallPlan(null);
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -183,7 +173,6 @@ export default function CoverageOptions({
   function open(kind: StrategyKind) {
     setError("");
     setPending(kind);
-    if (kind === "overtime") setCallPlan(planCoverCalls(data, callStart, 4));
   }
 
   const action = (strategy: CoverageStrategy) => {
@@ -235,66 +224,15 @@ export default function CoverageOptions({
 
   const confirm = (strategy: CoverageStrategy) => {
     if (pending !== strategy.kind) return null;
-    if (strategy.kind === "overtime" && callPlan) {
-      const ready = callPlan.weeks.filter((week) => !week.skipped);
-      const left = callPlan.weeks.filter((week) => week.skipped);
-      return (
-        <div className="cov-confirm" role="group" aria-label="Confirmar o plano de hora extra">
-          {callPlan.calls ? (
-            <p>
-              <strong>
-                {callPlan.calls} {callPlan.calls === 1 ? "chamada" : "chamadas"} em dia de
-                folga
-              </strong>{" "}
-              em {ready.length} {ready.length === 1 ? "semana" : "semanas"} a partir de{" "}
-              {fmt(callStart)}: {hoursText(callPlan.overtimeMinutes / 60)} extras
-              {callPlan.cost !== null && callPlan.cost > 0
-                ? `, cerca de ${formatMoney(callPlan.cost)}`
-                : ""}
-              . Cada chamada aparece na semana e pode ser desfeita.
-            </p>
-          ) : (
-            <p>
-              Nas próximas semanas, não há chamada que cubra o dia inteiro sem tirar a
-              folga da semana de alguém.
-            </p>
-          )}
-          {left.length > 0 && (
-            <p className="cov-soft">
-              {left.length === 1 ? "Uma semana fica" : `${left.length} semanas ficam`} de
-              fora (
-              {left
-                .map(
-                  (week) =>
-                    `${fmt(week.monday)}: ${week.skipped === "published" ? "já enviada; abra uma revisão" : "a hora extra não cobre tudo"}`,
-                )
-                .join("; ")}
-              ). Resolva na própria semana.
-            </p>
-          )}
-          <div className="cov-confirm-actions">
-            <button type="button" className="button secondary small" onClick={() => setPending(null)}>
-              Cancelar
-            </button>
-            {callPlan.calls > 0 && (
-              <button
-                type="button"
-                className="button primary small"
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    () => applyCoverCalls(data, callPlan),
-                    `${callPlan.calls} chamadas de hora extra planejadas. Confira na semana.`,
-                  )
-                }
-              >
-                {busy ? "Salvando…" : "Confirmar as chamadas"}
-              </button>
-            )}
-          </div>
-        </div>
-      );
-    }
+    if (strategy.kind === "overtime")
+      return onSave ? (
+        <CoverCalls
+          data={data}
+          start={coverCallStart(monday)}
+          onSave={onSave}
+          onClose={() => setPending(null)}
+        />
+      ) : null;
     const workDays =
       strategy.kind === "more-days" ? strategy.workDays! : advice.workDays;
     const coverage =
@@ -303,9 +241,21 @@ export default function CoverageOptions({
         : undefined;
     return (
       <div className="cov-confirm" role="group" aria-label="Confirmar a mudança">
+        {strategy.kind === "redistribute" && strategy.restChanges?.length ? (
+          <ul className="cov-changes" aria-label="Quem muda de folga">
+            {strategy.restChanges.map((change) => (
+              <li key={change.name}>
+                <strong>{change.name}</strong>: folga de {dayWords(change.from)} passa para{" "}
+                {dayWords(change.to)}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <p>
           {strategy.kind === "redistribute"
-            ? "As folgas são reorganizadas para todos os dias terem o mínimo."
+            ? strategy.restChanges?.length
+              ? "As outras folgas continuam como estão, e todos os dias ficam com o mínimo."
+              : "As folgas são reorganizadas para todos os dias terem o mínimo."
             : strategy.kind === "fewer"
               ? `O mínimo passa a ${strategy
                   .shortDays!.map(

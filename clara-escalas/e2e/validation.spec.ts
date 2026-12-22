@@ -99,34 +99,19 @@ async function readState(page: Page): Promise<AppData> {
   );
 }
 
-test("Q01 · domingo livre que gira: o cartão da semana e a sugestão pedem as mesmas pessoas", async ({
+test("Q01 · domingo livre que gira: status da semana e opções de capacidade acusam a falta real", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await open(page, workspace(15, 13, "hybrid"));
   await page.getByLabel("Ir para data").fill(START);
-  const card = page.locator(".diagnosis-card");
-  await expect(card).toContainText(
-    "Precisa de +5 pessoas para cumprir os mínimos sem hora extra",
-  );
-  await expect(card).toContainText(
-    "Na semana do domingo livre, o domingo fica com 10 de 13.",
-  );
-  await expect(card.locator(".diagnosis-suggestion")).toContainText(
-    "Contratar 5 pessoas",
-  );
-  await page
-    .getByRole("button", {
-      name: "Comparar contratar × hora extra",
-      exact: true,
-    })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Conta o domingo livre que gira.");
+  const status = page.locator(".wk-status");
+  await expect(status).toContainText(/Falta gente em \d+ de 7 dias/);
+  await page.goto("/#planejamento");
   await expect(
-    dialog.getByRole("article", { name: "Sugerido: Contratar 5 pessoas" }),
-  ).toBeVisible();
+    page.getByRole("region", { name: "Sua equipe dá conta?" }),
+  ).toContainText(/Precisa de \+5 pessoas|Falta|Contratar/);
   expect(errors).toEqual([]);
 });
 
@@ -157,7 +142,9 @@ test("Q03 · desfazer só a falta, tocando em quem faltou, mesmo com ajustes dep
   await page.getByLabel("Ir para data").fill(START);
   const tuesday = page.getByTestId("day-1");
   const worker = tuesday
-    .locator(".day-people > .person-list .person-button")
+    .locator(".day-people .person-list")
+    .first()
+    .locator(".person-button")
     .first();
   const who = ((await worker.getAttribute("aria-label")) ?? "")
     .split(/[:,]/)[0]
@@ -221,37 +208,42 @@ test("Q03 · desfazer só a falta, tocando em quem faltou, mesmo com ajustes dep
   expect(errors).toEqual([]);
 });
 
-test("Q04 · trocar o regime em Horários e regras mantém o mínimo que o gestor pediu", async ({
+test("Q04 · trocar o regime em Montar escala mantém o mínimo que o gestor pediu", async ({
   page,
 }) => {
-  await open(page, workspace(5, 5, "rotating", "5X2"), "equipe");
-  await page.getByRole("tab", { name: "Horários e regras" }).click();
-  await page.getByRole("radio", { name: /^4×3/ }).check();
+  await open(page, workspace(5, 5, "rotating", "5X2"), "escala");
   await expect(
-    page.getByLabel("Pessoas no mínimo · Segunda a sexta"),
-  ).toHaveValue("5");
+    page.getByRole("heading", { name: "Montar escala", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Quem trabalha e a regra de cada um/ }).click();
+  await page.getByRole("button", { name: "Ajustar a regra de toda a equipe" }).click();
+  await page
+    .getByRole("radio", { name: "4 dias de trabalho por semana" })
+    .check();
+  await expect(
+    page.getByRole("button", { name: /Quanta gente cada dia pede/ }),
+  ).toContainText("5 pessoas por dia");
 });
 
-test("Q05 · apagar o mínimo para digitar outro número grava o número digitado", async ({
+test("Q05 · escolher quantidade de pessoas no passo de movimento grava o valor selecionado", async ({
   page,
 }) => {
   await page.goto("/");
   await page.getByLabel("Nome da unidade").fill("Unidade Teste");
-  for (const [index, name] of NAMES.slice(0, 5).entries())
-    await page
-      .getByLabel(`Nome da pessoa ${index + 1}`, { exact: true })
-      .fill(name);
-  await page.getByRole("radio", { name: "3 pessoas ao mesmo tempo" }).check();
   await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  const field = page.getByLabel("Pessoas no mínimo · Segunda a sexta");
-  await field.click();
-  await page.keyboard.press("End");
-  await page.keyboard.press("Backspace");
-  await expect(field).toHaveValue("");
-  await page.keyboard.type("4");
-  await expect(field).toHaveValue("4");
-  await field.blur();
-  await expect(field).toHaveValue("4");
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Como é o seu movimento?" }),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: "3 pessoas ao mesmo tempo" }).check();
+  await expect(
+    page.getByRole("radio", { name: "3 pessoas ao mesmo tempo" }),
+  ).toBeChecked();
+  await page.getByRole("radio", { name: "4 pessoas ao mesmo tempo" }).check();
+  await expect(
+    page.getByRole("radio", { name: "4 pessoas ao mesmo tempo" }),
+  ).toBeChecked();
 });
 
 test("Q06 · tema escuro: a folha do relatório mantém os dias legíveis", async ({

@@ -5,6 +5,7 @@ import {
   planCoverage,
   planCycleLength,
   planRestMask,
+  planTurnCode,
   restInfoOf,
 } from "./restPlan";
 import type {
@@ -252,6 +253,39 @@ export function restAssignmentFor(
     positiveModulo(position + weekIndex, count)
   ];
 }
+/**
+ * Turn of each weekday for a rotation position (two bits per weekday, 2.15);
+ * undefined when the version has a single turn a day.
+ */
+export function turnCodeFor(
+  version: VersionRules & Pick<ModelVersion, "turns">,
+  position: number,
+  weekIndex: number,
+): number | undefined {
+  return version.turns && version.restPlan
+    ? planTurnCode(version.restPlan, position, weekIndex)
+    : undefined;
+}
+export const turnOnWeekday = (code: number, weekday: number) =>
+  (code >> (2 * weekday)) & 3;
+/** The turn a person works most in the week, for a day outside their schedule. */
+export function usualTurn(code: number, rest: RestDay): number {
+  const days = [0, 0, 0, 0];
+  for (const day of ALL_WEEKDAYS)
+    if (!isRestDay(rest, day)) days[turnOnWeekday(code, day)]++;
+  return days.indexOf(Math.max(...days));
+}
+/** Hours of a turn on a weekday; undefined when it does not happen. */
+export function turnShiftOn(
+  version: Pick<ModelVersion, "turns">,
+  code: number | undefined,
+  weekday: number,
+): Shift | undefined {
+  return code === undefined
+    ? undefined
+    : (version.turns?.[turnOnWeekday(code, weekday)]?.shifts[weekday] ??
+        undefined);
+}
 export function weekRestInfo(version: VersionRules): WeekRestInfo | undefined {
   const plan = effectivePlan(version);
   return plan ? restInfoOf(plan) : undefined;
@@ -262,6 +296,16 @@ export function versionCycleLength(version: VersionRules): number {
   return plan
     ? planCycleLength(plan)
     : Object.keys(version.startingPositions).length;
+}
+/** The longest cycle a plan can have: 30 positions turning every 4 weeks. */
+export const MAX_CYCLE_WEEKS = 120;
+/**
+ * Weeks to read when the whole cycle matters (advice, capacity, costs). Until
+ * 2.13 it was cut at 12 weeks and read as repeating, which made rotations of
+ * 13 or more positions look short where they are not (or the reverse).
+ */
+export function fullCycleWeeks(version: VersionRules): number {
+  return Math.max(1, Math.min(versionCycleLength(version), MAX_CYCLE_WEEKS));
 }
 /** 1-based position of a week inside the arrangement's cycle. */
 export function cycleWeekFor(
@@ -304,6 +348,21 @@ export function nextRestChange(
   }
   return null;
 }
+/** Turns of each person in the week, before swaps; undefined with one turn. */
+export function baseTurnCodes(
+  data: AppData,
+  monday: string,
+): Record<string, number> | undefined {
+  const model = modelForWeek(data, monday);
+  if (!model.turns) return undefined;
+  const weekIndex = weeksBetween(model.anchorMonday, monday);
+  return Object.fromEntries(
+    Object.entries(model.startingPositions).map(([id, position]) => [
+      id,
+      turnCodeFor(model, position, weekIndex) ?? 0,
+    ]),
+  );
+}
 export function baseAssignments(
   data: AppData,
   monday: string,
@@ -317,4 +376,24 @@ export function baseAssignments(
       restAssignmentFor(model, model.startingPositions[employee.id], weekIndex),
     ]),
   );
+}
+/**
+ * Effective weekly hour limit for a version (and optional person):
+ * person's version override -> person's global limit -> version's contract
+ * limit -> global contract limit. Null explicitly clears an inherited limit.
+ */
+export function weeklyLimitFor(
+  data: Pick<AppData, "employees" | "settings">,
+  version: Pick<ModelVersion, "weeklyLimits" | "contractWeeklyHours">,
+  employeeId?: string,
+): number | undefined {
+  const contract = Object.hasOwn(version, "contractWeeklyHours")
+    ? (version.contractWeeklyHours ?? undefined)
+    : data.settings.contractWeeklyHours;
+  if (!employeeId) return contract;
+  const personal =
+    version.weeklyLimits && Object.hasOwn(version.weeklyLimits, employeeId)
+      ? (version.weeklyLimits[employeeId] ?? undefined)
+      : data.employees.find((entry) => entry.id === employeeId)?.maxWeeklyHours;
+  return personal ?? contract;
 }

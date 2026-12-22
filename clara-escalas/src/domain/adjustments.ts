@@ -1,13 +1,15 @@
 import { addDays, formatDate, isCivilDate, mondayOf } from "./dates";
+import { isCoverageIssue } from "./dayTurns";
 import {
   getLiveWeek,
   latestPublication,
   sameShift,
   shiftOfPerson,
 } from "./engine";
-import { liquidMinutes, shiftLabel } from "./hours";
-import { employeesForWeek } from "./rotation";
+import { shiftLabel, validateShift } from "./hours";
+import { employeesForWeek, modelForWeek } from "./rotation";
 import { weekOvertime } from "./overtime";
+import { weekLaw } from "./laborLaw";
 import {
   cloneData,
   audit,
@@ -17,7 +19,14 @@ import {
   previewSource,
   samePreviewSource,
 } from "./shared";
-import type { AppData, Issue, PreviewSource, Shift, Week } from "./types";
+import type {
+  AdjustmentEvent,
+  AppData,
+  Issue,
+  PreviewSource,
+  Shift,
+  Week,
+} from "./types";
 
 export interface ShiftChangeInput {
   date: string;
@@ -29,6 +38,8 @@ export interface ShiftChangeInput {
 export interface ExtraDutyInput {
   date: string;
   employeeId: string;
+  /** Turn to fill (2.15); absent: the one that misses more people. */
+  turn?: number;
 }
 export interface DayOffInput {
   date: string;
@@ -61,6 +72,8 @@ export interface DayChangePreview {
   shiftInput?: ShiftChangeInput;
   extraInputs?: ExtraDutyInput[];
   dayOffInput?: DayOffInput;
+  /** Simulated events used for accurate overtime preview (2.15). */
+  afterEvents?: AdjustmentEvent[];
 }
 
 function publishedIssue(data: AppData, monday: string): Issue[] {
@@ -97,13 +110,14 @@ const issueKey = (issue: Issue) =>
 
 function impacts(
   data: AppData,
+  simulated: AppData,
   before: Week,
   after: Week,
   weekdays: number[],
   ids: string[],
 ): PersonImpact[] {
-  const overtimeBefore = weekOvertime(before, data.settings);
-  const overtimeAfter = weekOvertime(after, data.settings);
+  const overtimeBefore = weekOvertime(before, data.settings, data.events);
+  const overtimeAfter = weekOvertime(after, data.settings, simulated.events);
   return ids.map((id) => ({
     employeeId: id,
     name: before.employees.find((e) => e.id === id)?.name ?? id,
@@ -131,7 +145,9 @@ function newWarningsOf(
   return [
     ...restWarnings(after, ids),
     ...restWarnings(getLiveWeek(simulated, next), ids).filter(
-      (issue) => issue.date === next && issue.code === "rest_interval",
+      (issue) =>
+        (issue.date === next && issue.code === "rest_interval") ||
+        issue.code === "consecutive_days",
     ),
   ].filter((issue) => !known.has(issueKey(issue)));
 }
@@ -142,7 +158,7 @@ export function previewShiftChange(
   input: ShiftChangeInput,
 ): DayChangePreview {
   if (!isCivilDate(input.date)) throw new Error("Escolha uma data válida.");
-  liquidMinutes(input.shift);
+  validateShift(input.shift);
   const monday = mondayOf(input.date);
   const weekday = Math.round(
     (Date.parse(`${input.date}T12:00:00Z`) -
@@ -213,12 +229,13 @@ export function previewShiftChange(
     monday,
     before,
     after,
-    people: impacts(data, before, after, [weekday], ids),
+    people: impacts(data, simulated, before, after, [weekday], ids),
     newWarnings,
     issues: [...issues, ...newWarnings],
     blocked: issues.some((issue) => issue.severity === "error"),
     source: previewSource(data, input),
     shiftInput: input,
+    afterEvents: simulated.events,
   };
 }
 
@@ -260,6 +277,67 @@ export function applyShiftChange(
 }
 
 /** Preview calling people on rest days. All inputs must belong to the same week. */
+/**
+ * EC 141/2026 (CLARA 2.12): a call that gives someone more work days than the
+ * law allows without a collective agreement needs the manager to confirm.
+ * Only in the preview; the engine and published weeks are unchanged.
+ */
+function lawWorkDayWarnings(
+  data: AppData,
+  monday: string,
+  inputs: ExtraDutyInput[],
+  before: Week,
+  after: Week,
+): Issue[] {
+  const law = weekLaw(monday, data.settings);
+  if (!law.ec141 || law.agreement) return [];
+  const days = (week: Week, id: string) =>
+    week.days.filter((day) => day.working.includes(id)).length;
+  return [...new Set(inputs.map((input) => input.employeeId))].flatMap((id) => {
+    const count = days(after, id);
+    if (count <= law.maxWorkDays || count <= days(before, id)) return [];
+    const name = after.employees.find((employee) => employee.id === id)?.name ?? "A pessoa";
+    return [
+      {
+        code: "law_work_days",
+        severity: "warning" as const,
+        date: inputs.find((input) => input.employeeId === id)!.date,
+        employeeId: id,
+        message: `${name} trabalharia ${count} dias nesta semana. Pela EC 141/2026, sem acordo ou convenção coletiva, são até ${law.maxWorkDays} dias: compense com folga no mesmo mês ou pague a folga trabalhada em dobro (TST, Súmula 146).`,
+      },
+    ];
+  });
+}
+
+/**
+ * With more than one turn a day (2.15), each call goes to the turn that is
+ * missing more people; with nobody missing, the person keeps their usual turn.
+ */
+function withTurns(
+  data: AppData,
+  before: Week,
+  inputs: ExtraDutyInput[],
+): ExtraDutyInput[] {
+  const { turns } = modelForWeek(data, before.monday);
+  if (!turns) return inputs;
+  const gaps = new Map<string, number[]>();
+  return inputs.map((input) => {
+    const day = before.days.find((entry) => entry.date === input.date);
+    if (input.turn !== undefined || !day?.turns) return input;
+    const missing =
+      gaps.get(input.date) ??
+      turns.map((turn) => {
+        const entry = day.turns!.find((item) => item.label === turn.label);
+        return entry ? entry.minimum - entry.people.length : 0;
+      });
+    gaps.set(input.date, missing);
+    const turn = missing.indexOf(Math.max(...missing));
+    if (missing[turn] <= 0) return input;
+    missing[turn]--;
+    return { ...input, turn };
+  });
+}
+
 export function previewExtraDuties(
   data: AppData,
   inputs: ExtraDutyInput[],
@@ -316,11 +394,12 @@ export function previewExtraDuties(
     ...data,
     events: [
       ...data.events,
-      ...inputs.map((input, index) => ({
+      ...withTurns(data, before, inputs).map((input, index) => ({
         id: `preview-extra-${index}`,
         kind: "extra" as const,
         date: input.date,
         employeeId: input.employeeId,
+        ...(input.turn !== undefined ? { turn: input.turn } : {}),
         createdAt: "",
         reason: "",
       })),
@@ -328,29 +407,26 @@ export function previewExtraDuties(
   };
   const after = getLiveWeek(simulated, monday);
   const ids = [...new Set(inputs.map((input) => input.employeeId))];
-  const newWarnings = newWarningsOf(
-    data,
-    simulated,
-    monday,
-    ids,
-    before,
-    after,
-  );
+  const newWarnings = [
+    ...newWarningsOf(data, simulated, monday, ids, before, after),
+    ...lawWorkDayWarnings(data, monday, inputs, before, after),
+  ];
   return {
     kind: "extra",
     monday,
     before,
     after,
-    people: impacts(data, before, after, [...weekdays].sort(), ids),
+    people: impacts(data, simulated, before, after, [...weekdays].sort(), ids),
     newWarnings,
     issues: [
       ...issues,
       ...newWarnings,
-      ...after.issues.filter((i) => i.code === "coverage"),
+      ...after.issues.filter((i) => isCoverageIssue(i)),
     ],
     blocked: issues.some((issue) => issue.severity === "error"),
     source: previewSource(data, inputs),
     extraInputs: inputs,
+    afterEvents: simulated.events,
   };
 }
 
@@ -374,12 +450,13 @@ export function applyExtraDuties(
       "Confirme que você viu os alertas de descanso e horas antes de chamar.",
     );
   const next = cloneData(data);
-  for (const input of inputs)
+  for (const input of withTurns(data, fresh.before, inputs))
     next.events.push({
       id: newId(),
       kind: "extra",
       date: input.date,
       employeeId: input.employeeId,
+      ...(input.turn !== undefined ? { turn: input.turn } : {}),
       createdAt: now(),
       reason: "Chamada para cobrir a escala (hora extra planejada)",
     });
@@ -427,7 +504,14 @@ export function previewDayOff(
       "called_in",
       "Esta pessoa veio por chamada ou compensação. Cancele esse ajuste.",
     );
-  if (
+  // An absent person never covers: the engine would not put them to work and
+  // the day would stay short without anyone noticing (CLARA 2.14).
+  if (coverId !== undefined && day.unavailable.includes(coverId))
+    refuse(
+      "invalid_cover",
+      "Quem cobre está ausente neste dia. Escolha outra pessoa de folga.",
+    );
+  else if (
     coverId !== undefined &&
     (coverId === employeeId ||
       !day.off.includes(coverId) ||
@@ -441,7 +525,12 @@ export function previewDayOff(
   if (compensateDate !== undefined) {
     const index = before.days.findIndex((d) => d.date === compensateDate);
     const other = before.days[index];
-    if (
+    if (other && index !== weekday && other.unavailable.includes(employeeId))
+      refuse(
+        "invalid_compensation",
+        "A pessoa está ausente no dia escolhido para compensar. Escolha outro dia de folga dela.",
+      );
+    else if (
       index === weekday ||
       !other ||
       other.closed ||
@@ -472,37 +561,43 @@ export function previewDayOff(
   };
   const after = getLiveWeek(simulated, monday);
   const ids = coverId ? [employeeId, coverId] : [employeeId];
-  const newWarnings = newWarningsOf(
-    data,
-    simulated,
-    monday,
-    ids,
-    before,
-    after,
-  );
+  const newWarnings = [
+    ...newWarningsOf(data, simulated, monday, ids, before, after),
+    ...(coverId
+      ? lawWorkDayWarnings(
+          data,
+          monday,
+          [{ date, employeeId: coverId }],
+          before,
+          after,
+        )
+      : []),
+  ];
   return {
     kind: "dayoff",
     monday,
     before,
     after,
     // The day worked instead of the day off is a compensation, not overtime.
-    people: impacts(data, before, after, weekdays.sort(), ids).map((person) =>
-      compensateDate && person.employeeId === employeeId
-        ? {
-            ...person,
-            after: person.after.replace("chamada extra", "compensação"),
-          }
-        : person,
+    people: impacts(data, simulated, before, after, weekdays.sort(), ids).map(
+      (person) =>
+        compensateDate && person.employeeId === employeeId
+          ? {
+              ...person,
+              after: person.after.replace("chamada extra", "compensação"),
+            }
+          : person,
     ),
     newWarnings,
     issues: [
       ...issues,
       ...newWarnings,
-      ...after.issues.filter((i) => i.code === "coverage"),
+      ...after.issues.filter((i) => isCoverageIssue(i)),
     ],
     blocked: issues.some((issue) => issue.severity === "error"),
     source: previewSource(data, input),
     dayOffInput: input,
+    afterEvents: simulated.events,
   };
 }
 

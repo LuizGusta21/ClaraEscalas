@@ -27,6 +27,62 @@ export function liquidMinutes(shift: Shift): number {
   }
   return duration - shift.breakMinutes;
 }
+/** HH:mm of a minute count, wrapping around midnight. */
+export function clockOf(minutes: number): string {
+  const value = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+}
+/** Minutes from the start of the shift to the start of its break, if positioned. */
+export function breakOffset(shift: Shift): number | undefined {
+  if (shift.breakStart === undefined) return undefined;
+  return (timeMinutes(shift.breakStart) - timeMinutes(shift.start) + 1440) % 1440;
+}
+/** End of the positioned break, HH:mm. */
+export function breakEnd(shift: Shift): string | undefined {
+  const offset = breakOffset(shift);
+  return offset === undefined
+    ? undefined
+    : clockOf(timeMinutes(shift.start) + offset + shift.breakMinutes);
+}
+/** "almoço 12:00–13:00" for a positioned break of 30 min or more, else "intervalo". */
+export function breakLabel(shift: Shift): string | undefined {
+  const end = breakEnd(shift);
+  if (end === undefined || shift.breakMinutes <= 0) return undefined;
+  return `${shift.breakMinutes >= 30 ? "almoço" : "intervalo"} ${shift.breakStart}–${end}`;
+}
+/**
+ * Full check of a shift, including the 2.12 fields: the break starts inside
+ * the shift and ends before it does; planned overtime is 1 to 120 minutes and
+ * shorter than the net hours.
+ */
+export function validateShift(shift: Shift): number {
+  const net = liquidMinutes(shift);
+  if (shift.breakStart !== undefined) {
+    timeMinutes(shift.breakStart);
+    const offset = breakOffset(shift)!;
+    if (
+      shift.breakMinutes <= 0 ||
+      offset <= 0 ||
+      offset + shift.breakMinutes >= shiftDuration(shift)
+    )
+      throw new Error(
+        "O almoço precisa começar depois da entrada e terminar antes da saída.",
+      );
+  }
+  if (
+    shift.overtimeMinutes !== undefined &&
+    (!Number.isInteger(shift.overtimeMinutes) ||
+      shift.overtimeMinutes < 1 ||
+      shift.overtimeMinutes > 120 ||
+      shift.overtimeMinutes >= net)
+  )
+    throw new Error(
+      "A hora extra combinada vai de 1 minuto a 2 horas por dia (CLT, art. 59).",
+    );
+  if (shift.overtimeAt !== undefined && shift.overtimeMinutes === undefined)
+    throw new Error("Informe quanto tempo de hora extra combinada.");
+  return net;
+}
 export function endsNextDay(shift: Shift): boolean {
   return timeMinutes(shift.end) < timeMinutes(shift.start);
 }

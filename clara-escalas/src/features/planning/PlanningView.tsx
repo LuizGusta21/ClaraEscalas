@@ -29,7 +29,13 @@ import {
 import { addDays, DAY_NAMES, mondayOf, todayCivil } from "../../domain/dates";
 import { engineIndex, getWeek } from "../../domain/engine";
 import { earliestRuleChangeDate } from "../../domain/mutations";
-import { isClosedWeekday, modelForWeek } from "../../domain/rotation";
+import { closedOn, modelForWeek, openDaysOf } from "../../domain/rotation";
+import {
+  needFromMovement,
+  sectorOf,
+  usualNetHours,
+} from "../../domain/staffingStudy";
+import type { OpenSchedule } from "../schedule/answers";
 import { appDataSchema } from "../../data/schema";
 import { Badge, Dialog, Field, Notice, PageHeading } from "../../components/ui";
 import { fmt } from "../../components/format";
@@ -47,6 +53,8 @@ interface Props {
   onDirtyChange: (dirty: boolean) => void;
   /** Opens the optional salary settings (management only). */
   onAskSalary?: () => void;
+  /** Opens Montar escala, at a part of it or trying a suggestion. */
+  onSchedule: OpenSchedule;
 }
 const labels: Record<PlanningSettings["sector"], string> = {
   other: "Serviços e outros negócios",
@@ -130,20 +138,25 @@ function PlanningEditor({
   onNavigate,
   onDirtyChange,
   onAskSalary,
+  onSchedule,
 }: Props) {
-  const [draft, setDraft] = useState<PlanningSettings>(() =>
-    structuredClone(
-      data.settings.planning ?? {
-        ...defaultPlanningSettings(),
-        operatingDays: Array.from({ length: 7 }, (_, day) => day).filter(
-          (day) => {
-            const version = modelForWeek(data, monday);
-            return !isClosedWeekday(version.mode, day, version.weeklyPattern);
-          },
-        ),
-      },
-    ),
-  );
+  const version = useMemo(() => modelForWeek(data, monday), [data, monday]);
+  const composed = Boolean(version.brief);
+  const scheduleOpenDays = useMemo(() => openDaysOf(version), [version]);
+  const knownSector = sectorOf(data.settings.businessSegment);
+  const [draft, setDraft] = useState<PlanningSettings>(() => {
+    if (data.settings.planning)
+      return structuredClone(data.settings.planning);
+    const base = defaultPlanningSettings();
+    return {
+      ...base,
+      ...(knownSector ? { sector: knownSector } : {}),
+      operatingDays: Array.from({ length: 7 }, (_, day) => day).filter(
+        (day) => !closedOn(version, day),
+      ),
+      ...(composed ? { productiveHoursPerDay: usualNetHours(version) } : {}),
+    };
+  });
   const [tab, setTab] = useState<"demand" | "people" | "continuous">(
     "continuous",
   );
@@ -186,20 +199,32 @@ function PlanningEditor({
     return () => onDirtyChange(false);
   }, [dirty, pendingInput, onDirtyChange]);
   const week = useMemo(() => getWeek(data, monday), [data, monday]);
+  const effectiveDraft = useMemo(
+    () =>
+      composed
+        ? {
+            ...draft,
+            operatingDays: draft.staffing
+              ? staffingOperatingDays(draft.staffing)
+              : scheduleOpenDays,
+          }
+        : draft,
+    [composed, draft, scheduleOpenDays],
+  );
   const estimate = useMemo(() => {
     try {
-      return { result: estimateDemand(draft), error: "" };
+      return { result: estimateDemand(effectiveDraft), error: "" };
     } catch (cause) {
       return { result: null, error: (cause as Error).message };
     }
-  }, [draft]);
+  }, [effectiveDraft]);
   const historical = useMemo(() => {
     try {
-      return backtestDemand(draft);
+      return backtestDemand(effectiveDraft);
     } catch {
       return null;
     }
-  }, [draft]);
+  }, [effectiveDraft]);
   const absences = useMemo(() => engineIndex(data), [data]);
   const preferenceEvaluation = evaluatePreferences(
     week,
@@ -349,8 +374,9 @@ function PlanningEditor({
       <CapacityPanel
         data={data}
         monday={monday}
+        onSave={onSave}
         onAskSalary={onAskSalary}
-        onAdjustRules={() => onNavigate("equipe")}
+        onSchedule={onSchedule}
       />
       <div
         className="planning-tabs"
@@ -423,61 +449,87 @@ function PlanningEditor({
                 <p>Seu histórico vale mais que um palpite sobre o setor.</p>
               </div>
             </div>
-            <Field label="Qual é o seu tipo de negócio?">
-              <select
-                value={draft.sector}
-                onChange={(event) =>
-                  change(
-                    "sector",
-                    event.target.value as PlanningSettings["sector"],
-                  )
-                }
-              >
-                {Object.entries(labels).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {(!knownSector || !composed) && (
+              <Field label="Qual é o seu tipo de negócio?">
+                <select
+                  value={draft.sector}
+                  onChange={(event) =>
+                    change(
+                      "sector",
+                      event.target.value as PlanningSettings["sector"],
+                    )
+                  }
+                >
+                  {Object.entries(labels).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <p className="planning-tip">
               <Lightbulb size={18} />
               {sectorTips[draft.sector]}
             </p>
-            <Field label="Em quais dias o negócio funciona?">
-              <DayPicker
-                label="Funcionamento"
-                value={
-                  draft.staffing
-                    ? staffingOperatingDays(draft.staffing)
-                    : draft.operatingDays
-                }
-                disabled={Boolean(draft.staffing)}
-                onChange={(days) => change("operatingDays", days)}
-              />
-            </Field>
-            {draft.staffing && (
+            {composed ? (
               <p className="muted">
-                Dias definidos pelos horários, incluindo a continuação da
-                madrugada.{" "}
+                Dias de funcionamento vêm da sua escala:{" "}
+                <strong>
+                  {effectiveDraft.operatingDays
+                    .map((day) => shortDays[day])
+                    .join(", ")}
+                </strong>
+                . Para mudar os dias da escala, abra{" "}
                 <button
+                  type="button"
                   className="text-button"
-                  onClick={() => setTab("continuous")}
+                  onClick={() => onSchedule("hours")}
                 >
-                  Alterar em Horários e equipe
+                  Montar escala
                 </button>
+                .
               </p>
+            ) : (
+              <>
+                <Field label="Em quais dias o negócio funciona?">
+                  <DayPicker
+                    label="Funcionamento"
+                    value={
+                      draft.staffing
+                        ? staffingOperatingDays(draft.staffing)
+                        : draft.operatingDays
+                    }
+                    disabled={Boolean(draft.staffing)}
+                    onChange={(days) => change("operatingDays", days)}
+                  />
+                </Field>
+                {draft.staffing && (
+                  <p className="muted">
+                    Dias definidos pelos horários, incluindo a continuação da
+                    madrugada.{" "}
+                    <button
+                      className="text-button"
+                      onClick={() => setTab("continuous")}
+                    >
+                      Alterar em Horários e equipe
+                    </button>
+                  </p>
+                )}
+                <p className="muted">
+                  Essa escolha é para o estudo. Para mudar os dias da escala,
+                  abra{" "}
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => onSchedule("hours")}
+                  >
+                    Montar escala
+                  </button>
+                  .
+                </p>
+              </>
             )}
-            <p className="muted">
-              Essa escolha é para o estudo. Para mudar os dias da escala, abra{" "}
-              <button
-                className="text-button"
-                onClick={() => onNavigate("modelos")}
-              >
-                Modelos de escala
-              </button>
-              .
-            </p>
             <div className="planning-fields">
               <Field label="Minutos por atendimento ou tarefa">
                 <input
@@ -737,6 +789,21 @@ function PlanningEditor({
               }
               onClick={() => {
                 setError("");
+                if (composed && estimate.result) {
+                  try {
+                    const need = needFromMovement(
+                      estimate.result.days,
+                      version,
+                    );
+                    onSchedule("need", {
+                      need,
+                      why: "Estes mínimos vieram dos registros de movimento em Planejar equipe.",
+                    });
+                  } catch (cause) {
+                    setError((cause as Error).message);
+                  }
+                  return;
+                }
                 setCoverageOpen(true);
               }}
             >
@@ -966,6 +1033,7 @@ function PlanningEditor({
             value={draft.staffing}
             onChange={(value) => change("staffing", value)}
             onNavigate={onNavigate}
+            onSchedule={onSchedule}
           />
         </section>
       )}
@@ -1008,7 +1076,7 @@ function PlanningEditor({
                       : "Comece anotando a quantidade de atendimentos por data. Sem isso, não vou escolher um dia movimentado por você.",
                     "Na aba Movimento, informe o tempo por tarefa e horas disponíveis. A tabela transforma o volume observado em pessoas por dia. Em Horários e equipe, informe a abertura e quantas pessoas precisam estar juntas: a sugestão vem com turnos, pausas e folgas conferidos no estudo. Confira também as funções e os limites de cada colaborador.",
                     "Em Pessoas, marque quinta em Prefere folgar. Se for um limite combinado que impede trabalhar, use Não pode trabalhar. Salve e confira as trocas possíveis; se faltar cobertura, ajuste a operação ou a equipe sem apagar o limite da pessoa.",
-                    "O negócio abrir sete dias não significa cada pessoa trabalhar sete dias. Distribua folgas entre a equipe, confira cobertura e descanso. Em Horários e equipe, use seus horários ou o exemplo de posto 24 horas e gere uma proposta com turnos e pausas. O estudo também mostra onde a sua escala atual deixa horários descobertos.",
+                    "O negócio abrir sete dias não significa cada pessoa trabalhar sete dias. Distribua folgas entre a equipe, confira cobertura e descanso. Em Horários e equipe, teste abrir novos dias ou funcionar 24 horas para ver quantas pessoas seriam precisas, com turnos e pausas. O estudo também mostra onde a sua escala atual deixa horários descobertos.",
                   ][index],
                 )
               }

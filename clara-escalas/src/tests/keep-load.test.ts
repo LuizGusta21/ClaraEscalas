@@ -12,7 +12,8 @@ import {
 import { createWorkspace } from "../domain/setup";
 import { addDays } from "../domain/dates";
 import { getWeek } from "../domain/engine";
-import { changeModel, changeTeam } from "../domain/mutations";
+import { changeModel } from "../domain/mutations";
+import { changeTeam } from "../domain/ruleChanges";
 import { publishWeek } from "../domain/publication";
 import { getLiveWeek } from "../domain/engine";
 import { diagnoseCapacity } from "../domain/capacity";

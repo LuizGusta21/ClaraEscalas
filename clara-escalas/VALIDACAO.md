@@ -1,5 +1,293 @@
 # Validação do CLARA — planejamento, experiência e regressão
 
+## Auditoria profunda Rodada 2 (30 achados) e suíte E2E completa 2.15 — 22/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| Análise estática e compilação | `npm run lint` (`eslint .`) e `npm run build` (`tsc -b && vite build`) aprovados sem erros nem avisos. PWA com 94 entradas (`1.793,01 KiB` de cache); JS de abertura (`index` + `react-vendor` + `data-vendor`): **203,9 KB gzip** |
+| Regras, integração e fuzzer | **770 testes aprovados** em **42 arquivos** (25,9 s), incluindo o novo `src/tests/audit-r2-fixes.test.ts` (15 testes cobrindo os 30 achados P0–P2 + fuzzer aleatório de **200 workspaces extremos** verificando interjornada ≥ 11 h, limite semanal, validação de esquema, publicação, revisão e backup) |
+| Referência de ouro do motor | `engine-equivalence.test.ts` **10/10** aprovados sem alterações na referência |
+| Navegador (build de produção, porta 4183) | **123/123 cenários aprovados** em 2,0 min, sem falhas, sem testes ignorados nem repetições — incluindo os 5 offline de PWA, a correção do PDF A4 em página única (`E06`) e todos os 14 specs E2E legados modernizados para o fluxo 2.15 |
+
+### Principais validações novas desta rodada
+
+- **Interjornada ≥ 11 h garantida no compositor (`composer.ts`):** cenários com `repeat > 1`, sábado curto (`commonDay`) e virada `Dom→Seg` deixam de gerar colisões de turno; validado em testes dedicados e nos 200 workspaces aleatórios.
+- **Limites versionados (`ModelVersion.contractWeeklyHours` + `weeklyLimitFor`):** adaptação à EC 141 (42 h / 40 h) e alterações futuras em `Montar escala` ou `updateSettings` preservam semanas anteriores sem gerar hora extra retroativa falsa; mudança de 42 h → 40 h em Dez/2027 deixou de ser tratada como no-op.
+- **Cobertura por turno (`turn_coverage`):** promovido a erro bloqueante de publicação até autorização explícita; assinatura de autorização passou a incluir eventos `shift` e `day.turns` quando aplicável.
+- **Pausas CLT art. 71 no dimensionamento (`staffing.ts`):** padrão contínuo 24 h passou a priorizar pausas dentro de `[1 h, 6 h]` antes e depois do descanso (5 pessoas ótimas, 100% conformes).
+- **PDF A4 em 1 página (`report.css`):** `E06` revalidado no Chrome headless sem relaxar a asserção original (relatório semanal de 6 e 7 dias em 1 página A4).
+- **Higiene de IndexedDB (`db.ts`):** poda automática mantendo os 10 últimos `recoveryBackups` e removendo PNGs órfãos sem perder relatórios referenciados por backups retidos.
+
+### O que ficou sem comprovação nesta entrega
+
+- `npm audit`, teste em aparelho físico, leitor de tela e Safari.
+
+## Auditoria profunda e correção integral (35 achados) 2.15 — 22/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| Análise estática e compilação | `npm run lint` (`eslint .`) e `npm run build` (`tsc -b && vite build`) aprovados sem erros nem avisos |
+| Regras, integração e fuzzer | **755 testes aprovados** em **41 arquivos** (24,5 s), incluindo o novo `src/tests/audit-215-fixes.test.ts` (22 testes cobrindo P0–P3 + fuzzer determinístico de 60 cenários variados) |
+| Referência de ouro do motor | `engine-equivalence.test.ts` **10/10**. 8/9 bases idênticas à 2.14; apenas a base `heavy` passou a emitir o alerta `consecutive_days` na semana seguinte em sequências de 8+ dias consecutivos (correção P1-2), com `src/tests/fixtures/engine-2.11-golden.json` regravado intencionalmente |
+| Navegador (build de produção, porta 4182) | **14/14 cenários aprovados** sem repetições: `e2e/v215.spec.ts`, `e2e/law.spec.ts` (L01–L03), `e2e/simplify.spec.ts` (R01–R04, claro/escuro AA, 1440/390 px) e `e2e/organization.spec.ts` (O01–O04, 360 px) |
+
+### O que ficou sem comprovação nesta entrega
+
+- Demais specs E2E legados fora do bloco acima (`onboarding`, `guided-signup`, `coverage`, `evolution`, `experience`, `keep-load`, `patterns`, `sundays`, `team-theme`, `validation`), `npm audit`, teste em aparelho físico e Safari.
+
+## Escala a partir da necessidade do dia e fluxo unificado 2.15 — 21/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| Análise estática e compilação | `npx eslint src`, `npx tsc --noEmit -p tsconfig.app.json` e `npm run build` aprovados sem erros nem avisos |
+| Regras e integração | **723 testes aprovados** (39 arquivos anteriores com 706 testes + novo `src/tests/v215.test.ts` com 17 testes) |
+| Navegador (Chrome, dev) | Specs principais reexecutados e validados: `law`, `organization`, `planning`, `simplify`, `staffing`, `suggestions`, `teams` e novo `v215.spec.ts` (pendências fora desse conjunto registradas abaixo) |
+| Limpeza de código morto | Removidos 8 componentes legados sem uso (`RulesEditor`, `RotationOptions`, `KeepLoadPreview`, `KeepLoadNotice`, `DayScheduleEditor`, `PatternFields`, `RestPlanEditor`, `WeeklyHoursFields`) e seletores CSS obsoletos |
+| Build | PWA gerada com 94 entradas (1.733,76 KiB de cache). JS de abertura (`index` + `react-vendor` + `data-vendor`): **201,6 KB gzip** (2.14: 197,8 KB) |
+
+### O que ficou sem comprovação nesta entrega
+
+- A suíte E2E legada completa (incluindo `onboarding`, `guided-signup`, `coverage`, `evolution`, `experience`, `keep-load`, `patterns`, `sundays`, `team-theme` e `validation`) ainda precisa ser atualizada para o novo cadastro de 6 etapas e reexecutada em `dev` e `preview`.
+- Capturas visuais novas de `PlanCapacity`, `.sb-cost` e do relatório de posto em 390 px não foram inspecionadas manualmente após os ajustes finais de CSS.
+- Desempenho em celular físico não foi medido.
+
+## Auditoria das contas e organização por tarefa 2.14 — 20/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| Partida | Os 588 testes da 2.13. Os 10 achados da auditoria foram confirmados por teste antes da correção |
+| Análise estática e compilação | `npm run lint`, `tsc -b` e `npm run build` aprovados (artifacts/v214-final-lint.log, v214-final-tsc.log, v214-final-build.log) |
+| Regras e integração | **625 testes aprovados**, 36 arquivos, em 61,5 s (artifacts/v214-final-unit.log) |
+| Navegador, desenvolvimento | **117 aprovados e 5 ignorados por desenho, sem falhas nem repetições**, em 8,8 min: os testes offline exigem o service worker do build de produção (artifacts/v214-final-e2e-dev.log) |
+| Navegador, build de produção | **122 cenários aprovados, sem falhas nem repetições**, em 7,4 min (artifacts/v214-final-e2e-preview.log) |
+| Referência de ouro do motor | Prova em duas etapas, descrita abaixo. Depois de regravada, engine-equivalence.test.ts passa (10 de 10) |
+| Build | PWA com 80 recursos e 1.576,57 KiB de cache (2.13: 84 e 1.557,83 KiB). JavaScript da abertura (index, react-vendor e data-vendor, gzip): 197,8 KB (2.13: 194,9 KB). A tela Modelos de escala deixou de ser um pacote; SettingsView passou a 53,2 KB (17,6 KB gzip) |
+| Desempenho | Leitura do ciclo inteiro de 120 semanas: cerca de 80 ms no computador de desenvolvimento (sonda fora do projeto). Não foi medido em celular |
+| Capturas | Menu, caminho de volta, regras com os dois rodízios, mensagem do relatório e aviso de salvo, nos temas claro e escuro, em 1440 e 360 px (artifacts/v214/telas e artifacts/v214-*.png), conferidas a olho |
+
+### Prova da referência de ouro
+
+A regra da hora extra mudou, e a impressão de referência (src/tests/fixtures/engine-2.11-golden.json) guarda as horas extras. Antes de regravá-la, a prova foi feita em duas etapas (scripts em artifacts/v214/golden-proof/, com LEIA-ME):
+1. **Regra antiga:** com a regra de hora extra da 2.13 de volta, o motor atual reproduz a referência original byte a byte. As semanas e as impressões não mudaram.
+2. **Regra final:** comparada com a primeira regra da 2.14 em 9 bases × 16 semanas:
+   - as bases são personalizada, fixa de 7 dias, 4×3, pesada, híbrida, rodízio 01, 6×1 noturna, rodízio de 6 e a base de exemplo;
+   - minutos e horas extras são iguais em todas as pessoas-semana;
+   - o adicional nunca fica maior, e nenhuma pessoa-semana muda de preço;
+   - o que mudou foi o dia em que cai a hora acima do limite semanal, em 15 pessoas-semana da 6×1 noturna.
+
+A referência foi regravada depois de cada etapa. As cópias de antes ficam em artifacts/v214/golden-proof/.
+
+### Testes novos
+
+- **src/tests/audit-fixes.test.ts** (30 testes), um grupo por achado da auditoria:
+  - o plano de hora extra chama primeiro quem cabe nos 5 dias da EC 141 e só grava a chamada além da lei com o “ciente”; antes da EC 141, nada é marcado;
+  - ponto facultativo e data da empresa usam o adicional de dia normal; “Abrimos em todas” e “Fechamos em todas” decidem várias datas sem mexer em semana publicada;
+  - o divisor acompanha a jornada só quando é o padrão, também na adaptação à lei;
+  - a mesma hora extra custa o mesmo, qualquer que seja a folga; os totais não dependem da ordem dos dias (300 semanas sorteadas); o domingo só leva o adicional na chamada ou pela convenção;
+  - a chamada conta como hora extra na lei, e o dia de compensação é jornada normal;
+  - a hora extra combinada não gera o alerta de contrato toda semana, e o excesso real continua avisando;
+  - rotina e horário fixo começam na próxima segunda;
+  - o cabeçalho do CSV diz a base do custo;
+  - a folga avulsa recusa cobertura ausente e compensação num dia de ausência;
+  - itens menores: almoço pelo horário mais comum, mínimo 0 mantido no rodízio, ciclo inteiro (120 semanas, não 12) e benefícios no custo de contratar.
+- **src/tests/reorganize.test.ts** (6 testes):
+  - o caso da auditoria (3 pessoas em 5×2, mínimo 2, Ana sem segunda e terça): a folga vai para os dias em que Ana não pode, a mesma equipe cobre sem custo, e a ação salva esse plano;
+  - só as folgas necessárias mudam;
+  - o arranjo é ótimo: nunca falta mais gente que no melhor arranjo possível, com o mínimo de folgas mudadas;
+  - no rodízio, quem não pode trabalhar continua ocupando lugar em todas as semanas (leitura conservadora);
+  - cada opção com indisponibilidade, aplicada pela ação real, cumpre o que prometeu.
+- **src/tests/version.test.ts** (1 teste): a versão da tela (`APP_VERSION`) é a do package.json.
+- **e2e/organization.spec.ts:**
+  - **O01:** o menu tem os grupos Escala, Análise e Configurar, sem “Modelos de escala”. O endereço `#modelos` abre Horários e regras, com as mudanças agendadas e os dois rodízios.
+  - **O02:** de Planejar equipe, “Informar salário…” abre Custos com “Voltar para o planejamento”. Depois de salvar, o aviso também volta, e o salário fica gravado. Pelo menu, a barra não aparece e a página abre na primeira aba, também depois de `#modelos`.
+  - **O03:** mensagem e nomes são editados no Relatório da equipe e aparecem na folha e na base. Os campos antigos saíram de Equipe e preferências.
+  - **O04:** regra com os rodízios abertos, barra de volta e mensagem, sem rolagem lateral em 360 px.
+
+### Testes ajustados
+
+- **src/tests/engine-equivalence.test.ts:** referência regravada depois da prova acima.
+- **src/tests/staffing.test.ts:** o teste de 72 combinações passou a ter 120 s de limite. Sozinho, leva cerca de 8 s, mas passou de 30 s com a suíte inteira em paralelo. O código dele não mudou.
+- **e2e/app.spec.ts E11 e E12:** sem a tela Modelos de escala. O E12 simula o rodízio em Equipe e preferências › Horários e regras › Comparar os dois rodízios.
+- **e2e/experience.spec.ts X01:** o menu de relatórios virou parte do menu principal.
+- **e2e/patterns.spec.ts**, migração para 4×3: entra por `#modelos`, confere o endereço novo e a aba, e escolhe a jornada em Horários e regras. A semana da prévia agora aparece no diálogo de revisão.
+
+### Ocorrências da rodada
+
+1. **Referência de ouro diferente:** a primeira rodada falhou na equivalência do motor. A causa era a hora extra guardada na referência, não as semanas. A prova acima veio antes de regravar.
+2. **Vitest pelo Git Bash:** “failed to find the runner”, porque a pasta abre como “c:” minúsculo. Pelo PowerShell, com C maiúsculo, passou.
+3. **Pacote da abertura:** `ruleDraft` puxava o conselho inteiro para o primeiro download. A função passou para restPlan.ts, e o conselho a reexporta.
+4. **360 px:** os filtros novos de Feriados criaram rolagem lateral (E11 e R01). Passaram a quebrar linha.
+5. **L01:** uma falha isolada durante uma edição, causada pela recarga automática do servidor de desenvolvimento. Repetido sem edição, passou.
+6. **O03:** a primeira versão do teste procurava o rótulo “Nomes” exato. O rótulo da Clara envolve a lista inteira, com as opções, então o teste passou a procurar dentro do painel. O produto não mudou.
+7. **Lint:** 24 erros nas cópias dos scripts de prova guardadas em artifacts/v214/golden-proof/, porque o lint lê artifacts/. Elas viraram .txt.
+8. **Conferência visual:** os dois painéis que abrem (rodízios e mensagem) não mostravam a seta, e o ícone do rodízio 02 sumia no tema escuro. Os dois foram corrigidos em v214.css e conferidos de novo nas capturas.
+9. **Primeira rodada completa depois da reorganização (desenvolvimento):** 116 aprovados, 5 ignorados por desenho e 1 falha.
+   - A falha foi no teste da equipe de 30 pessoas (team-theme). Ele passa por `#modelos` e depois abre `#equipe` esperando “Equipe e unidade”, mas a página abria em Horários e regras.
+   - A causa era antiga: a aba escolhida por um link ficava guardada depois de sair da página. Com “Informar salário”, a visita seguinte pelo menu já abria em Custos.
+   - Agora, sair da página ou entrar pelo menu volta à primeira aba. O02 passou a conferir os dois caminhos, e o teste da equipe de 30 pessoas passou sem mudança.
+
+### Limites mantidos
+
+- Leituras jurídicas a confirmar com o contador:
+  - Súmula 146, com o domingo como dia normal da escala usando o adicional de dia normal;
+  - ponto facultativo não é feriado;
+  - a hora acima do limite semanal fica no dia de folga trabalhado.
+- Sem `npm audit`, teste com pessoas reais, celular físico ou Safari. A revisão foi individual, sem revisor independente.
+- CSS órfão das telas apagadas (`.weekly-model-*`, `.current-rhythm`).
+- A barra de volta não sobrevive a uma recarga da página.
+
+## Almoço da equipe, equipes claras e sugestões acionáveis 2.13 — 20/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| Linha de base, antes de mudar o código | 561 testes aprovados (artifacts/v213-baseline-unit.log); capturas em artifacts/v213/antes |
+| Análise estática e compilação | `npm run lint`, `tsc -b` e `npm run build` aprovados (artifacts/v213-final-lint.log, v213-final-tsc.log, v213-build.log) |
+| Regras e integração | **588 testes aprovados**, 33 arquivos (artifacts/v213-final-unit.log) |
+| Navegador, build de produção | **118 cenários aprovados, sem falhas nem repetições** (artifacts/v213-final-e2e-preview.log) |
+| Navegador, desenvolvimento | 113 aprovados e 5 ignorados por desenho, sem falhas: os testes offline exigem o service worker do build de produção, onde passaram (artifacts/v213-final-e2e-dev.log) |
+| Build | PWA com 84 recursos e 1.557,83 KiB de cache (2.12: 80 e 1.535,47 KiB). JavaScript da abertura (index, react-vendor e data-vendor, gzip): 194,9 KB (2.12: 195,3 KB) |
+| Desempenho | Recomendações, base de 30 pessoas com 52 semanas (Vitest, 7 execuções): 8,0 ms de mediana, de 6,1 a 11,4 ms, com o índice do motor. Pessoas da tela de almoço: 0,5 ms. Não foi medido em celular. |
+
+### Testes novos
+
+- **src/tests/breaks.test.ts** (13 testes):
+  - inícios de 15 em 15 min que cabem;
+  - almoço proposto no meio do turno;
+  - aviso da CLT, art. 71;
+  - dias em que o almoço não cabe (sábado curto);
+  - salvar só quem mudou, com um registro de histórico e um arquivo que passa na validação;
+  - salvar de novo sem mudança não grava;
+  - a hora extra combinada é mantida, e “sem horário fixo” volta ao intervalo do dia;
+  - semanas anteriores não mudam;
+  - recusa de data que não é segunda;
+  - todos almoçando juntos ficam abaixo do mínimo, e o escalonamento da Clara resolve;
+  - com a equipe do dia igual ao mínimo, uma pessoa por vez é inevitável, não erro;
+  - dia curto por outro motivo não é culpa do almoço.
+- **src/tests/recommendations.test.ts** (12 testes):
+  - lista determinística, sem alterar os dados;
+  - ordem fixa, com os itens grátis antes dos Premium;
+  - falta de gente com o dia mais próximo e a ação no dia; dias passados não entram;
+  - jornada acima da lei com nomes e horas;
+  - descanso entre jornadas;
+  - domingos seguidos antes de passar da regra;
+  - almoços juntos viram “Escalonar almoços”; depois do escalonamento, o item some;
+  - semana enviada sai da lista;
+  - hora extra como Premium, com valor em reais ou pedindo o salário;
+  - nenhum valor em dinheiro no texto da equipe.
+- **src/tests/coverage.test.ts** (+2):
+  - com a cobrança ligada, só o Premium libera a Análise avançada, e o Essencial mantém a escala;
+  - a ajuda de especialista fica desligada por padrão e só aceita https ou mailto.
+- **e2e/simplify.spec.ts:**
+  - **R01** (1440 e 390): da sugestão “Escalonar almoços” à tela Almoço e descanso, já visível; escalonar, salvar e conferir a base gravada (vigência, duração, horários diferentes, histórico); a sugestão some; sem rolagem lateral.
+  - **R02:** Sugestões com itens gratuitos concretos, a camada Premium identificada, o quadro antigo removido e os botões que levam à Equipe e ao relatório.
+  - **R03:** a semana sem os 4 blocos e com o cartão de horas depois dos dias; o seletor de equipes explica quando criar outra.
+  - **R04** (claro e escuro): contraste AA (4,5:1 ou mais) na lista de Sugestões, no cabeçalho Premium e na tela de almoço.
+
+### Testes ajustados
+
+- **e2e/schedules.spec.ts J01:** reescrito para o fluxo novo. Horário próprio pelo botão **Horário** na lista de Equipe, gravado como jornada própria, e filtro **Turno** no cartão de horas (28h45 de 40h).
+- **e2e/law.spec.ts L02:** o botão “Ajustar horário de Ana” fica na região “Pessoas da equipe”.
+- **e2e/coverage.spec.ts** (3 pontos) e **e2e/evolution.spec.ts:**
+  - `.week-verdict` no lugar de `.week-status` (coverage e V03);
+  - V05 confere a frase única em vez dos 4 blocos;
+  - V04 confere a publicação na faixa “A versão 1 está protegida”.
+- **e2e/redesign.spec.ts D01:** a frase nova da semana.
+- **e2e/hours-panel.spec.ts H02:** a semana continua visível no modo Mês.
+- **e2e/experience.spec.ts X02:** a dica de gestão fica em Sugestões e não aparece mais na semana.
+- **e2e/teams.spec.ts:** o botão “Criar outra equipe”.
+- **e2e/patterns.spec.ts** (semana personalizada) e **e2e/upgrade.spec.ts E22:** desde o ajuste de 19/12, a Análise gerencial abre em Semana. Os testes conferem a semana (24h e 191h) e escolhem o ciclo para conferir 48h e 955h. Eram falhas **anteriores à 2.13**: a rodada completa não tinha sido repetida depois daquele ajuste, e o E22 só roda no build de produção.
+
+### Ocorrências da rodada
+
+1. **Almoço sem solução:** o primeiro teste de escalonamento falhou. Na base de exemplo, a equipe de cada dia é o próprio mínimo, e qualquer almoço deixa 1 pessoa a menos. A tela mandava escalonar algo que não tem solução.
+   - O cálculo passou a separar o evitável do inevitável.
+   - A primeira versão dessa separação escondia um caso real: todos almoçando juntos num dia sem sobra, sem ninguém na loja. Esse caso entrou nos testes e aparece como problema.
+2. **Recomendações:** a primeira versão pedia para enviar a semana no domingo, último dia dela, separava “esta semana” e “próxima semana” e listava 7 feriados no título. Ajustes:
+   - a semana atual só até sexta, e a próxima a partir de quinta;
+   - um item só para o envio;
+   - título curto, com os nomes no detalhe.
+3. **Lint:** o React Compiler não conseguia preservar a memoização do mapa do dia no planejador. Virou cálculo direto, que é barato.
+4. **Primeira rodada completa em desenvolvimento:** 108 aprovados, 3 falhas e 5 ignorados por desenho.
+   - A semana personalizada foi a falha anterior à 2.13 (item acima).
+   - Dois testes de equipe e tema procuravam “Rodízio de N semanas”, que só existia no rodapé removido. A duração do rodízio voltou para a linha do rodízio (“Rodízio de 6 semanas: a folga muda toda semana”), sem recriar o bloco.
+5. **Primeira rodada completa em produção:** 115 aprovados e 1 falha, o E22, anterior à 2.13. Corrigido o teste, a rodada final no mesmo build passou inteira.
+6. **Formatação:** o Prettier reformatou src/features/WeekView.tsx, um arquivo LF que já estava fora do padrão no último commit. Só a formatação mudou.
+
+### Limites mantidos
+
+- Sem teste com pessoas reais, celular físico ou Safari.
+- O resumo do pacote Premium e o cartão de ajuda de especialista não aparecem nesta fase. Só a lógica deles foi testada.
+- A conferência visual das capturas (artifacts/v213/depois: Semana, Sugestões, Equipe e Relatório, modos Essencial e Completo, 1440 e 390 px) foi feita a olho. Contraste e rolagem lateral têm testes automáticos.
+- Na tela estreita, o rótulo “Presentes” do gráfico do dia aparece cortado (“Presen…”), como já acontecia no diálogo da 2.12.
+
+## Nova jornada, horário de cada pessoa e dia hora a hora 2.12 — 19/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| Linha de base, antes de mudar o código | lint aprovado; 518 testes; build com 74 recursos; 109 cenários no build de produção (artifacts/v212-baseline-*.log) |
+| Análise estática e compilação | `npm run lint`, `tsc -b` e `npm run build` aprovados |
+| Regras e integração | **560 testes aprovados**, 31 arquivos |
+| Equivalência do motor | 9 bases com as mesmas semanas, impressões e horas extras da 2.11 (src/tests/engine-equivalence.test.ts, impressões gravadas antes de qualquer mudança) |
+| Navegador, build de produção | **112 cenários aprovados, sem falhas nem repetições** |
+| Navegador, desenvolvimento | 107 aprovados e 5 ignorados por desenho: os testes offline exigem o service worker do build de produção, onde passaram |
+| Build | PWA com 80 recursos e 1.535,47 KiB de cache (2.11: 74 e 1.474,46 KiB). JavaScript da abertura (index, react-vendor e data-vendor, gzip): 195,3 KB (2.11: 192,2 KB) |
+
+### Testes novos
+
+- **src/tests/law-routines.test.ts** (31 testes):
+  - datas da EC 141 e frase do cartão;
+  - horário de cada pessoa: vigência, encaixe do almoço (também à noite), aplicação sem forçar, recusa em português, resumo, histórico;
+  - motor: almoço próprio, hora extra combinada contada como hora extra, rotina por cima da jornada própria, semana publicada que continua válida, salvar configurações sem apagar rotinas, arquivo que recusa rotina de pessoa inexistente;
+  - mapa do dia: intervalo sem horário, buraco com todos almoçando e escalonamento às 11 h, 12 h e 13 h, a noite que vem do dia anterior, períodos de Planejar equipe;
+  - comparação com almoços descontados e 6º dia que pede confirmação;
+  - adaptação: 6×1 → 5×2 com a folga de Ana movida na virada (segunda 11/01, compensada na quarta 13/01) e nenhuma sequência de 7 dias nas duas primeiras semanas; dias de 9 h que viram 8h24; acordo coletivo; escala que já cabe; segunda futura; corte do fim do dia; escolha do começo das folgas.
+- **src/tests/engine-equivalence.test.ts** e **fixtures/engine-2.11-golden.json:** impressões do motor 2.11 para 9 bases.
+- **e2e/law.spec.ts:**
+  - **L01:** padaria em 6×1 com 44 h, modo Essencial. Confere o cartão e a adaptação. Na base gravada: 5×2, limite de 42 h, auditoria, nenhuma sequência de 7 dias e no máximo 5 dias por pessoa nas duas primeiras semanas, e uma folga avulsa para cada linha “Na virada”.
+  - **L02:** academia. Confere os turnos prontos, o almoço às 11:00 com 1 h de hora extra, o resumo no painel e o turno gravado com almoço e hora extra.
+  - **L03:** mercado. Almoços ao meio-dia viram o buraco “0 de 2”; a sugestão escalona, o dia fica coberto e três horários diferentes são gravados.
+
+### Testes ajustados
+
+- **src/tests/coverage.test.ts:** o caso 5×2 de segunda a sábado foi dividido.
+  - Com acordo coletivo, o conselho da 2.11 continua.
+  - Sem acordo, não há caminho de 6 dias, as chamadas ficam fora da política e aparece a dica.
+  - Antes da EC 141 (novembro de 2026), a mesma equipe recebe o conselho da 2.11.
+- **e2e/coverage.spec.ts:**
+  - C01 e C02 preenchem 44 h no campo, porque o atalho “44 h” saiu, e conferem o aviso de que passa de 42 h.
+  - C02 confere primeiro que, sem acordo, chamar na folga não é a sugestão. Depois marca o acordo em Horários e regras e segue com o plano de hora extra.
+
+### Ocorrências da rodada
+
+1. **Exploração local no navegador** (artifacts/v212/explore.spec.ts, padaria em 6×1 no computador e no celular), sem erro de página ou de console. Achados, ambos corrigidos e cobertos por teste:
+   - na virada de 6×1 para 5×2, Ana e Bruno ficavam com 7 ou mais dias seguidos;
+   - a tela de adaptação repetia texto.
+2. **Primeira rodada completa em desenvolvimento** (109 cenários, antes de e2e/law.spec.ts): 100 aprovados, 4 falhas e 5 offline ignorados.
+   - C01 e C02 falharam porque o atalho “44 h” saiu.
+   - G01 falhou nas duas larguras: o aviso do 6×1 tinha 12 px, e o formulário exige pelo menos 13 px. Todos os tamanhos novos passaram a 14 px, a regra da 2.10.
+   - Corrigido. Na reexecução, coverage, guided-signup e law passaram. L02 falhou uma vez por expectativa errada do teste: “depois da saída” é o padrão e não é gravado.
+3. **Primeira rodada completa em produção:** 111 aprovados e 1 falha.
+   - Em C02, a caixa do acordo coletivo só mudava depois de terminar de salvar, e o clique parecia não ter efeito.
+   - Agora a caixa muda na hora e fica travada até gravar, em Horários e regras e na tela de adaptação.
+4. **Segunda rodada em produção:** 112 aprovados, mas no build anterior aos últimos ajustes de texto da tela de adaptação (vírgula e ordem das linhas). Os números da tabela vêm da rodada final, no build final.
+5. **Virada sem 7 dias:** a primeira versão só girava a fase do rodízio e deixava Ana com 8 dias. A análise mostrou que o ciclo suave do 5×2 é único: nenhuma fase resolve todos. A solução combina a melhor fase com folga movida na primeira semana.
+6. **Textos com data fixa:** frases como “Desde 16/12/2026 … 42 h” ficariam erradas quando o limite virar 40 h. Agora dizem “Pela EC 141/2026”, com o limite da semana. As linhas do tempo completas (42 h e depois 40 h) continuam.
+7. **Vitest no PowerShell:** com “c:” minúsculo, carregou módulos duas vezes. Use “C:” maiúsculo.
+8. **Desempenho** (base de 30 pessoas com um ano, computador de desenvolvimento, Vitest, mediana):
+   - semana: 0,2 ms;
+   - leitura da lei: 0,1 ms;
+   - adaptação completa: 57 ms (de 54 a 63); nessa base, 7 folgas movidas e ninguém com 7 dias seguidos;
+   - mapa do dia: 0,1 ms;
+   - almoços escalonados: 1,6 ms.
+   - Medição temporária, apagada depois. Não foi medido em celular.
+
+### Limites mantidos
+
+- **Lei:** referências informativas. A notícia do STF não foi verificada (403), e a lei complementar para pequenas empresas segue em aberto.
+- **Regras que faltam:** adicional noturno, jornada partida e funções não existem. O mínimo continua por dia.
+- **Não testado:** pessoas reais, leitor de tela, aparelho físico e Safari.
+- **Revisão** individual (uma IA, sem revisor independente).
+
 ## Telas mais simples 2.11 — 10/12/2026
 
 | Verificação | Resultado |

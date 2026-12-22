@@ -1,4 +1,4 @@
-import type { Holiday } from "./types";
+import type { Holiday, HolidayPolicy } from "./types";
 
 /** A source catalogue is evidence of a date, never an instruction to close a shop. */
 export const HOLIDAY_SOURCE_2026 =
@@ -7,6 +7,95 @@ export const JUNE_SOURCE_2026 =
   "https://www.pmvc.ba.gov.br/confira-o-funcionamento-dos-servicos-municipais-durante-ponto-facultativo-e-feriado-de-sao-joao/";
 const REPUBLIC_SOURCE =
   "https://www.legislacao.pr.gov.br/legislacao/listarAtosAno.do?action=exibirImpressao&codAto=379324";
+
+/**
+ * What a date is, in plain words (CLARA 2.14: no region is guessed from the
+ * class). A ponto facultativo or a company date is not a holiday: it is a
+ * normal day for pay.
+ */
+export const HOLIDAY_LEVEL_LABELS: Record<Holiday["level"], string> = {
+  national: "Feriado nacional",
+  state: "Feriado estadual",
+  municipal: "Feriado municipal",
+  optional: "Ponto facultativo",
+  custom: "Data da empresa",
+};
+
+/** Catalog titles shared by multiple dates in the same year (need MM-DD key). */
+const REPEATED_CATALOG_TITLES = new Set([
+  "Ponto facultativo · fim de ano",
+  "Ponto facultativo · São João",
+]);
+
+/** Stable exception key for `HolidayPolicy.except` (disambiguates shared titles). */
+export function holidayExceptionKey(
+  holiday: Pick<Holiday, "title"> & { date?: string },
+): string {
+  return holiday.date && REPEATED_CATALOG_TITLES.has(holiday.title)
+    ? `${holiday.title} (${holiday.date.slice(5)})`
+    : holiday.title;
+}
+
+/** What the standing answer says about a date of the calendar (2.15). */
+export function policyOperation(
+  holiday: Pick<Holiday, "title" | "level"> & { date?: string },
+  policy: Pick<HolidayPolicy, "mode" | "optional" | "except">,
+): "open" | "closed" {
+  const usual = holiday.level === "optional" ? policy.optional : policy.mode;
+  const key = holidayExceptionKey(holiday);
+  const excepted = Boolean(
+    policy.except?.includes(key) ||
+      (key !== holiday.title && policy.except?.includes(holiday.title)),
+  );
+  return excepted ? (usual === "open" ? "closed" : "open") : usual;
+}
+/**
+ * A date of the calendar without its own decision follows the standing answer.
+ * Dates added by the manager are always decided one by one.
+ */
+export function withHolidayPolicy(
+  holiday: Holiday,
+  policy: HolidayPolicy | undefined,
+): Holiday {
+  return policy &&
+    holiday.operation === "needs_review" &&
+    holiday.level !== "custom"
+    ? {
+        ...holiday,
+        operation: policyOperation(holiday, policy),
+        verification: "confirmed",
+        validatedBy: "Gestor",
+      }
+    : holiday;
+}
+/** The same answer with one date (by its stable exception key) switched to `operation`. */
+export function policyWith(
+  policy: HolidayPolicy,
+  holiday: Pick<Holiday, "title" | "level"> & { date?: string },
+  operation: "open" | "closed",
+): HolidayPolicy {
+  const key = holidayExceptionKey(holiday);
+  let except = [...(policy.except ?? [])];
+  // Migrate a legacy bare repeated title into sibling keys so toggling one
+  // date does not flip the other dates sharing that title.
+  if (key !== holiday.title && except.includes(holiday.title)) {
+    except = except.filter((entry) => entry !== holiday.title);
+    const year = Number(holiday.date?.slice(0, 4) || 2026);
+    for (const sibling of holidayCatalog(year))
+      if (sibling.title === holiday.title)
+        except.push(holidayExceptionKey(sibling));
+  }
+  except = except.filter((entry) => entry !== key);
+  const { mode, optional, updatedAt } = policy;
+  if (operation !== policyOperation(holiday, { mode, optional }))
+    except.push(key);
+  return {
+    mode,
+    optional,
+    updatedAt,
+    ...(except.length ? { except: [...new Set(except)].sort() } : {}),
+  };
+}
 
 /** Gregorian Meeus/Jones/Butcher computus. Civil dates do not use local timezones. */
 export function easterDate(year: number): string {
@@ -65,7 +154,7 @@ export function holidayCatalog(year: number): Holiday[] {
           ? "Data do catálogo oficial de 2026; funcionamento da unidade a confirmar."
           : `Projeção para ${year} a partir do catálogo de 2026. Confirme a data, a classificação e o funcionamento no calendário oficial do ano.`,
         level === "optional"
-          ? "Ponto facultativo da administração pública; não determina fechamento da lotérica."
+          ? "Ponto facultativo da administração pública; não determina fechamento da unidade."
           : "",
         note ?? "",
       ]

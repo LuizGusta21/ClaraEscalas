@@ -23,6 +23,18 @@ export interface Shift {
   start: string;
   end: string;
   breakMinutes: number;
+  /**
+   * Start of the break (lunch), HH:mm, inside the shift (2.12). Absent: the
+   * break has a length but no position, as before.
+   */
+  breakStart?: string;
+  /**
+   * Planned overtime already inside this shift, in minutes (2.12): it always
+   * counts as overtime, whatever the daily and weekly limits. Absent = 0.
+   */
+  overtimeMinutes?: number;
+  /** Planned overtime comes before the entry ("start"); absent: after the exit. */
+  overtimeAt?: "start";
 }
 /**
  * fixed: each position keeps the same rest days every week.
@@ -48,6 +60,78 @@ export interface RestPlan {
    * Absent: the turn adds the weekend on top of the weekday rest.
    */
   turnSlots?: number[];
+  /**
+   * Plan composed from the people each day needs (2.15): the complete rest
+   * bitmask of every position in every arrangement of the cycle
+   * (`table[block][position]`). When present it is the only source of the
+   * rests: `slots` repeats its first arrangement and `workDays` is a ceiling,
+   * not an exact count.
+   */
+  table?: number[][];
+  /**
+   * Composed plan with more than one turn a day: the turn of each position on
+   * each weekday, two bits per weekday, same shape as `table`.
+   */
+  turnTable?: number[][];
+}
+/** A part of the opening hours covered by some of the people (2.15). */
+export interface ScheduleTurn {
+  /** Name on screen: "Manhã", "Tarde", "Dia todo"… */
+  label: string;
+  /** Hours on each weekday (Monday … Sunday); null when it does not happen. */
+  shifts: (Shift | null)[];
+  /** People needed in the turn on each weekday. */
+  need: number[];
+}
+export interface OpenHours {
+  start: string;
+  end: string;
+}
+/** What sets one person apart from the rule of the team (2.15). */
+export interface PersonRule {
+  /** Most work days a week, when it is not the team's. */
+  workDays?: number;
+  /** Weekdays always off, agreed with the person. */
+  restDays?: number[];
+  /** "Folguista": works only what the others leave open. */
+  relief?: boolean;
+  /** The turn the person always works, by its place in `ModelVersion.turns`. */
+  turn?: number;
+}
+/**
+ * exact: the people each day needs, never more; the days left over become rest.
+ * reinforce: everyone works the days of the regime; the busy days get the extra.
+ * half-days: everyone works the days of the regime, some of them for half a day.
+ */
+export type SurplusChoice = "exact" | "reinforce" | "half-days";
+/**
+ * The manager's answers a composed schedule comes from (2.15). They are the
+ * single home of the rule: hours, coverage and rests of the version are always
+ * the result of these answers, so the two can never disagree.
+ */
+export interface TeamBrief {
+  /** Opening hours on each weekday (Monday … Sunday); null when closed. */
+  open: (OpenHours | null)[];
+  /** People needed at the same time on each weekday; zero when closed. */
+  atOnce: number[];
+  /** Regime of the team: most work days a week (1–6). */
+  workDays: number;
+  /** Lunch of the shifts longer than six hours, in minutes. */
+  breakMinutes: number;
+  /**
+   * How the opening hours are divided: whole turns a day, or "staggered" (one
+   * team, half opens and half closes). Absent: CLARA's suggestion.
+   */
+  split?: 1 | 2 | 3 | "staggered";
+  /** Hours the manager gave to the turns of the usual opening hours. */
+  turnHours?: OpenHours[];
+  /** More or fewer people in each turn than `atOnce` ("à tarde, uma a menos"). */
+  turnDelta?: number[];
+  surplus: SurplusChoice;
+  /** Only the people who differ from the team. */
+  people?: Record<string, PersonRule>;
+  /** Which of the equally good suggestions was accepted (0: the first one). */
+  variant?: number;
 }
 export interface ModelVersion {
   id: string;
@@ -65,6 +149,14 @@ export interface ModelVersion {
   weeklyPattern?: WeeklyPattern;
   /** Weekly regimes created from 2.1 on; older versions derive an identical fixed plan. */
   restPlan?: RestPlan;
+  /** The answers of a schedule composed from the need of each day (2.15). */
+  brief?: TeamBrief;
+  /** The turns of the day, when there is more than one (2.15). */
+  turns?: ScheduleTurn[];
+  /** Individual weekly hour limits in force from this version on (null clears an earlier limit, 2.15). */
+  weeklyLimits?: Record<string, number | null>;
+  /** Team weekly contract hours in force from this version on (null clears an earlier limit, 2.15). */
+  contractWeeklyHours?: number | null;
   createdAt: string;
 }
 /** Week-level description of the rest arrangement, kept in snapshots for display. */
@@ -76,6 +168,8 @@ export interface WeekRestInfo {
   weekendDays?: number[];
   /** Weeks until the arrangement repeats for everyone. */
   cycleLength: number;
+  /** Composed from the need of each day (2.15): `workDays` is a ceiling. */
+  composed?: boolean;
 }
 export interface Holiday {
   id: string;
@@ -114,8 +208,18 @@ export interface ScheduleDay {
   extra?: string[];
   /** Would work by the rotation but got a one-off day off (also listed in off). */
   dayOff?: string[];
+  /** The turns of the day with the people of each one (2.15, two or more). */
+  turns?: DayTurn[];
   minimum: number;
   issues: Issue[];
+}
+export interface DayTurn {
+  label: string;
+  shift: Shift;
+  /** People needed in the turn. */
+  minimum: number;
+  /** Who works in it, among `working`. */
+  people: string[];
 }
 export interface Week {
   monday: string;
@@ -144,6 +248,9 @@ export interface SwapStep {
   employeeB: string;
   beforeA: RestDay;
   beforeB: RestDay;
+  /** Encoded turn-of-week before the swap when trading turns with identical rests (2.15). */
+  beforeTurnA?: number;
+  beforeTurnB?: number;
 }
 interface EventBase {
   id: string;
@@ -181,6 +288,8 @@ export interface ExtraEvent extends EventBase {
   kind: "extra";
   date: string;
   employeeId: string;
+  /** Turn the person was called for, by its place in `ModelVersion.turns` (2.15). */
+  turn?: number;
 }
 /**
  * A one-off day off. Optionally someone resting that day covers it, and the
@@ -247,6 +356,18 @@ export interface CostSettings {
   chargesPercent?: number;
   /** Habitual overtime also raises the paid weekly rest (≈ +1/6). */
   overtimeReflex?: boolean;
+  /**
+   * The collective agreement pays the Sunday/holiday premium on overtime of
+   * every Sunday worked (CLARA 2.14). Absent: only a Sunday worked on the
+   * person's rest (a call) uses it; official holidays always do.
+   */
+  everySundayPremium?: boolean;
+  /**
+   * Monthly benefits per person in BRL (transport and meal vouchers, health
+   * plan…), on top of salary and charges (CLARA 2.14). Only the cost of hiring
+   * uses it, pro rata for part-time; overtime does not add benefits.
+   */
+  benefitsPerPerson?: number;
 }
 /** What the manager prefers when the schedule misses people (2.5). */
 export type ShortfallPreference = "overtime" | "hire" | "fewer";
@@ -268,8 +389,57 @@ export interface StandingShift {
   effectiveFrom: string;
   shift: Shift | null;
 }
+/** Planned overtime every week, agreed with the person (2.12). */
+export interface RoutineOvertime {
+  /** Minutes per day (5 to 120: CLT, art. 59, allows up to 2 h a day). */
+  minutes: number;
+  /** Weekdays it applies to (0 = Monday … 6 = Sunday), when the person works. */
+  weekdays: number[];
+  /** Stays after the end, or comes before the start. */
+  at: "end" | "start";
+}
+/**
+ * A person's fixed routine from a Monday on (2.12): own lunch time and
+ * planned overtime. Dated and append-only like the standing shifts; the latest
+ * row on or before a date is the routine of that date, and a row without
+ * lunch and overtime brings the person back to the usual hours.
+ */
+export interface PersonRoutine {
+  employeeId: string;
+  effectiveFrom: string;
+  /** Own lunch: start time and length. Absent: the break of the hours. */
+  lunch?: { start: string; minutes: number };
+  overtime?: RoutineOvertime;
+}
+/**
+ * Collective agreement (convenção ou acordo coletivo) of the team, as the
+ * manager informs it (2.12). Since EC 141/2026, working six days a week needs
+ * one; the app only reads this answer, it never checks the agreement.
+ */
+export interface LaborAgreement {
+  sixDays: boolean;
+  updatedAt: string;
+}
+/**
+ * Standing answer for the dates of the holiday calendar (2.15): what happens
+ * on every date nobody decided one by one, this year and the next ones. A
+ * decision on a single date (`AppData.holidays`) always wins over it.
+ */
+export interface HolidayPolicy {
+  /** Holidays (national, state and municipal). */
+  mode: "open" | "closed";
+  /** Optional days of the public service: ordinary days for a company. */
+  optional: "open" | "closed";
+  /** Names in the calendar with the opposite decision ("Natal"). */
+  except?: string[];
+  updatedAt: string;
+}
 export interface AppSettings {
   standingShifts?: StandingShift[];
+  /** Own lunch time and planned overtime per person (2.12). */
+  personRoutines?: PersonRoutine[];
+  /** Collective agreement that allows six work days a week (2.12). */
+  laborAgreement?: LaborAgreement;
   experienceLevel?: "essential" | "guided" | "complete";
   /** Net hours per day after which planned hours count as overtime. */
   dailyHoursLimit?: number;
@@ -304,6 +474,8 @@ export interface AppSettings {
   demo: boolean;
   setupCompletedAt?: string;
   holidayScope?: HolidayScope;
+  /** What happens on the holidays, decided once (2.15). Absent: one by one. */
+  holidayPolicy?: HolidayPolicy;
 }
 export interface AppData {
   /** 1: up to 2.0 · 2: per-day hours, rest rhythms, one-off hours and costs. */
@@ -333,6 +505,9 @@ export interface AssignmentChange {
   after: RestDay;
   beforeMinutes: number;
   afterMinutes: number;
+  /** Human-readable turn summary before/after when turns changed (2.15). */
+  beforeTurn?: string;
+  afterTurn?: string;
 }
 export interface SwapPreview {
   input: SwapInput;
@@ -383,4 +558,9 @@ export interface RuleChange {
   weeklyPattern?: WeeklyPattern;
   /** Weekly regimes: open days, work days and rest rhythm. */
   restPlan?: RestPlan;
+  /** Composed schedule (2.15): the answers and the turns they give. */
+  brief?: TeamBrief;
+  turns?: ScheduleTurn[];
+  /** Team weekly contract hours for this version (2.15). */
+  contractWeeklyHours?: number | null;
 }

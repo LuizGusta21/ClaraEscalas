@@ -1,6 +1,6 @@
 import { isCivilDate, requireMonday } from "./dates";
 import { holidayCatalog } from "./holidays";
-import { liquidMinutes, validateWeeklyHours } from "./hours";
+import { validateShift, validateWeeklyHours } from "./hours";
 import {
   defaultCoverage,
   isWeeklyModel,
@@ -18,13 +18,19 @@ import {
 import { validateSundayRule } from "./sundayRules";
 import { segmentOf, validateSegment, weekdayPriority } from "./segments";
 import { DEFAULT_COSTS } from "./overtime";
+import { divisorFor } from "./laborLaw";
+import { validateDemandProfile, type DemandProfile } from "./demandProfile";
+import { validateRoutine } from "./personRoutines";
 import type {
   AppData,
   Holiday,
+  HolidayPolicy,
   HolidayScope,
   Model,
+  PersonRoutine,
   RestPlan,
   RestRhythm,
+  RuleChange,
   Shift,
   WeeklyPattern,
 } from "./types";
@@ -70,6 +76,22 @@ export interface SetupInput {
   businessSegment?: string;
   /** Average monthly salary, for cost estimates only (management). */
   monthlySalary?: number;
+  /**
+   * Schedule composed from the need of each day (2.15), ready from
+   * planShape.ruleOfPlan: it replaces the regime, hours, rests and minimums
+   * above. The composer stays out of this module, which the engine loads.
+   */
+  rule?: RuleChange;
+  /** Movement answered in the signup (2.15). */
+  demandProfile?: DemandProfile;
+  /** What happens on the holidays, decided in the signup (2.15). */
+  holidayPolicy?: Pick<HolidayPolicy, "mode" | "optional" | "except">;
+  /** Dates the manager added or decided one by one in the signup (2.15). */
+  holidays?: Holiday[];
+  /** The collective agreement allows six work days a week (2.15 signup). */
+  sixDaysAgreement?: boolean;
+  /** Individual lunch or overtime routines set during signup. */
+  personRoutines?: PersonRoutine[];
 }
 
 export const REGIME_WORK_DAYS: Partial<Record<Model, number>> = {
@@ -166,12 +188,12 @@ export function createWorkspace(input: SetupInput): AppData {
   if (!companyName || companyName.length > 200)
     throw new Error("Informe o nome da unidade, com até 200 caracteres.");
   const count = input.names.length;
-  const restPlan = setupRestPlan(input);
-  rotationSequence(
-    input.mode,
-    count,
-    restPlan ? undefined : input.weeklyPattern,
-  );
+  const { rule } = input;
+  const mode = rule?.mode ?? input.mode;
+  const restPlan = rule?.restPlan
+    ? validateRestPlan(rule.restPlan, count)
+    : setupRestPlan(input);
+  rotationSequence(mode, count, restPlan ? undefined : input.weeklyPattern);
   const names = input.names.map(cleanName);
   if (names.some((name) => !name || name.length > 100))
     throw new Error("Preencha todos os nomes, com até 100 caracteres cada.");
@@ -184,7 +206,7 @@ export function createWorkspace(input: SetupInput): AppData {
     throw new Error("Use nomes diferentes para identificar cada pessoa.");
   const weeklyPattern = restPlan
     ? undefined
-    : validatePattern(input.mode, input.weeklyPattern);
+    : validatePattern(mode, input.weeklyPattern);
   if (
     !isCivilDate(input.startDate) ||
     input.startDate < "2000-01-01" ||
@@ -192,6 +214,8 @@ export function createWorkspace(input: SetupInput): AppData {
   )
     throw new Error("Escolha uma data válida entre 2000 e 2099.");
   requireMonday(input.startDate);
+  if (rule && rule.effectiveFrom !== input.startDate)
+    throw new Error("A escala montada começa em outra data. Confira o início.");
   if (
     input.slotEmployees.length !== count ||
     input.slotEmployees.some(
@@ -201,32 +225,40 @@ export function createWorkspace(input: SetupInput): AppData {
     new Set(input.slotEmployees).size !== count
   )
     throw new Error("Selecione cada pessoa uma única vez na escala inicial.");
-  const dayShifts = input.dayShifts
-    ? input.dayShifts.map((shift) => ({ ...shift }))
+  const givenShifts = rule?.dayShifts ?? input.dayShifts;
+  const dayShifts = givenShifts
+    ? givenShifts.map((shift) => ({ ...shift }))
     : legacyDayShifts(input.weekdayShift, input.saturdayShift);
   if (dayShifts.length !== 7)
     throw new Error("Informe o horário dos sete dias da semana.");
-  dayShifts.forEach((shift) => liquidMinutes(shift));
-  liquidMinutes(input.weekdayShift);
-  liquidMinutes(input.saturdayShift);
+  dayShifts.forEach((shift) => validateShift(shift));
+  validateShift(input.weekdayShift);
+  validateShift(input.saturdayShift);
+  rule?.turns?.forEach((turn) =>
+    turn.shifts.forEach((shift) => {
+      if (shift) validateShift(shift);
+    }),
+  );
   const closed = (day: number) =>
     restPlan
       ? !restPlan.openDays.includes(day)
-      : isWeeklyModel(input.mode)
+      : isWeeklyModel(mode)
         ? !weeklyPattern!.staggered && !weeklyPattern!.workDays.includes(day)
         : day === 6;
-  const coverage = input.coverage
-    ? [...input.coverage]
+  const givenCoverage = rule?.coverage ?? input.coverage;
+  const coverage = givenCoverage
+    ? [...givenCoverage]
     : restPlan
       ? planCoverage(restPlan)
-      : defaultCoverage(input.mode, count, weeklyPattern);
+      : defaultCoverage(mode, count, weeklyPattern);
   if (
     coverage.length !== 7 ||
     coverage.some(
       (value, day) =>
         !Number.isInteger(value) ||
         value < 0 ||
-        value > count ||
+        // The need answered in the signup may be more than the team of today.
+        (value > count && !rule?.brief) ||
         (closed(day) && value !== 0),
     )
   )
@@ -251,6 +283,7 @@ export function createWorkspace(input: SetupInput): AppData {
     throw new Error("Selecione a região dos feriados.");
   validateSundayRule(input.sundayRestWeeks);
   validateSegment(input.businessSegment);
+  validateDemandProfile(input.demandProfile);
   if (
     input.monthlySalary !== undefined &&
     (!Number.isFinite(input.monthlySalary) ||
@@ -259,6 +292,7 @@ export function createWorkspace(input: SetupInput): AppData {
   )
     throw new Error("Informe um salário maior que zero ou deixe em branco.");
 
+  input.personRoutines?.forEach((routine) => validateRoutine(routine));
   const createdAt = new Date().toISOString();
   const year = Number(input.startDate.slice(0, 4));
   const employees = names.map((name, position) => ({
@@ -278,7 +312,7 @@ export function createWorkspace(input: SetupInput): AppData {
     modelVersions: [
       {
         id: crypto.randomUUID(),
-        mode: input.mode,
+        mode,
         effectiveFrom: input.startDate,
         anchorMonday: input.startDate,
         startingPositions: Object.fromEntries(
@@ -288,24 +322,30 @@ export function createWorkspace(input: SetupInput): AppData {
           ]),
         ),
         weekdayShift: {
-          ...(input.dayShifts ? dayShifts[0] : input.weekdayShift),
+          ...(givenShifts ? dayShifts[0] : input.weekdayShift),
         },
         saturdayShift: {
-          ...(input.dayShifts ? dayShifts[5] : input.saturdayShift),
+          ...(givenShifts ? dayShifts[5] : input.saturdayShift),
         },
         // Only explicit per-day hours are stored; the legacy pair is read as before.
-        ...(input.dayShifts ? { dayShifts } : {}),
+        ...(givenShifts ? { dayShifts } : {}),
         coverage,
         ...(weeklyPattern ? { weeklyPattern } : {}),
         ...(restPlan ? { restPlan } : {}),
+        ...(rule?.brief ? { brief: structuredClone(rule.brief) } : {}),
+        ...(rule?.turns ? { turns: structuredClone(rule.turns) } : {}),
         createdAt,
       },
     ],
     events: [],
-    holidays: [
-      ...scopedHolidayCatalog(year, input.holidayScope),
-      ...scopedHolidayCatalog(year + 1, input.holidayScope),
-    ],
+    // The calendar is always rebuilt by getHolidays: with a standing answer,
+    // only what was decided one by one needs to be stored.
+    holidays: input.holidayPolicy
+      ? structuredClone(input.holidays ?? [])
+      : [
+          ...scopedHolidayCatalog(year, input.holidayScope),
+          ...scopedHolidayCatalog(year + 1, input.holidayScope),
+        ],
     dismissedHolidays: [],
     publications: [],
     revisions: [],
@@ -323,18 +363,53 @@ export function createWorkspace(input: SetupInput): AppData {
       demo: false,
       setupCompletedAt: createdAt,
       holidayScope: input.holidayScope,
+      ...(input.holidayPolicy
+        ? {
+            holidayPolicy: {
+              mode: input.holidayPolicy.mode,
+              optional: input.holidayPolicy.optional,
+              ...(input.holidayPolicy.except?.length
+                ? { except: [...input.holidayPolicy.except] }
+                : {}),
+              updatedAt: createdAt,
+            },
+          }
+        : {}),
+      ...(input.demandProfile
+        ? { demandProfile: structuredClone(input.demandProfile) }
+        : {}),
+      ...(input.sixDaysAgreement
+        ? { laborAgreement: { sixDays: true, updatedAt: createdAt } }
+        : {}),
+      ...(input.personRoutines?.length
+        ? { personRoutines: structuredClone(input.personRoutines) }
+        : {}),
       ...(input.sundayRestWeeks !== undefined
         ? { sundayRestWeeks: input.sundayRestWeeks }
         : {}),
       ...(segmentOf(input.businessSegment)
         ? { businessSegment: input.businessSegment }
         : {}),
-      ...(input.monthlySalary !== undefined
+      ...(input.monthlySalary !== undefined ||
+      (input.contractWeeklyHours !== undefined &&
+        divisorFor(input.contractWeeklyHours) !== DEFAULT_COSTS.monthlyDivisor)
         ? {
             costs: {
               ...DEFAULT_COSTS,
+              // Hour value from the contract journey (44 h → 220, 42 h →
+              // 210, 40 h → 200), a reference to confirm with the accountant.
+              ...(input.contractWeeklyHours !== undefined
+                ? {
+                    monthlyDivisor: Math.min(
+                      400,
+                      Math.max(1, divisorFor(input.contractWeeklyHours)),
+                    ),
+                  }
+                : {}),
               salaries: {},
-              defaultMonthlySalary: input.monthlySalary,
+              ...(input.monthlySalary !== undefined
+                ? { defaultMonthlySalary: input.monthlySalary }
+                : {}),
             },
           }
         : {}),

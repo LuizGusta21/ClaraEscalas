@@ -1,47 +1,33 @@
-import { restAvoidAt } from "../domain/profileInsights";
-import WeeklyHoursFields from "../components/WeeklyHoursFields";
-import { liquidMinutes, shiftLabel } from "../domain/hours";
-import { useMemo, useRef, useState } from "react";
-import RulesEditor from "./rules/RulesEditor";
+import { useEffect, useRef, useState } from "react";
 import {
-  draftFromVersion,
-  ruleChangeFor,
-  type RulesDraft,
-} from "./rules/rulesDraft";
-import { costSettings, DEFAULT_COSTS } from "../domain/overtime";
+  ArrowRight,
+  Check,
+  Clock3,
+  Database,
+  Download,
+  HandCoins,
+  HardDrive,
+  RotateCcw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Upload,
+  Users,
+} from "lucide-react";
+import type { AppData, AppSettings, CostSettings } from "../domain/types";
+import { addDays, updateSettings } from "../domain";
+import { mondayOf, todayCivil } from "../domain/dates";
+import { shiftLabel } from "../domain/hours";
+import { divisorFor, legalWeeklyHoursOn } from "../domain/laborLaw";
 import {
   CHARGE_PRESETS,
   chargePresetOf,
   type ChargePreset,
 } from "../domain/laborRules";
-import { rhythmLabel } from "../domain/restPlan";
-import { DEFAULT_SUNDAY_REST_WEEKS } from "../domain/sundayRules";
-import {
-  ArrowRight,
-  Plus,
-  X,
-  Check,
-  Database,
-  HandCoins,
-  Download,
-  HardDrive,
-  RotateCcw,
-  ShieldCheck,
-  Upload,
-  Users,
-} from "lucide-react";
-import type { AppData, AppSettings, CostSettings } from "../domain/types";
-import {
-  changeModel,
-  changeTeam,
-  addDays,
-  earliestRuleChangeDate,
-  employeesForWeek,
-  modelForWeek,
-  getLiveWeek,
-  updateSettings,
-  weeksBetween,
-} from "../domain";
+import { costSettings, DEFAULT_COSTS } from "../domain/overtime";
+import { modelForWeek } from "../domain/rotation";
+import { routineOn, routineSummary } from "../domain/personRoutines";
+import { lastVersion } from "../domain/scheduleDraft";
+import { standingShiftOn } from "../domain/standingShifts";
 import {
   downloadBackup,
   listRecoveryBackups,
@@ -53,15 +39,16 @@ import {
   Avatar,
   Badge,
   Dialog,
-  Issues,
   Field,
   Notice,
   PageHeading,
 } from "../components/ui";
-import { fmt, hours, shortDays } from "../components/format";
-import { MIN_TEAM, MAX_TEAM } from "../domain/rotation";
 import DeviceHelp from "../components/DeviceHelp";
-import PersonSchedules from "./team/PersonSchedules";
+import { APP_VERSION } from "../version";
+import type { OpenSchedule } from "./schedule/answers";
+import { personRuleText } from "./schedule/scheduleText";
+import BreaksPlanner from "./team/BreaksPlanner";
+import PersonRoutineDialog from "./team/PersonRoutineDialog";
 
 interface Props {
   data: AppData;
@@ -69,9 +56,19 @@ interface Props {
   onRestore: (next: AppData) => void;
   notify: (message: string) => void;
   onRestart: () => void;
-  /** team · rules · costs · data */
+  /** team · costs · data; "breaks" opens the team at Almoço e descanso. */
   initialTab?: string;
+  /** Opens the list of teams (another team has its own schedule). */
+  onTeams?: () => void;
+  /** Hours, need, people and rules live in Montar escala (2.15). */
+  onSchedule: OpenSchedule;
 }
+type Tab = "team" | "costs" | "data";
+const TABS: [Tab, string, typeof Users][] = [
+  ["team", "Equipe e unidade", Users],
+  ["costs", "Custos e horas extras", HandCoins],
+  ["data", "Dados e backup", Database],
+];
 const moneyValue = (value: number | undefined) =>
   value === undefined ? "" : String(value);
 const parseMoney = (value: string) => {
@@ -87,42 +84,23 @@ export default function SettingsView({
   notify,
   onRestart,
   initialTab,
+  onTeams,
+  onSchedule,
 }: Props) {
-  // "keep-load" opens the rules with "Manter carga cheia" already on.
-  const keepLoadAsked = initialTab === "keep-load";
-  const [tab, setTab] = useState(
-    keepLoadAsked ? "rules" : (initialTab ?? "team"),
+  const breaksAsked = initialTab === "breaks";
+  const [tab, setTab] = useState<Tab>(
+    TABS.find(([key]) => key === initialTab)?.[0] ?? "team",
   );
+  useEffect(() => {
+    if (!breaksAsked) return;
+    const frame = requestAnimationFrame(() =>
+      document
+        .getElementById("breaks-title")
+        ?.scrollIntoView({ block: "start" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [breaksAsked]);
   const [settings, setSettings] = useState<AppSettings>(data.settings);
-  const [names, setNames] = useState<Record<string, string>>(
-    Object.fromEntries(data.employees.map((e) => [e.id, e.name])),
-  );
-  const [limits, setLimits] = useState<Record<string, number | undefined>>(
-    Object.fromEntries(data.employees.map((e) => [e.id, e.maxWeeklyHours])),
-  );
-  const [team, setTeam] = useState(data.employees.filter((e) => e.active));
-  const teamChanged =
-    team.map((e) => e.id).join() !==
-    data.employees
-      .filter((e) => e.active)
-      .map((e) => e.id)
-      .join();
-  const lastRule = data.modelVersions
-    .map((v) => v.effectiveFrom)
-    .sort()
-    .at(-1)!;
-  const teamMinimum = [earliestRuleChangeDate(data), addDays(lastRule, 7)]
-    .sort()
-    .at(-1)!;
-  const [teamDate, setTeamDate] = useState(teamMinimum);
-  const rule = modelForWeek(data, lastRule);
-  const ruleEmployees = employeesForWeek(data, lastRule);
-  const [draft, setDraft] = useState<RulesDraft>(() => {
-    const saved = draftFromVersion(rule, ruleEmployees);
-    return keepLoadAsked
-      ? { ...saved, rest: { ...saved.rest, keepLoad: true } }
-      : saved;
-  });
   const [chargeChoice, setChargeChoice] = useState<ChargePreset["id"]>(() =>
     chargePresetOf(data.settings.costs?.chargesPercent),
   );
@@ -132,103 +110,61 @@ export default function SettingsView({
   const [dailyLimit, setDailyLimit] = useState<number | undefined>(
     data.settings.dailyHoursLimit,
   );
-  const minimumEffective = teamMinimum;
-  const [effective, setEffective] = useState(minimumEffective);
-  const [anchor, setAnchor] = useState(rule.anchorMonday);
   const [preview, setPreview] = useState<AppData | null>(null);
   const [backup, setBackup] = useState<BackupEnvelope | null>(null);
   const [recoveries, setRecoveries] = useState<RecoveryBackup[] | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  // One person's usual hours (shift, lunch, agreed overtime), saved on its own.
+  const [routineFor, setRoutineFor] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const ruleAvoid = useMemo(
-    () => restAvoidAt(data, effective, rule.startingPositions),
-    [data, effective, rule],
-  );
-  // The rules preview shows the same week in three places: computed once.
-  const previewWeek = useMemo(
-    () => (preview && tab === "rules" ? getLiveWeek(preview, effective) : null),
-    [preview, tab, effective],
+  const active = data.employees.filter((employee) => employee.active);
+  // What is in force next week (changes usually start on a coming Monday).
+  const routineDate = addDays(mondayOf(todayCivil()), 7);
+  const activeVersion = modelForWeek(data, routineDate);
+  const turnNames = activeVersion.turns ?? [];
+  const { brief } = lastVersion(data);
+  // Divisor reference: the contract hours, never above the law in force.
+  const legalHours = legalWeeklyHoursOn(todayCivil());
+  const referenceHours = Math.min(
+    settings.contractWeeklyHours ?? legalHours,
+    legalHours,
   );
   function syncRestored(next: AppData) {
     onRestore(next);
     setSettings(next.settings);
-    setLimits(
-      Object.fromEntries(next.employees.map((e) => [e.id, e.maxWeeklyHours])),
-    );
-    setTeam(next.employees.filter((e) => e.active));
-    setNames(Object.fromEntries(next.employees.map((e) => [e.id, e.name])));
-    const restoredRule = [...next.modelVersions]
-      .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
-      .at(-1)!;
-    setDraft(
-      draftFromVersion(
-        restoredRule,
-        employeesForWeek(next, restoredRule.effectiveFrom),
-      ),
-    );
     setCosts(costSettings(next.settings));
     setChargeChoice(chargePresetOf(next.settings.costs?.chargesPercent));
     setDailyLimit(next.settings.dailyHoursLimit);
-    setAnchor(restoredRule.anchorMonday);
-    const nextDate = [
-      earliestRuleChangeDate(next),
-      addDays(restoredRule.effectiveFrom, 7),
-    ]
-      .sort()
-      .at(-1)!;
-    setEffective(nextDate);
-    setTeamDate(nextDate);
   }
   function prepare() {
     try {
-      if (tab === "rules")
-        for (const day of draft.schedule.openDays)
-          liquidMinutes(draft.schedule.dayShifts[day]);
-      let next =
-        tab === "rules"
-          ? changeModel(
-              updateSettings(data, {
-                compensationWindowWeeks: settings.compensationWindowWeeks,
-                sundayRestWeeks: settings.sundayRestWeeks,
-              }),
-              ruleChangeFor(
-                draft,
-                rule,
-                effective,
-                anchor,
-                ruleEmployees,
-                restAvoidAt(data, effective, rule.startingPositions),
-              ),
-            )
-          : tab === "costs"
-            ? updateSettings(data, {
-                costs: {
-                  ...Object.fromEntries(
-                    Object.entries(costs).filter(
-                      ([, value]) => value !== undefined,
-                    ),
+      setPreview(
+        tab === "costs"
+          ? updateSettings(data, {
+              costs: {
+                ...Object.fromEntries(
+                  Object.entries(costs).filter(
+                    ([, value]) => value !== undefined,
                   ),
-                  monthlyDivisor: costs.monthlyDivisor,
-                  overtimePercent: costs.overtimePercent,
-                  sundayHolidayPercent: costs.sundayHolidayPercent,
-                  salaries: Object.fromEntries(
-                    Object.entries(costs.salaries ?? {}).filter(
-                      ([, value]) => value !== undefined,
-                    ),
+                ),
+                monthlyDivisor: costs.monthlyDivisor,
+                overtimePercent: costs.overtimePercent,
+                sundayHolidayPercent: costs.sundayHolidayPercent,
+                salaries: Object.fromEntries(
+                  Object.entries(costs.salaries ?? {}).filter(
+                    ([, value]) => value !== undefined,
                   ),
-                },
-                dailyHoursLimit: dailyLimit,
-              })
-            : teamChanged
-              ? changeTeam(
-                  updateSettings(data, settings),
-                  team.map((e) => ({ id: e.id, name: names[e.id] ?? e.name })),
-                  teamDate,
-                )
-              : updateSettings(data, settings, names);
-      if (tab === "team") next = updateSettings(next, {}, undefined, limits);
-      setPreview(next);
+                ),
+              },
+              dailyHoursLimit: dailyLimit,
+            })
+          : updateSettings(data, {
+              companyName: settings.companyName,
+              compensationWindowWeeks: settings.compensationWindowWeeks,
+              demo: settings.demo,
+            }),
+      );
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -242,25 +178,7 @@ export default function SettingsView({
         preview,
         "Preferências salvas. Publicações anteriores preservadas.",
       );
-      setTeam(preview.employees.filter((e) => e.active));
-      const latest = [...preview.modelVersions]
-        .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
-        .at(-1)!;
-      setDraft(
-        draftFromVersion(
-          latest,
-          employeesForWeek(preview, latest.effectiveFrom),
-        ),
-      );
-      setAnchor(latest.anchorMonday);
-      const nextDate = [
-        earliestRuleChangeDate(preview),
-        addDays(latest.effectiveFrom, 7),
-      ]
-        .sort()
-        .at(-1)!;
-      setEffective(nextDate);
-      setTeamDate(nextDate);
+      setSettings(preview.settings);
       setPreview(null);
     } catch (e) {
       setError((e as Error).message);
@@ -271,9 +189,9 @@ export default function SettingsView({
   async function importFile(file: File | undefined) {
     if (!file) return;
     try {
-      if (file.size > 10 * 1024 * 1024)
+      if (file.size > 25 * 1024 * 1024)
         throw new Error(
-          "Este arquivo é muito grande. Use um backup de até 10 MB.",
+          "Este arquivo é muito grande. Use um backup de até 25 MB.",
         );
       setBackup(parseBackup(await file.text()));
       setError("");
@@ -300,105 +218,93 @@ export default function SettingsView({
     <>
       <PageHeading
         title="Equipe e preferências"
-        description="Pessoas, horários, regras de folga e de domingo, custos e cópias de segurança."
+        description="A unidade, o horário de cada pessoa, custos e cópias de segurança."
       />
       <div className="settings-tabs" role="tablist" aria-label="Preferências">
-        {[
-          ["team", "Equipe e unidade", Users],
-          ["rules", "Horários e regras", ShieldCheck],
-          ["costs", "Custos e horas extras", HandCoins],
-          ["data", "Dados e backup", Database],
-        ].map(([key, label, Icon]) => {
-          const TabIcon = Icon as typeof Users;
-          return (
-            <button
-              key={String(key)}
-              role="tab"
-              aria-selected={tab === key}
-              className={tab === key ? "active" : ""}
-              onClick={() => {
-                setTab(String(key));
-                setError("");
-              }}
-            >
-              <TabIcon size={18} />
-              {String(label)}
-            </button>
-          );
-        })}
+        {TABS.map(([key, label, TabIcon]) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? "active" : ""}
+            onClick={() => {
+              setTab(key);
+              setError("");
+            }}
+          >
+            <TabIcon size={18} />
+            {label}
+          </button>
+        ))}
       </div>
       {error && <Notice tone="red">{error}</Notice>}
       {tab === "team" && (
         <div className="settings-grid">
-          <section className="panel">
-            <h2>Sua equipe · {team.length} pessoas</h2>
-            <p>
-              Adicione ou remova pessoas. Mudanças na composição iniciam um novo
-              ciclo na data escolhida, sem apagar o histórico.
-            </p>
+          <section className="panel" aria-labelledby="team-people-title">
+            <h2 id="team-people-title">Pessoas da equipe · {active.length}</h2>
             <div className="employee-fields">
-              {team.map((e, index) => (
-                <div key={e.id}>
-                  <Avatar employee={e} />
-                  <Field label={`Nome · pessoa ${index + 1}`}>
-                    <input
-                      value={names[e.id]}
-                      maxLength={100}
-                      onChange={(event) =>
-                        setNames({ ...names, [e.id]: event.target.value })
-                      }
-                    />
-                  </Field>
-                  <button
-                    className="icon-button"
-                    aria-label={`Remover pessoa ${index + 1}`}
-                    disabled={team.length <= MIN_TEAM}
-                    onClick={() => setTeam(team.filter((p) => p.id !== e.id))}
-                  >
-                    <X size={17} />
-                  </button>
-                </div>
-              ))}
+              {active.map((person) => {
+                const own = standingShiftOn(
+                  data.settings.standingShifts,
+                  person.id,
+                  routineDate,
+                );
+                const routine = routineSummary(
+                  routineOn(
+                    data.settings.personRoutines,
+                    person.id,
+                    routineDate,
+                  ),
+                );
+                const personalLimit =
+                  activeVersion.weeklyLimits &&
+                  Object.hasOwn(activeVersion.weeklyLimits, person.id)
+                    ? (activeVersion.weeklyLimits[person.id] ?? undefined)
+                    : person.maxWeeklyHours;
+                const rule = personRuleText(
+                  brief?.people?.[person.id],
+                  personalLimit,
+                  turnNames,
+                );
+                return (
+                  <div key={person.id} className="employee-row">
+                    <Avatar employee={person} />
+                    <div className="employee-main">
+                      <strong>{person.name}</strong>
+                      <small className="employee-routine">
+                        {[
+                          own ? shiftLabel(own) : "Horário da escala",
+                          routine,
+                          rule,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="button secondary small employee-hours"
+                      aria-label={`Ajustar horário de ${person.name}`}
+                      onClick={() => setRoutineFor(person.id)}
+                    >
+                      <Clock3 size={15} /> Horário
+                    </button>
+                  </div>
+                );
+              })}
             </div>
             <button
+              type="button"
               className="button secondary"
-              disabled={team.length >= MAX_TEAM}
-              onClick={() => {
-                const person = {
-                  id: crypto.randomUUID(),
-                  name: "",
-                  position: team.length,
-                  active: true,
-                  createdAt: new Date().toISOString(),
-                };
-                setTeam([...team, person]);
-                setNames({ ...names, [person.id]: "" });
-              }}
+              onClick={() => onSchedule("team")}
             >
-              <Plus size={16} /> Adicionar funcionário
+              <SlidersHorizontal size={16} /> Incluir, tirar ou mudar regras
             </button>
             <p className="footnote">
-              De {MIN_TEAM} a {MAX_TEAM} pessoas.
+              Em <strong>Horário</strong> você ajusta a entrada, o almoço e a
+              hora extra combinada de cada um. Nomes, folgas, dias e horas por
+              semana ficam em Montar escala.
             </p>
-            {teamChanged && (
-              <Field
-                label="Aplicar nova equipe a partir de"
-                hint="Escolha uma segunda-feira. A ordem acima define a primeira semana do novo rodízio."
-              >
-                <input
-                  type="date"
-                  min={teamMinimum}
-                  value={teamDate}
-                  onChange={(e) => setTeamDate(e.target.value)}
-                />
-              </Field>
-            )}
-            {teamChanged && (
-              <Notice tone="neutral">
-                Novo ciclo de {team.length} semanas. A cobertura mínima será
-                recalculada para esta equipe; confira em Horários e regras.
-              </Notice>
-            )}
           </section>
           <section className="panel">
             <h2>A sua unidade</h2>
@@ -411,119 +317,9 @@ export default function SettingsView({
                 }
               />
             </Field>
-            <Field label="Nomes no relatório">
-              <select
-                value={settings.nameStyle}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    nameStyle: e.target.value as "full" | "first",
-                  })
-                }
-              >
-                <option value="full">Nome completo</option>
-                <option value="first">Primeiro nome</option>
-              </select>
-            </Field>
-            <Field
-              label="Mensagem pública no relatório"
-              hint="Esta mensagem será vista por toda a equipe."
-            >
-              <textarea
-                value={settings.publicNote}
-                maxLength={300}
-                onChange={(e) =>
-                  setSettings({ ...settings, publicNote: e.target.value })
-                }
-              />
-            </Field>
-            <WeeklyHoursFields
-              value={settings.contractWeeklyHours}
-              onChange={(value) =>
-                setSettings({ ...settings, contractWeeklyHours: value })
-              }
-              people={team.map((person) => ({
-                name: names[person.id] ?? person.name,
-                limit: limits[person.id],
-              }))}
-              onPersonChange={(index, value) =>
-                setLimits({ ...limits, [team[index].id]: value })
-              }
-            />
-            <p className="footnote">
-              Os limites atualizados valem para semanas não publicadas.
-              Relatórios já publicados mantêm os valores originais.
-            </p>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={settings.demo}
-                onChange={(e) =>
-                  setSettings({ ...settings, demo: e.target.checked })
-                }
-              />{" "}
-              Identificar estes dados como demonstração
-            </label>
-          </section>
-          <PersonSchedules data={data} onSave={onSave} />
-        </div>
-      )}
-      {tab === "rules" && (
-        <div className="settings-rules">
-          <section className="panel">
-            <h2>Dias, horários e folgas</h2>
-            <p>
-              Horas líquidas = permanência menos o intervalo. Cada dia pode ter
-              um horário diferente; as mudanças valem a partir de uma
-              segunda-feira e não alteram semanas já enviadas.
-            </p>
-            <RulesEditor
-              draft={draft}
-              onChange={(value) => {
-                setDraft(value);
-                setPreview(null);
-              }}
-              employees={ruleEmployees}
-              positions={rule.startingPositions}
-              startMonday={effective}
-              avoid={ruleAvoid}
-              sundayRule={settings.sundayRestWeeks ?? DEFAULT_SUNDAY_REST_WEEKS}
-              onSundayRule={(weeks) => {
-                setSettings({ ...settings, sundayRestWeeks: weeks });
-                setPreview(null);
-              }}
-              anchorOffset={(() => {
-                try {
-                  return weeksBetween(anchor, effective);
-                } catch {
-                  return 0;
-                }
-              })()}
-            />
-          </section>
-          <section className="panel">
-            <h2>Quando começa a valer</h2>
-            <Field label="Aplicar regras a partir de (segunda-feira)">
-              <input
-                type="date"
-                value={effective}
-                min={minimumEffective}
-                onChange={(e) => setEffective(e.target.value)}
-              />
-            </Field>
-            <Field
-              label="Segunda-feira de referência do rodízio"
-              hint="É a semana 1 das folgas que giram. Mudar reinicia a contagem."
-            >
-              <input
-                type="date"
-                value={anchor}
-                onChange={(e) => setAnchor(e.target.value)}
-              />
-            </Field>
             <Field
               label="Buscar compensação em até (semanas)"
-              hint="Entre 1 e 26. É salvo com as preferências da equipe."
+              hint="Quando alguém troca uma folga, a Clara procura o dia de volta dentro deste prazo. Entre 1 e 26."
             >
               <input
                 type="number"
@@ -538,11 +334,30 @@ export default function SettingsView({
                 }
               />
             </Field>
-            <Notice>
-              Alterações de horário, folgas e cobertura só valem a partir da
-              data escolhida. Semanas publicadas continuam iguais.
-            </Notice>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={settings.demo}
+                onChange={(e) =>
+                  setSettings({ ...settings, demo: e.target.checked })
+                }
+              />{" "}
+              Identificar estes dados como demonstração
+            </label>
+            <p className="footnote">
+              A mensagem para a equipe e o jeito de mostrar os nomes ficam em
+              Relatório da equipe, ao lado da imagem que a equipe recebe.
+            </p>
           </section>
+          {routineFor &&
+            data.employees.some((person) => person.id === routineFor) && (
+              <PersonRoutineDialog
+                data={data}
+                employeeId={routineFor}
+                onClose={() => setRoutineFor(null)}
+                onSave={onSave}
+              />
+            )}
         </div>
       )}
       {tab === "costs" && (
@@ -575,16 +390,32 @@ export default function SettingsView({
                 }
               />
             </Field>
+            <Field
+              label="Benefícios por pessoa (R$ por mês, opcional)"
+              hint="Vale-transporte, vale-refeição, plano de saúde… Entra só no custo de contratar alguém."
+            >
+              <input
+                type="number"
+                min={0}
+                step={0.01}
+                inputMode="decimal"
+                placeholder="Ex.: 600"
+                value={moneyValue(costs.benefitsPerPerson)}
+                onChange={(e) =>
+                  setCosts({
+                    ...costs,
+                    benefitsPerPerson: parseMoney(e.target.value),
+                  })
+                }
+              />
+            </Field>
             <details className="individual-hours">
               <summary>
                 Salário de cada pessoa (opcional)
                 {Object.keys(costs.salaries ?? {}).length ? " · em uso" : ""}
               </summary>
-              {team.map((person) => (
-                <Field
-                  key={person.id}
-                  label={`Salário · ${names[person.id] ?? person.name}`}
-                >
+              {active.map((person) => (
+                <Field key={person.id} label={`Salário · ${person.name}`}>
                   <input
                     type="number"
                     min={0}
@@ -613,7 +444,7 @@ export default function SettingsView({
             <div className="form-grid">
               <Field
                 label="Divisor mensal de horas"
-                hint="Valor da hora = salário ÷ divisor. Comum: 220."
+                hint={`Valor da hora = salário ÷ divisor. Referência para ${referenceHours} h por semana: ${divisorFor(referenceHours)} (confirme com seu contador).`}
               >
                 <input
                   type="number"
@@ -662,7 +493,14 @@ export default function SettingsView({
                   }
                 />
               </Field>
-              <Field label="Adicional em domingo ou feriado (%)">
+              <Field
+                label="Adicional em domingo ou feriado (%)"
+                hint={
+                  costs.everySundayPremium
+                    ? "Vale no feriado oficial e em todo domingo trabalhado."
+                    : "Vale no feriado oficial e no domingo de folga trabalhado."
+                }
+              >
                 <input
                   type="number"
                   min={0}
@@ -677,6 +515,25 @@ export default function SettingsView({
                 />
               </Field>
             </div>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={costs.everySundayPremium ?? false}
+                onChange={(event) =>
+                  setCosts({
+                    ...costs,
+                    everySundayPremium: event.target.checked || undefined,
+                  })
+                }
+              />
+              A convenção paga o adicional de domingo em todo domingo trabalhado
+            </label>
+            <p className="footnote">
+              Desmarcado: quem trabalha no domingo como dia normal da escala
+              recebe o adicional de dia normal; o de domingo vale quando a
+              pessoa é chamada no domingo de folga. Feriado oficial sempre usa o
+              adicional de domingo ou feriado.
+            </p>
             <div className="form-grid">
               <Field
                 label="Encargos sobre o salário"
@@ -745,13 +602,17 @@ export default function SettingsView({
                   })
                 }
               />
-              Somar o reflexo da hora extra frequente no descanso semanal (≈ +1/6)
+              Somar o reflexo da hora extra frequente no descanso semanal (≈
+              +1/6)
             </label>
             <p className="footnote">
               Primeiro contamos as horas acima do limite diário; depois, as
-              acima do limite semanal, sem contar a mesma hora duas vezes. É uma
-              estimativa gerencial: não inclui adicional noturno, ponto ou
-              regras da convenção coletiva.
+              acima do limite semanal, sem contar a mesma hora duas vezes. A
+              hora acima do limite semanal fica no dia de folga trabalhado; sem
+              folga trabalhada, num dia comum. Ponto facultativo e data da
+              empresa não são feriado: usam o adicional de dia normal. É uma
+              estimativa gerencial: não inclui adicional noturno, ponto nem
+              outras regras da convenção coletiva.
             </p>
             <button
               type="button"
@@ -759,14 +620,17 @@ export default function SettingsView({
               onClick={() =>
                 setCosts({
                   ...DEFAULT_COSTS,
+                  monthlyDivisor: divisorFor(referenceHours),
                   defaultMonthlySalary: costs.defaultMonthlySalary,
                   salaries: costs.salaries,
                   chargesPercent: costs.chargesPercent,
                   overtimeReflex: costs.overtimeReflex,
+                  everySundayPremium: costs.everySundayPremium,
+                  benefitsPerPerson: costs.benefitsPerPerson,
                 })
               }
             >
-              Voltar aos padrões (220h · 50% · 100%)
+              Voltar aos padrões ({divisorFor(referenceHours)}h · 50% · 100%)
             </button>
           </section>
         </div>
@@ -779,6 +643,28 @@ export default function SettingsView({
           <button className="button primary" onClick={prepare}>
             Revisar alterações <ArrowRight size={17} />
           </button>
+        </div>
+      )}
+      {tab === "team" && (
+        <div className="settings-extra">
+          {/* Saved on its own, apart from the unit above. */}
+          <BreaksPlanner data={data} onSave={onSave} />
+          {onTeams && (
+            <aside className="panel team-or-teams" aria-label="Outras equipes">
+              <p>
+                <strong>Tem outra loja ou um setor com escala própria?</strong>{" "}
+                Cada um vira uma equipe separada, com as suas pessoas, folgas e
+                relatório.
+              </p>
+              <button
+                type="button"
+                className="button secondary small"
+                onClick={onTeams}
+              >
+                <Users size={15} /> Ver ou criar equipes
+              </button>
+            </aside>
+          )}
         </div>
       )}
       {tab === "data" && (
@@ -840,7 +726,7 @@ export default function SettingsView({
               >
                 <Upload size={17} /> Importar backup
               </button>
-              <small>Formato CLARA · esquema versão 1 · até 10 MB</small>
+              <small>Formato CLARA · esquema versão 2 · até 25 MB</small>
             </section>
           </div>
           <section className="panel recovery-panel">
@@ -874,8 +760,7 @@ export default function SettingsView({
             <span>Fuso: America/Bahia</span>
             <span>Armazenamento: IndexedDB</span>
             <span>
-              CLARA 2.11 · {data.employees.filter((e) => e.active).length}{" "}
-              pessoas
+              CLARA {APP_VERSION} · {active.length} pessoas
             </span>
           </div>
         </>
@@ -887,24 +772,7 @@ export default function SettingsView({
           onClose={() => setPreview(null)}
         >
           <div className="preview-box">
-            {tab === "rules" ? (
-              <>
-                <h3>Novas regras em {fmt(effective)}</h3>
-                <ul className="rules-summary">
-                  {previewWeek?.days.map((day) => (
-                    <li key={day.date}>
-                      <strong>{shortDays[day.weekday]}</strong>{" "}
-                      {day.closed
-                        ? "Fechado"
-                        : `${shiftLabel(day.shift)} · ${hours(liquidMinutes(day.shift))} · intervalo ${day.shift.breakMinutes}min · mínimo ${day.minimum}`}
-                    </li>
-                  ))}
-                </ul>
-                {previewWeek?.restRhythm && (
-                  <p>{rhythmLabel(previewWeek.restRhythm)}.</p>
-                )}
-              </>
-            ) : tab === "costs" ? (
+            {tab === "costs" ? (
               <>
                 <h3>Estimativa de custos (só gestão)</h3>
                 <p>
@@ -913,9 +781,16 @@ export default function SettingsView({
                     ? `R$ ${costs.defaultMonthlySalary.toLocaleString("pt-BR")}`
                     : "não informado"}
                   . {Object.keys(costs.salaries ?? {}).length} salário(s)
-                  individual(is). Divisor {costs.monthlyDivisor}h; adicionais{" "}
-                  {costs.overtimePercent}% e {costs.sundayHolidayPercent}% em
-                  domingo/feriado.
+                  individual(is).
+                  {costs.benefitsPerPerson
+                    ? ` Benefícios por pessoa: R$ ${costs.benefitsPerPerson.toLocaleString("pt-BR")} por mês.`
+                    : ""}{" "}
+                  Divisor {costs.monthlyDivisor}h; adicionais{" "}
+                  {costs.overtimePercent}% e {costs.sundayHolidayPercent}% em{" "}
+                  {costs.everySundayPremium
+                    ? "todo domingo e feriado oficial"
+                    : "domingo de folga e feriado oficial"}
+                  .
                 </p>
                 <p>
                   Limite diário:{" "}
@@ -925,35 +800,14 @@ export default function SettingsView({
               </>
             ) : (
               <>
-                <h3>{settings.companyName}</h3>
-                <p>{team.map((e) => names[e.id]).join(" · ")}</p>
-                {teamChanged && (
-                  <p>
-                    {team.length} pessoas · novo ciclo em {fmt(teamDate)}.
-                    Publicações e equipe anterior preservadas no histórico.
-                  </p>
+                <h3>{preview.settings.companyName}</h3>
+                <p>
+                  Compensação de folgas em até{" "}
+                  {preview.settings.compensationWindowWeeks} semana(s).
+                </p>
+                {preview.settings.demo && (
+                  <p>Dados marcados como demonstração.</p>
                 )}
-                <p>
-                  Máximo semanal padrão:{" "}
-                  {settings.contractWeeklyHours
-                    ? `${settings.contractWeeklyHours}h`
-                    : "não definido"}
-                  . Limites individuais prevalecem.
-                </p>
-                {team
-                  .filter((person) => limits[person.id] !== undefined)
-                  .map((person) => (
-                    <p key={person.id}>
-                      {names[person.id]}: {limits[person.id]}h por semana.
-                    </p>
-                  ))}
-                <p>
-                  Relatório com{" "}
-                  {settings.nameStyle === "full"
-                    ? "nomes completos"
-                    : "primeiros nomes"}
-                  .
-                </p>
               </>
             )}
             <p>
@@ -961,15 +815,6 @@ export default function SettingsView({
               preservada(s).
             </p>
           </div>
-          {tab === "rules" && (
-            <Issues
-              issues={(previewWeek?.issues ?? []).filter(
-                (issue) =>
-                  issue.code === "contract_hours" ||
-                  issue.code === "rest_interval",
-              )}
-            />
-          )}
           {error && <Notice tone="red">{error}</Notice>}
           <div className="dialog-actions">
             <button

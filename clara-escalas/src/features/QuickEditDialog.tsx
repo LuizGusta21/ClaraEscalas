@@ -3,7 +3,9 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
+  CalendarClock,
   CalendarX2,
+  ChartGantt,
   Check,
   Clock3,
   Coffee,
@@ -14,7 +16,20 @@ import {
   UserRoundX,
 } from "lucide-react";
 import type { AbsenceInput, AppData, Shift, SwapInput } from "../domain/types";
-import { getWeek, latestPublication, shiftOfPerson } from "../domain/engine";
+import {
+  getWeek,
+  latestPublication,
+  sameShift,
+  shiftOfPerson,
+} from "../domain/engine";
+import {
+  dayWindow,
+  hasTurns,
+  isCoverageIssue,
+  missingPeople,
+  turnGroups,
+  turnOfPerson,
+} from "../domain/dayTurns";
 import { startRevision } from "../domain/mutations";
 import {
   applyDayOff,
@@ -25,19 +40,30 @@ import {
   previewShiftChange,
   type DayChangePreview,
 } from "../domain/adjustments";
-import { suggestOvertimeCover } from "../domain/capacity";
+import { suggestOvertimeCover, type CoverSuggestion } from "../domain/capacity";
 import {
   costSettings,
   formatMoney,
   overtimeCost,
   weekOvertime,
 } from "../domain/overtime";
-import { liquidMinutes, shiftLabel } from "../domain/hours";
+import {
+  breakOffset,
+  liquidMinutes,
+  shiftDuration,
+  shiftLabel,
+} from "../domain/hours";
 import { modelForWeek, nextRestChange, restDays } from "../domain/rotation";
 import { rhythmLabel } from "../domain/restPlan";
 import { addDays, weeksBetween } from "../domain/dates";
 import { Avatar, Dialog, Field, Notice } from "../components/ui";
-import { fmt, hours, restingOnly, shortDays } from "../components/format";
+import {
+  firstName,
+  fmt,
+  hours,
+  restingOnly,
+  shortDays,
+} from "../components/format";
 
 type Step = "menu" | "shift" | "extra" | "dayoff" | "hours" | "preview";
 
@@ -71,8 +97,12 @@ export function ChangeSummary({
       ).map((date) => preview.after.days.findIndex((day) => day.date === date)),
     ),
   ];
-  const before = weekOvertime(preview.before, data.settings);
-  const after = weekOvertime(preview.after, data.settings);
+  const before = weekOvertime(preview.before, data.settings, data.events);
+  const after = weekOvertime(
+    preview.after,
+    data.settings,
+    preview.afterEvents ?? data.events,
+  );
   return (
     <div className="before-after" aria-label="Antes e depois">
       <div className="before-after-days">
@@ -145,6 +175,32 @@ export function ChangeSummary({
   );
 }
 
+/** Drops inherited routine fields (lunch position, agreed overtime) that no longer fit the edited hours. */
+function sanitizeShiftForEdit(shift: Shift): Shift {
+  try {
+    const net = liquidMinutes(shift);
+    const duration = shiftDuration(shift);
+    const next: Shift = { ...shift };
+    if (next.breakStart !== undefined) {
+      const offset = breakOffset(next);
+      if (
+        next.breakMinutes <= 0 ||
+        offset === undefined ||
+        offset <= 0 ||
+        offset + next.breakMinutes >= duration
+      )
+        delete next.breakStart;
+    }
+    if (next.overtimeMinutes !== undefined && next.overtimeMinutes >= net) {
+      delete next.overtimeMinutes;
+      delete next.overtimeAt;
+    }
+    return next;
+  } catch {
+    return shift;
+  }
+}
+
 /**
  * Direct edit from the week or the agenda: one target (a day or a person on a
  * day), a few everyday actions, and always a before → after preview.
@@ -158,6 +214,8 @@ export default function QuickEditDialog({
   onAbsence,
   onSelectPerson,
   onUndo,
+  onRoutine,
+  onDayMap,
 }: {
   data: AppData;
   target: QuickEditTarget;
@@ -170,6 +228,10 @@ export default function QuickEditDialog({
   onSelectPerson?: (employeeId: string) => void;
   /** Undo one adjustment of this person or day (preview and confirmation). */
   onUndo?: (eventId: string) => void;
+  /** Opens the person's usual hours: shift, lunch and agreed overtime (2.12). */
+  onRoutine?: (employeeId: string) => void;
+  /** Opens the day hour by hour (2.12). */
+  onDayMap?: () => void;
 }) {
   const week = useMemo(
     () => getWeek(data, target.monday),
@@ -190,6 +252,7 @@ export default function QuickEditDialog({
   const [called, setCalled] = useState<string[]>(
     person && restingOnly(day).includes(person.id) ? [person.id] : [],
   );
+  const [callTurn, setCallTurn] = useState<number | undefined>(undefined);
   const [preview, setPreview] = useState<DayChangePreview | null>(null);
   const [coverId, setCoverId] = useState("");
   const [compensateDate, setCompensateDate] = useState("");
@@ -208,7 +271,10 @@ export default function QuickEditDialog({
           : day.dayOff?.includes(person.id)
             ? "Folga avulsa neste dia"
             : "Folga neste dia";
-  const deficit = !day.closed && day.working.length < day.minimum;
+  const missing = missingPeople(day);
+  const deficit = missing > 0;
+  const divided = hasTurns(day);
+  const ownTurn = person ? turnOfPerson(day, person.id) : undefined;
   async function run(task: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -226,7 +292,7 @@ export default function QuickEditDialog({
         previewShiftChange(data, {
           date: target.date,
           ...(person ? { employeeId: person.id } : {}),
-          shift,
+          shift: sanitizeShiftForEdit(shift),
         }),
       );
       setStep("preview");
@@ -235,12 +301,17 @@ export default function QuickEditDialog({
       setError((cause as Error).message);
     }
   }
-  function showExtraPreview(ids: string[]) {
+  function showExtraPreview(ids: string[], calls?: CoverSuggestion[]) {
     try {
       setPreview(
         previewExtraDuties(
           data,
-          ids.map((employeeId) => ({ date: target.date, employeeId })),
+          calls ??
+            ids.map((employeeId) => ({
+              date: target.date,
+              employeeId,
+              ...(callTurn !== undefined ? { turn: callTurn } : {}),
+            })),
         ),
       );
       setAcknowledge(false);
@@ -289,15 +360,16 @@ export default function QuickEditDialog({
   function coverWithOvertime() {
     const plan = suggestOvertimeCover(data, target.monday);
     if (plan.blocked) return setError(plan.blocked);
-    const ids = plan.suggestions
-      .filter((suggestion) => suggestion.date === target.date)
-      .map((suggestion) => suggestion.employeeId);
+    const calls = plan.suggestions.filter(
+      (suggestion) => suggestion.date === target.date,
+    );
+    const ids = calls.map((suggestion) => suggestion.employeeId);
     if (!ids.length)
       return setError(
         "Ninguém de folga pode cobrir sem ficar sete dias seguidos ou com descanso menor que 11h. Considere trocar folgas, autorizar a operação reduzida ou contratar.",
       );
     setCalled(ids);
-    showExtraPreview(ids);
+    showExtraPreview(ids, calls);
   }
   // A call or a day off changes who works, so remaining gaps of the week need a
   // fresh decision.
@@ -305,13 +377,13 @@ export default function QuickEditDialog({
     preview !== null &&
     preview.kind !== "shift" &&
     preview.after.issues.some(
-      (issue) => issue.code === "coverage" && !issue.authorized,
+      (issue) => isCoverageIssue(issue) && !issue.authorized,
     );
   const title = person
     ? `${person.name} · ${day.label.toLowerCase()}, ${fmt(day.date)}`
     : `${day.label}, ${fmt(day.date)}`;
   const personWeek = person
-    ? weekOvertime(week, data.settings)[person.id]
+    ? weekOvertime(week, data.settings, data.events)[person.id]
     : undefined;
   // Adjustments on this person and date that can be undone on their own.
   const undoable = data.events.flatMap((event) => {
@@ -337,8 +409,8 @@ export default function QuickEditDialog({
           title: `Desfazer ${what}`,
           detail:
             event.start === event.end
-              ? `${person.name.split(" ")[0]} volta à escala em ${fmt(event.start)}.`
-              : `${person.name.split(" ")[0]} volta à escala de ${fmt(event.start)} a ${fmt(event.end)}.`,
+              ? `${firstName(person.name)} volta à escala em ${fmt(event.start)}.`
+              : `${firstName(person.name)} volta à escala de ${fmt(event.start)} a ${fmt(event.end)}.`,
         },
       ];
     }
@@ -367,7 +439,7 @@ export default function QuickEditDialog({
         {
           id: event.id,
           title: "Cancelar a chamada extra",
-          detail: `${person.name.split(" ")[0]} volta a folgar em ${fmt(event.date)}.`,
+          detail: `${firstName(person.name)} volta a folgar em ${fmt(event.date)}.`,
         },
       ];
     if (
@@ -400,7 +472,7 @@ export default function QuickEditDialog({
           ? (status ?? undefined)
           : day.closed
             ? "Unidade fechada"
-            : `${shiftLabel(day.shift)} · ${day.working.length} em serviço · mínimo ${day.minimum}`
+            : `${dayWindow(day)} · ${day.working.length} em serviço · mínimo ${day.minimum}`
       }
       onClose={onClose}
       wide={step === "preview" || step === "hours"}
@@ -492,7 +564,7 @@ export default function QuickEditDialog({
                   <Clock3 size={20} />
                   <span>
                     <strong>
-                      Mudar horário só de {person.name.split(" ")[0]} neste dia
+                      Mudar horário só de {firstName(person.name)} neste dia
                     </strong>
                     <small>Entrada, saída e intervalo de hoje.</small>
                   </span>
@@ -537,6 +609,17 @@ export default function QuickEditDialog({
                 </span>
               </button>
             )}
+            {person && onRoutine && (
+              <button type="button" onClick={() => onRoutine(person.id)}>
+                <CalendarClock size={20} />
+                <span>
+                  <strong>Horário fixo de {firstName(person.name)}</strong>
+                  <small>
+                    Turno, almoço e hora extra combinada, toda semana.
+                  </small>
+                </span>
+              </button>
+            )}
             {!person && !day.closed && (
               <>
                 <button
@@ -547,7 +630,11 @@ export default function QuickEditDialog({
                   <Clock3 size={20} />
                   <span>
                     <strong>Mudar horário deste dia</strong>
-                    <small>Vale para quem trabalha em {fmt(day.date)}.</small>
+                    <small>
+                      {divided
+                        ? `Um horário só para todos em ${fmt(day.date)}, no lugar dos turnos.`
+                        : `Vale para quem trabalha em ${fmt(day.date)}.`}
+                    </small>
                   </span>
                 </button>
                 {deficit && (
@@ -560,16 +647,14 @@ export default function QuickEditDialog({
                     <span>
                       <strong>Cobrir com hora extra</strong>
                       <small>
-                        Falta {day.minimum - day.working.length}. A Clara sugere
-                        quem está de folga e pode vir.
+                        {missing === 1 ? "Falta 1" : `Faltam ${missing}`}. A
+                        Clara sugere quem está de folga e pode vir.
                       </small>
                     </span>
                   </button>
                 )}
-                {week.days.filter(
-                  (entry) =>
-                    !entry.closed && entry.working.length < entry.minimum,
-                ).length > 1 && (
+                {week.days.filter((entry) => missingPeople(entry) > 0).length >
+                  1 && (
                   <button
                     type="button"
                     disabled={published || busy}
@@ -594,6 +679,17 @@ export default function QuickEditDialog({
                     <span>
                       <strong>Chamar alguém de folga</strong>
                       <small>Escolha quem vem trabalhar neste dia.</small>
+                    </span>
+                  </button>
+                )}
+                {onDayMap && (
+                  <button type="button" onClick={onDayMap}>
+                    <ChartGantt size={20} />
+                    <span>
+                      <strong>Ver o dia hora a hora</strong>
+                      <small>
+                        Quem trabalha, quem está no almoço e onde falta gente.
+                      </small>
                     </span>
                   </button>
                 )}
@@ -624,30 +720,44 @@ export default function QuickEditDialog({
           )}
           {!person && (
             <div className="quick-people">
-              <div>
-                <span className="micro-label">QUEM TRABALHA</span>
-                {day.working.length ? (
-                  day.working.map((id) => {
-                    const employee = week.employees.find((e) => e.id === id)!;
-                    return (
-                      <button
-                        type="button"
-                        key={id}
-                        className="person person-button"
-                        onClick={() => onSelectPerson?.(id)}
-                      >
-                        <Avatar employee={employee} small />
-                        {employee.name}
-                        {day.personShifts?.[id] && (
-                          <small> {shiftLabel(day.personShifts[id])}</small>
-                        )}
-                      </button>
-                    );
-                  })
-                ) : (
-                  <span className="no-rest">Ninguém</span>
-                )}
-              </div>
+              {turnGroups(day).map((turn, index) => (
+                <div key={turn.label}>
+                  <span
+                    className={`micro-label ${divided ? `quick-turn turn-${index}` : ""}`}
+                  >
+                    {divided ? (
+                      <>
+                        <i aria-hidden="true" />
+                        {turn.label} · {shiftLabel(turn.shift)}
+                      </>
+                    ) : (
+                      "QUEM TRABALHA"
+                    )}
+                  </span>
+                  {turn.people.length ? (
+                    turn.people.map((id) => {
+                      const employee = week.employees.find((e) => e.id === id)!;
+                      const own = day.personShifts?.[id];
+                      return (
+                        <button
+                          type="button"
+                          key={id}
+                          className="person person-button"
+                          onClick={() => onSelectPerson?.(id)}
+                        >
+                          <Avatar employee={employee} small />
+                          {employee.name}
+                          {own && !sameShift(own, turn.shift) && (
+                            <small> {shiftLabel(own)}</small>
+                          )}
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <span className="no-rest">Ninguém</span>
+                  )}
+                </div>
+              ))}
               <div>
                 <span className="micro-label">QUEM FOLGA</span>
                 {restingOnly(day).length ? (
@@ -694,11 +804,23 @@ export default function QuickEditDialog({
       )}
       {step === "shift" && (
         <>
-          <p>
-            Horário atual: <strong>{shiftLabel(currentShift)}</strong>,
-            intervalo de {currentShift.breakMinutes} min. A mudança vale só para{" "}
-            {fmt(day.date)}; para mudar sempre, use Horários e regras.
-          </p>
+          {!person && divided ? (
+            <p>
+              Neste dia a equipe se divide em{" "}
+              {turnGroups(day)
+                .map((turn) => `${turn.label} (${shiftLabel(turn.shift)})`)
+                .join(" e ")}
+              . O horário abaixo vale para todos, no lugar dos turnos, e só em{" "}
+              {fmt(day.date)}. Para mudar sempre, use Montar escala.
+            </p>
+          ) : (
+            <p>
+              Horário atual: <strong>{shiftLabel(currentShift)}</strong>,
+              intervalo de {currentShift.breakMinutes} min. A mudança vale só
+              para {fmt(day.date)}; para mudar sempre, use{" "}
+              {person ? "Horário fixo desta pessoa" : "Montar escala"}.
+            </p>
+          )}
           <div className="form-grid three">
             <Field label="Nova entrada">
               <input
@@ -753,36 +875,80 @@ export default function QuickEditDialog({
         </>
       )}
       {step === "extra" && (
-        <fieldset className="quick-pick">
-          <legend>Quem vem trabalhar em {fmt(day.date)}?</legend>
-          {restingOnly(day)
-            .filter((id) => !day.dayOff?.includes(id))
-            .map((id) => {
-            const employee = week.employees.find((e) => e.id === id)!;
-            return (
-              <label key={id} className="checkbox">
-                <input
-                  type="checkbox"
-                  checked={called.includes(id)}
-                  onChange={(event) =>
-                    setCalled(
-                      event.target.checked
-                        ? [...called, id]
-                        : called.filter((value) => value !== id),
-                    )
-                  }
-                />{" "}
-                {employee.name}
-              </label>
-            );
-          })}
-        </fieldset>
+        <>
+          {divided &&
+            (() => {
+              const versionTurns = modelForWeek(data, target.monday).turns;
+              const activeTurns =
+                versionTurns
+                  ?.map((turn, index) => ({
+                    index,
+                    label: turn.label,
+                    shift: turn.shifts[day.weekday],
+                  }))
+                  .filter(
+                    (
+                      entry,
+                    ): entry is { index: number; label: string; shift: Shift } =>
+                      entry.shift !== null,
+                  ) ?? [];
+              return activeTurns.length > 1 ? (
+                <Field label="Turno da chamada">
+                  <select
+                    value={callTurn === undefined ? "" : String(callTurn)}
+                    onChange={(event) =>
+                      setCallTurn(
+                        event.target.value === ""
+                          ? undefined
+                          : Number(event.target.value),
+                      )
+                    }
+                  >
+                    <option value="">Automático (turno com menos gente)</option>
+                    {activeTurns.map((entry) => (
+                      <option key={entry.index} value={entry.index}>
+                        {entry.label} ({shiftLabel(entry.shift)})
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : null;
+            })()}
+          <fieldset className="quick-pick">
+            <legend>Quem vem trabalhar em {fmt(day.date)}?</legend>
+            {restingOnly(day)
+              .filter((id) => !day.dayOff?.includes(id))
+              .map((id) => {
+                const employee = week.employees.find((e) => e.id === id)!;
+                return (
+                  <label key={id} className="checkbox">
+                    <input
+                      type="checkbox"
+                      checked={called.includes(id)}
+                      onChange={(event) =>
+                        setCalled(
+                          event.target.checked
+                            ? [...called, id]
+                            : called.filter((value) => value !== id),
+                        )
+                      }
+                    />{" "}
+                    {employee.name}
+                  </label>
+                );
+              })}
+          </fieldset>
+        </>
       )}
       {step === "dayoff" && person && (
         <div className="quick-dayoff">
           <Field
             label="Quem cobre"
-            hint={`Neste dia ficariam ${day.working.length - (coverId ? 0 : 1)}; o mínimo é ${day.minimum}.`}
+            hint={
+              ownTurn?.label
+                ? `Na parte “${ownTurn.label}” ficariam ${ownTurn.people.length - (coverId ? 0 : 1)}; ela pede ${ownTurn.minimum}.`
+                : `Neste dia ficariam ${day.working.length - (coverId ? 0 : 1)}; o mínimo é ${day.minimum}.`
+            }
           >
             <select
               value={coverId}
@@ -917,10 +1083,7 @@ export default function QuickEditDialog({
             <Field
               label="Justificativa para manter cobertura menor"
               hint={`Ainda falta gente em: ${preview.after.days
-                .filter(
-                  (entry) =>
-                    !entry.closed && entry.working.length < entry.minimum,
-                )
+                .filter((entry) => !entry.closed && missingPeople(entry) > 0)
                 .map(
                   (entry) =>
                     `${entry.label.split("-")[0].toLowerCase()} (${entry.working.length} de ${entry.minimum})`,

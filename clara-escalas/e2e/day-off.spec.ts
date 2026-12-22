@@ -43,7 +43,10 @@ for (const viewport of [
       .click();
     await page.getByRole("button", { name: /Dar folga neste dia/ }).click();
     await page.getByLabel("Compensar em").selectOption({ index: 1 });
-    await page.getByRole("button", { name: "Ver como fica" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Ver como fica", exact: true })
+      .click();
     await expect(page.getByRole("dialog")).toContainText("Folga avulsa");
     const acknowledge = page.getByLabel(/Entendo os alertas/);
     if (await acknowledge.count()) await acknowledge.check();

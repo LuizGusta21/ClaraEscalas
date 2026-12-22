@@ -25,8 +25,8 @@ const tips = [
   },
   {
     title: "Pequena pausa, grande diferença",
-    text: "Confira quem cobre os intervalos. Ter pessoas suficientes no total do dia não garante cobertura em cada horário.",
-    target: "planejamento",
+    text: "Confira quem cobre os almoços. Gente suficiente no dia não garante gente em cada horário: em Equipe, Almoço e descanso, a Clara escalona para você.",
+    target: "equipe",
   },
   {
     title: "O combinado também pode melhorar",

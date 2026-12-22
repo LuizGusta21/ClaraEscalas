@@ -12,16 +12,27 @@ import {
   formatMoney,
   overtimeCost,
   overtimeOf,
+  premiumDay,
   WEEKS_PER_MONTH,
   type DayHours,
 } from "./overtime";
 import {
   buildRestPlan,
+  checkArrangement,
+  daysOfMask,
   distributeRest,
-  restQuotas,
-  type RestPlanDraft, daysOfMask, planRestMask } from "./restPlan";
+  planRestMask,
+  ruleDraft,
+  slotRestDays,
+  type ArrangementCheck,
+  type CoverageRestRule,
+  type RestAvoid,
+} from "./restPlan";
+import { MinCostFlow, type FlowEdge } from "./minCostFlow";
+import { referenceSalary } from "./planCost";
 import { planSundayRun } from "./sundayRules";
-import type { CostSettings, RestRhythm, ShortfallPreference } from "./types";
+import { EC141_WORK_DAYS } from "./laborLaw";
+import type { CostSettings, ShortfallPreference } from "./types";
 
 /**
  * Coverage advice (CLARA 2.5): what it takes for the schedule to put, every
@@ -30,8 +41,8 @@ import type { CostSettings, RestRhythm, ShortfallPreference } from "./types";
  *
  * The need always comes from the manager (the minimums of the rules); the
  * team never defines it. For a regular week (no absences or one-off
- * decisions), and over the arrangement cycle (up to 12 weeks), the advice
- * compares:
+ * decisions), and over the whole arrangement cycle (2.14: it was cut at 12
+ * weeks), the advice compares:
  *
  * - keep: the current arrangement already covers every day;
  * - redistribute: moving rest days closes the gaps at no cost;
@@ -46,10 +57,12 @@ import type { CostSettings, RestRhythm, ShortfallPreference } from "./types";
  *   max(highest need, ceil(Σ need ÷ work days))).
  * - fewer: accept fewer people, on the calmest days.
  *
- * "Best arrangement" means what the rule change would build: rests on the
- * days with the most room, calm days first; in the hybrid rhythm the fixed
- * rests avoid the weekend and the weekend turns come on top, so the extra
- * free Sunday is never promised away.
+ * "Best arrangement" means what the rule change would build (checkArrangement,
+ * CLARA 2.14): with fixed rests, each person's rest goes first to a day they
+ * cannot work anyway, only the rests a minimum needs change day, preferred
+ * days come next and the rest go to the days with the most room, calm days
+ * first; in the hybrid rhythm the fixed rests avoid the weekend and the
+ * weekend turns come on top, so the extra free Sunday is never promised away.
  *
  * Costs are in reais when salaries are known and always in "salaries" (the
  * monthly cost divided by one salary), so the cheapest path can be chosen even
@@ -65,6 +78,11 @@ export interface CoveragePerson {
   unavailable?: number[];
   /** Weekdays the person prefers to rest. */
   preferred?: number[];
+  /**
+   * Open-day rest days the person has today in a fixed or hybrid rule: a
+   * reorganization keeps them unless a minimum needs the change.
+   */
+  keepRest?: number[];
 }
 export interface CoveragePolicyInput {
   whenShort?: ShortfallPreference;
@@ -109,57 +127,23 @@ export interface CoverageCase {
    * (0 or absent: not followed). Overtime calls never break it.
    */
   sundayRule?: number;
+  /**
+   * Working-time law of the week (CLARA 2.12, see laborLaw.ts). Under EC
+   * 141/2026 without a collective agreement, no change offers more than
+   * `maxWorkDays` work days, and weekly calls on a rest day that make a
+   * 6-day week fall outside the manager's choices. Absent: no law limits
+   * (the advice of 2.11).
+   */
+  law?: CoverageLaw;
 }
-export interface CoverageRestRule {
-  rhythm: RestRhythm;
-  everyWeeks: number;
-  weekendDays?: number[];
-  /** hybrid: "Manter carga cheia". */
-  keepLoad?: boolean;
+export interface CoverageLaw {
+  ec141: boolean;
+  weeklyHours: number;
+  maxWorkDays: number;
+  agreement: boolean;
 }
-
-/**
- * The rest plan a rule change builds for `workDays` work days: the same
- * rhythm, the hybrid only while it stays valid (one fixed rest at least, with
- * room outside the weekend); otherwise rotating stays rotating and the rest
- * becomes fixed. No rest on open days at all is a fixed plan.
- */
-export function ruleDraft(
-  rule: CoverageRestRule | undefined,
-  openDays: readonly number[],
-  workDays: number,
-): RestPlanDraft {
-  const days = [...new Set(openDays)].sort((a, b) => a - b);
-  const restLeft = days.length - workDays;
-  const fixed: RestPlanDraft = {
-    openDays: days,
-    workDays,
-    rhythm: "fixed",
-    everyWeeks: 1,
-  };
-  if (restLeft <= 0 || !rule) return fixed;
-  const weekend = rule.weekendDays ?? [6];
-  if (
-    rule.rhythm === "hybrid" &&
-    days.filter((day) => !weekend.includes(day)).length >= restLeft
-  )
-    return {
-      openDays: days,
-      workDays,
-      rhythm: "hybrid",
-      everyWeeks: rule.everyWeeks,
-      weekendDays: [...weekend],
-      ...(rule.keepLoad ? { keepLoad: true } : {}),
-    };
-  return rule.rhythm === "rotating"
-    ? {
-        openDays: days,
-        workDays,
-        rhythm: "rotating",
-        everyWeeks: rule.everyWeeks,
-      }
-    : fixed;
-}
+// The rule draft moved to restPlan.ts (2.14); kept here for existing imports.
+export { ruleDraft, type CoverageRestRule };
 
 export type StrategyKind =
   | "keep"
@@ -200,6 +184,8 @@ export interface CoverageStrategy {
   workDays?: number;
   /** fewer: weekdays (and how many people) left below the minimum. */
   shortDays?: { weekday: number; missing: number }[];
+  /** redistribute: whose rest days change, and to which days. */
+  restChanges?: RestChange[];
   /** Estimated monthly cost in BRL; null without the salaries it needs. */
   costPerMonth: number | null;
   /** Monthly cost divided by one salary (always known). */
@@ -207,6 +193,13 @@ export interface CoverageStrategy {
   /** Within the manager's overtime cap and part-time choice. */
   withinPolicy: boolean;
   cautions: string[];
+}
+export interface RestChange {
+  name: string;
+  /** Open-day rest days today. */
+  from: number[];
+  /** Open-day rest days after the reorganization. */
+  to: number[];
 }
 export type CoverageStatus = "enough" | "fixable" | "short";
 export interface CoverageAdvice {
@@ -255,10 +248,13 @@ const WEEKDAY_WORDS = [
   "sábado",
   "domingo",
 ];
-export function dayWords(days: readonly number[]): string {
-  const words = days.map((day) => WEEKDAY_WORDS[day]);
+/** "a, b e c". */
+export function dayWordsList(words: readonly string[]): string {
   if (words.length <= 1) return words.join("");
   return `${words.slice(0, -1).join(", ")} e ${words.at(-1)}`;
+}
+export function dayWords(days: readonly number[]): string {
+  return dayWordsList(days.map((day) => WEEKDAY_WORDS[day]));
 }
 const one = (value: number) =>
   value.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
@@ -284,67 +280,8 @@ export function strategyCostText(strategy: CoverageStrategy): string {
     : `${salaryShareText(strategy.salaryShare)} por mês`;
 }
 
-// ---------------------------------------------------------------------------
-// Min-cost max-flow (successive shortest paths, Bellman–Ford). Tiny graphs:
-// at most 32 people, 7 days and a few dozen unit edges.
-
-interface Edge {
-  to: number;
-  rev: number;
-  cap: number;
-  cost: number;
-}
-class MinCostFlow {
-  readonly graph: Edge[][];
-  constructor(size: number) {
-    this.graph = Array.from({ length: size }, () => []);
-  }
-  add(from: number, to: number, cap: number, cost: number): Edge {
-    const forward: Edge = { to, rev: this.graph[to].length, cap, cost };
-    this.graph[from].push(forward);
-    this.graph[to].push({
-      to: from,
-      rev: this.graph[from].length - 1,
-      cap: 0,
-      cost: -cost,
-    });
-    return forward;
-  }
-  run(source: number, sink: number): number {
-    const size = this.graph.length;
-    let flow = 0;
-    for (;;) {
-      const dist = Array<number>(size).fill(Infinity);
-      const prevNode = Array<number>(size).fill(-1);
-      const prevEdge = Array<number>(size).fill(-1);
-      dist[source] = 0;
-      for (let round = 0; round < size; round++) {
-        let changed = false;
-        for (let node = 0; node < size; node++) {
-          if (dist[node] === Infinity) continue;
-          this.graph[node].forEach((edge, index) => {
-            if (edge.cap > 0 && dist[node] + edge.cost < dist[edge.to]) {
-              dist[edge.to] = dist[node] + edge.cost;
-              prevNode[edge.to] = node;
-              prevEdge[edge.to] = index;
-              changed = true;
-            }
-          });
-        }
-        if (!changed) break;
-      }
-      if (dist[sink] === Infinity) return flow;
-      for (let node = sink; node !== source; node = prevNode[node]) {
-        const edge = this.graph[prevNode[node]][prevEdge[node]];
-        edge.cap -= 1;
-        this.graph[node][edge.rev].cap += 1;
-      }
-      flow += 1;
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
+/** Cost of a call beyond the law's work days: above any overtime difference. */
+const LAW_CALL = 10_000_000;
 
 interface WeekCalls {
   /** Weekdays each person is called on. */
@@ -356,13 +293,17 @@ interface WeekCalls {
  * Calls on rest days for one week: the largest coverage that keeps one weekly
  * rest per person (none needed when a weekday is closed), with the least
  * estimated added overtime, spread evenly. `forbidden` holds "person:day"
- * pairs that would stretch a run of work days beyond six.
+ * pairs that would stretch a run of work days beyond six. `lawDays` (EC
+ * 141/2026 without an agreement): a call that takes someone beyond it comes
+ * only after every call within it, so the largest coverage is kept and the
+ * fewest people pass the law's work days.
  */
 export function assignCalls(
   input: Pick<CoverageCase, "people" | "openDays" | "need" | "shiftMinutes">,
   rests: readonly (readonly number[])[],
   limits: readonly number[],
   forbidden: ReadonlySet<string> = new Set(),
+  lawDays = 7,
 ): WeekCalls {
   const n = input.people.length;
   const closedExists = input.openDays.length < 7;
@@ -385,7 +326,7 @@ export function assignCalls(
   const source = 0;
   const sink = n + 8;
   const flow = new MinCostFlow(n + 9);
-  const used: { person: number; day: number; edge: Edge }[] = [];
+  const used: { person: number; day: number; edge: FlowEdge }[] = [];
   for (let person = 0; person < n; person++) {
     const blocked = (input.people[person].unavailable ?? []).filter((day) =>
       input.openDays.includes(day),
@@ -398,13 +339,21 @@ export function assignCalls(
     const base = input.openDays
       .filter((day) => !off(person, day))
       .reduce((sum, day) => sum + input.shiftMinutes[day], 0);
+    const workDays = input.openDays.filter((day) => !off(person, day)).length;
     const limit = limits[person];
     const over = (minutes: number) => Math.max(0, minutes - limit);
     for (let call = 1; call <= capacity; call++) {
-      // Convex: each extra call adds at least as much overtime as the one before.
+      // Convex: each extra call adds at least as much overtime as the one
+      // before, and a call beyond the law's work days costs more than any
+      // call within them.
       const added =
         over(base + call * callLength) - over(base + (call - 1) * callLength);
-      flow.add(source, 1 + person, 1, Math.round(added) * 4 + call);
+      flow.add(
+        source,
+        1 + person,
+        1,
+        Math.round(added) * 4 + call + (workDays + call > lawDays ? LAW_CALL : 0),
+      );
     }
     for (const day of rest)
       if (missing[day] > 0 && !forbidden.has(`${person}:${day}`))
@@ -428,40 +377,49 @@ export function assignCalls(
 }
 
 function weekHours(
-  input: Pick<CoverageCase, "openDays" | "shiftMinutes">,
+  input: Pick<CoverageCase, "openDays" | "shiftMinutes" | "costs">,
   working: (day: number) => boolean,
+  /** Days worked as a call on a rest day: the weekly excess is theirs first. */
+  called: (day: number) => boolean = () => false,
 ): DayHours[] {
-  return Array.from({ length: 7 }, (_, weekday) => ({
-    date: `d${weekday}`,
-    weekday,
-    minutes:
-      input.openDays.includes(weekday) && working(weekday)
-        ? input.shiftMinutes[weekday]
-        : 0,
-    premium: weekday === 6,
-  }));
+  return Array.from({ length: 7 }, (_, weekday) => {
+    const works = input.openDays.includes(weekday) && working(weekday);
+    const call = works && called(weekday);
+    return {
+      date: `d${weekday}`,
+      weekday,
+      minutes: works ? input.shiftMinutes[weekday] : 0,
+      // The Sunday premium: a call on the Sunday rest, or every Sunday when
+      // the agreement says so (2.14).
+      premium: premiumDay({ weekday }, call, input.costs),
+      ...(call ? { called: true } : {}),
+    };
+  });
 }
 
-function referenceSalary(costs: CostSettings): number | undefined {
-  if (costs.defaultMonthlySalary !== undefined)
-    return costs.defaultMonthlySalary;
-  const values = Object.values(costs.salaries ?? {});
-  return values.length
-    ? values.reduce((sum, value) => sum + value, 0) / values.length
-    : undefined;
-}
-
-/** Shortfall per weekday for rest quotas (rests per weekday). */
-function shortfallOf(
-  input: Pick<CoverageCase, "openDays" | "need">,
+/**
+ * What each position of a coverage case should respect when the rests are
+ * rebuilt for `count` positions: unavailable, preferred and current rest days
+ * (positions beyond the team are newcomers without restrictions).
+ */
+export function coverageAvoid(
+  people: readonly CoveragePerson[],
   count: number,
-  quotas: ReadonlyMap<number, number>,
-): number[] {
-  return Array.from({ length: 7 }, (_, day) =>
-    input.openDays.includes(day)
-      ? Math.max(0, input.need[day] - (count - (quotas.get(day) ?? 0)))
-      : 0,
-  );
+): (RestAvoid | undefined)[] {
+  return Array.from({ length: count }, (_, position) => {
+    const person = people[position];
+    if (!person) return undefined;
+    const row: RestAvoid = {
+      unavailableDays: person.unavailable ?? [],
+      preferredOffDays: person.preferred ?? [],
+      ...(person.keepRest?.length ? { keepRestDays: person.keepRest } : {}),
+    };
+    return row.unavailableDays.length ||
+      row.preferredOffDays.length ||
+      row.keepRestDays
+      ? row
+      : undefined;
+  });
 }
 
 interface Tally {
@@ -497,8 +455,15 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
   const salaryOf = (person: CoveragePerson) =>
     (person.id ? costs.salaries?.[person.id] : undefined) ?? salaryRef;
   const contractMinutes =
-    input.contractWeeklyMinutes ?? STANDARD_WEEKLY_HOURS * 60;
+    input.contractWeeklyMinutes ??
+    (input.law?.weeklyHours ?? STANDARD_WEEKLY_HOURS) * 60;
+  const lawDays = input.law?.maxWorkDays ?? 6;
   const charges = chargesFactor(costs.chargesPercent);
+  // Benefits of one new person per month (2.14): only hiring pays them. In
+  // salaries, so the ranking of the ways compares them too.
+  const benefits = costs.benefitsPerPerson ?? 0;
+  const benefitShare =
+    salaryRef !== undefined && salaryRef > 0 ? benefits / salaryRef : 0;
   const unitCosts: CostSettings = {
     ...costs,
     defaultMonthlySalary: 1,
@@ -604,12 +569,13 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
   const baseOvertimeHoursPerWeek =
     baseOvertime.reduce((sum, value) => sum + value, 0) / 60;
 
-  // Best arrangement, as the rule change would build it (calm days take rests
-  // and gaps first). In the hybrid rhythm, while it stays valid (at least one
-  // fixed rest, room for it outside the weekend), fixed rests avoid the
-  // weekend days and the weekend turns come on top: position p has its turn
-  // in the weeks w with w ≡ p (mod everyWeeks).
-  const planBase = { openDays, need: planNeed };
+  // Best arrangement, exactly as the rule change would build it
+  // (checkArrangement): rests first on days the person cannot work, only the
+  // rests a minimum needs change day, calm days take rests and gaps first. In
+  // the hybrid rhythm, while it stays valid (at least one fixed rest, room
+  // for it outside the weekend), fixed rests avoid the weekend days and the
+  // weekend turns come on top: position p has its turn in the weeks w with
+  // w ≡ p (mod everyWeeks).
   const restRule = input.restRule;
   /** Weekend days and period of the hybrid plan for `days` work days, if any. */
   const turnFor = (days: number) => {
@@ -618,73 +584,30 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
       ? { days: draft.weekendDays ?? [6], everyWeeks: draft.everyWeeks }
       : null;
   };
-  /** The hybrid plan the rule change would build for a team of `count`. */
-  const hybridPlan = (count: number, days: number) =>
-    buildRestPlan(
-      ruleDraft(restRule, openDays, days),
-      count,
-      planNeed,
-      [],
-      priority,
-      Array.from({ length: count }, (_, position) => {
-        const person = input.people[position];
-        return person
-          ? {
-              unavailableDays: person.unavailable ?? [],
-              preferredOffDays: person.preferred ?? [],
-            }
-          : undefined;
-      }),
-    );
-  /** Shortfall per weekday in each week of the best arrangement's cycle. */
-  const bestWeeks = (count: number, days: number): number[][] => {
-    const restLeft = Math.max(0, openDays.length - days);
-    const turn = turnFor(days);
-    const candidates = turn
-      ? openDays.filter((day) => !turn.days.includes(day))
-      : openDays;
-    if (!turn)
-      return [
-        shortfallOf(
-          planBase,
-          count,
-          restQuotas(openDays, restLeft, count, planNeed, priority),
-        ),
-      ];
-    if (restRule?.keepLoad) {
-      const plan = hybridPlan(count, days);
-      return Array.from({ length: turn.everyWeeks }, (_, week) => {
-        const masks = plan.slots.map((_, position) =>
-          planRestMask(plan, position, week),
-        );
-        return Array.from({ length: 7 }, (_, day) => {
-          if (!openDays.includes(day)) return 0;
-          const resting = masks.filter((mask) => mask & (1 << day)).length;
-          return Math.max(0, planNeed[day] - (count - resting));
-        });
-      });
-    }
-    const fixed = shortfallOf(
-      planBase,
-      count,
-      restQuotas(candidates, restLeft, count, planNeed, priority),
-    );
-    return Array.from({ length: turn.everyWeeks }, (_, week) => {
-      let resting = 0;
-      for (let position = 0; position < count; position++)
-        if (
-          (((week - position) % turn.everyWeeks) + turn.everyWeeks) %
-            turn.everyWeeks ===
-          0
-        )
-          resting++;
-      return fixed.map((value, day) =>
-        turn.days.includes(day)
-          ? Math.max(0, planNeed[day] - (count - resting))
-          : value,
+  const arrangements = new Map<string, ArrangementCheck>();
+  /** The best arrangement of `count` positions working `days` days (cached). */
+  const arrangement = (
+    count: number,
+    days: number,
+    minimums: readonly number[] = need,
+  ): ArrangementCheck => {
+    const key = `${count}|${days}|${minimums.join(",")}`;
+    let check = arrangements.get(key);
+    if (!check) {
+      check = checkArrangement(
+        ruleDraft(restRule, openDays, days),
+        count,
+        minimums,
+        priority,
+        coverageAvoid(input.people, count),
       );
-    });
+      arrangements.set(key, check);
+    }
+    return check;
   };
+  /** Shortfall per weekday in each week of the best arrangement's cycle. */
+  const bestWeeks = (count: number, days: number): number[][] =>
+    arrangement(count, days).missing;
   const sumOf = (values: readonly number[]) =>
     values.reduce((total, value) => total + value, 0);
   const best = bestWeeks(n, k);
@@ -720,25 +643,28 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
     : 0;
   /**
    * A caution when the plan a change would build (for `count` people working
-   * `days` days, rests placed by `minimums`) breaks the Sunday rule that the
-   * current schedule keeps.
+   * `days` days, rests placed by the manager's `minimums`) breaks the Sunday
+   * rule that the current schedule keeps.
    */
   const sundayCaution = (
     count: number,
     days: number,
-    minimums: readonly number[],
+    minimums: readonly number[] = need,
   ): string | null => {
     if (!sundayRule) return null;
     let run: number;
     try {
+      const draft = ruleDraft(restRule, openDays, days);
       run = planSundayRun(
-        buildRestPlan(
-          ruleDraft(restRule, openDays, days),
-          count,
-          minimums,
-          [],
-          priority,
-        ),
+        arrangement(count, days, minimums).plan ??
+          buildRestPlan(
+            draft,
+            count,
+            minimums,
+            [],
+            priority,
+            coverageAvoid(input.people, count),
+          ),
       );
     } catch {
       return null;
@@ -829,7 +755,13 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
   // Each round forbids at least one more call, so this always ends.
   for (let round = 0; round <= weeks.length * n * 7; round++) {
     plan = weeks.map((rests, week) =>
-      assignCalls(base, rests, weekLimits[week], forbidden[week]),
+      assignCalls(
+        base,
+        rests,
+        weekLimits[week],
+        forbidden[week],
+        input.law?.maxWorkDays ?? 7,
+      ),
     );
     let repaired = false;
     for (let person = 0; person < n; person++) {
@@ -894,6 +826,8 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
     }
     if (!repaired) break;
   }
+  // Most work days anyone has in a week with the calls (law check).
+  let busiestWeek = 0;
   for (const [week, rests] of weeks.entries()) {
     const limits = weekLimits[week];
     const result = plan[week];
@@ -901,6 +835,11 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
     input.people.forEach((person, index) => {
       const calls = result.calls[index];
       if (!calls.length) return;
+      busiestWeek = Math.max(
+        busiestWeek,
+        openDays.filter((day) => !isOff(rests, index, day)).length +
+          calls.length,
+      );
       const plain = overtimeOf(
         weekHours(base, (day) => !isOff(rests, index, day)),
         limits[index],
@@ -910,6 +849,7 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
         weekHours(
           base,
           (day) => !isOff(rests, index, day) || calls.includes(day),
+          (day) => isOff(rests, index, day) && calls.includes(day),
         ),
         limits[index],
         input.dailyLimitMinutes,
@@ -974,6 +914,12 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
       strategy.cautions.push(
         `Alguém faria ${hoursText(maxPerson)} extras por semana, acima das ${hoursText(policy.maxWeeklyOvertimeHours)} que você aceita.`,
       );
+    if (input.law && calls > 0 && busiestWeek > input.law.maxWorkDays) {
+      strategy.withinPolicy = false;
+      strategy.cautions.push(
+        `Toda semana alguém trabalharia ${busiestWeek} dias. Pela EC 141/2026, a semana tem ${input.law.maxWorkDays} dias de trabalho e 2 de descanso; mais que isso, só com acordo ou convenção coletiva. Chamar na folga deve ser exceção, e a folga trabalhada sem compensar sai em dobro (TST, Súmula 146).`,
+      );
+    }
     if (calls === 0) return strategy.missingPerWeek > 0 ? strategy : null;
     return strategy;
   };
@@ -981,25 +927,26 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
   // More work days per person (for example 5×2 → 6×1).
   const moreDaysStrategy = (): CoverageStrategy | null => {
     if (missingNow === 0) return null;
-    for (let days = k + 1; days <= Math.min(6, openDays.length); days++) {
+    for (
+      let days = k + 1;
+      days <= Math.min(6, openDays.length, lawDays);
+      days++
+    ) {
       const restLeft = openDays.length - days;
       if (bestWeeks(n, days).some((week) => week.some((value) => value > 0)))
         continue;
-      // Fixed rests as the rule change places them; in the hybrid rhythm each
-      // person also rests on the weekend one week in `everyWeeks`.
+      // Rests as the rule change places them (the same plan); in the hybrid
+      // rhythm each person also rests on the weekend one week in
+      // `everyWeeks`. In the rotating rhythm the rests per person are read
+      // from the balanced rows (everyone passes through every slot).
       const turn = turnFor(days);
-      const rows = distributeRest(
-        turn ? openDays.filter((day) => !turn.days.includes(day)) : openDays,
-        restLeft,
-        n,
-        planNeed,
-        [],
-        priority,
-      );
-      const plan = turn ? hybridPlan(n, days) : null;
+      const plan = arrangement(n, days).plan;
+      const rows = plan
+        ? slotRestDays(plan)
+        : distributeRest(openDays, restLeft, n, planNeed, [], priority);
       // Position p has its first weekend turn in week p.
       const turnRows = rows.map((row, position) =>
-        plan ? daysOfMask(planRestMask(plan, position, position)) : row,
+        plan && turn ? daysOfMask(planRestMask(plan, position, position)) : row,
       );
       let units = 0;
       let money: number | null = 0;
@@ -1099,11 +1046,15 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
         strategy.cautions.push(
           `Cada pessoa faria até ${hoursText(maxPerson)} extras por semana, acima das ${hoursText(policy.maxWeeklyOvertimeHours)} que você aceita.`,
         );
-      const sunday = sundayCaution(n, days, planNeed);
+      const sunday = sundayCaution(n, days);
       if (sunday) {
         strategy.withinPolicy = false;
         strategy.cautions.push(sunday);
       }
+      if (input.law?.ec141 && days > EC141_WORK_DAYS)
+        strategy.cautions.push(
+          "Seis dias por semana só valem pelo acordo ou convenção coletiva que você informou, com a compensação no mesmo mês (EC 141/2026). Confira as regras da sua categoria.",
+        );
       return strategy;
     }
     return null;
@@ -1188,8 +1139,14 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
     strategy.newPersonHours = plans.map((plan) => plan.minutes / 60);
     strategy.newPersonDays = plans.map((plan) => plan.days);
     strategy.partTimeBasis = current ? "current" : "reorganized";
-    strategy.salaryShare = share;
-    strategy.costPerMonth = salaryRef === undefined ? null : share * salaryRef;
+    // Benefits pro rata by hours, like the salary (2.14).
+    const hoursShare = plans.reduce(
+      (sum, plan) => sum + plan.minutes / contractMinutes,
+      0,
+    );
+    strategy.salaryShare = share + hoursShare * benefitShare;
+    strategy.costPerMonth =
+      salaryRef === undefined ? null : strategy.salaryShare * salaryRef;
     strategy.withinPolicy = policy.partTimeOk;
     if (!current)
       strategy.cautions.push(
@@ -1245,11 +1202,24 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
     strategy.newPeople = added;
     if (stillShort)
       strategy.cautions.push(
-        "Com esse jeito de folgar, contratar não resolve: mude os dias de trabalho ou o jeito de folgar em Horários e regras.",
+        "Com esse jeito de folgar, contratar não resolve: mude os dias de trabalho ou o jeito de folgar em Montar escala.",
       );
-    strategy.salaryShare = added * charges;
+    // The count assumes the best arrangement: when it moves someone's rest
+    // of today, say so (adding people keeps the agreed rests as they are).
+    const hiredPlan = stillShort ? null : arrangement(n + added, k).plan;
+    if (
+      hiredPlan &&
+      slotRestDays(hiredPlan).some((row, position) => {
+        const from = input.people[position]?.keepRest;
+        return from !== undefined && from.join(",") !== row.join(",");
+      })
+    )
+      strategy.cautions.push(
+        "Depois de cadastrar quem entrar, use “Reorganizar as folgas”: algumas folgas de hoje mudam de dia para todos os dias terem o mínimo.",
+      );
+    strategy.salaryShare = added * (charges + benefitShare);
     strategy.costPerMonth =
-      salaryRef === undefined ? null : added * charges * salaryRef;
+      salaryRef === undefined ? null : strategy.salaryShare * salaryRef;
     if (n + added > maxTeam)
       strategy.cautions.push(
         `A Clara organiza equipes de até ${maxTeam} pessoas por unidade.`,
@@ -1288,11 +1258,12 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
     strategy.cautions.push(
       "O atendimento fica mais lento nesses dias, e qualquer falta deixa o dia ainda mais curto.",
     );
+    // The minimums the action saves (acceptedMinimums): never below 1.
     const sunday = sundayCaution(
       n,
       k,
-      planNeed.map((value, day) =>
-        Math.max(blocked[day] + 1, value - worst[day]),
+      need.map((value, day) =>
+        openDays.includes(day) ? Math.max(1, value - worst[day]) : 0,
       ),
     );
     if (sunday) {
@@ -1308,15 +1279,33 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
   else status = "short";
 
   if (status === "fixable") {
+    // Who changes rest days: the same plan the action saves.
+    const plan = arrangement(n, k).plan;
+    const restChanges: RestChange[] = [];
+    if (plan)
+      slotRestDays(plan).forEach((to, position) => {
+        const person = input.people[position];
+        const from = person?.keepRest;
+        if (person && from && from.join(",") !== to.join(","))
+          restChanges.push({ name: person.name, from: [...from], to });
+      });
+    const allDays = `os ${openDays.length} dias abertos ficam com o mínimo`;
     const strategy = common(
       "redistribute",
       "Reorganizar as folgas",
-      `Sem custo e sem contratar: as folgas passam para os dias com mais gente sobrando, e os ${openDays.length} dias abertos ficam com o mínimo.`,
+      !plan || !input.people.some((person) => person.keepRest)
+        ? `Sem custo e sem contratar: as folgas passam para os dias com mais gente sobrando, e ${allDays}.`
+        : restChanges.length === 1
+          ? `Sem custo e sem contratar: só ${restChanges[0].from.length === 1 ? "a folga" : "as folgas"} de ${restChanges[0].name} ${restChanges[0].from.length === 1 ? "muda" : "mudam"} (${dayWords(restChanges[0].from)} → ${dayWords(restChanges[0].to)}), e ${allDays}.`
+          : restChanges.length <= 3
+            ? `Sem custo e sem contratar: só as folgas de ${dayWordsList(restChanges.map((change) => change.name))} mudam de dia, e ${allDays}.`
+            : `Sem custo e sem contratar: ${restChanges.length} pessoas mudam o dia de folga, e ${allDays}.`,
     );
     strategy.covers = true;
     strategy.missingPerWeek = 0;
     strategy.coveredDays = openDays.length;
-    const sunday = sundayCaution(n, k, planNeed);
+    if (restChanges.length) strategy.restChanges = restChanges;
+    const sunday = sundayCaution(n, k);
     if (sunday) {
       strategy.withinPolicy = false;
       strategy.cautions.push(sunday);
@@ -1428,10 +1417,12 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
     cautions.push(
       "Sem sobra em alguns dias: uma falta ou férias já deixa o dia abaixo do mínimo.",
     );
-  const breakEven = breakEvenHours(costs);
+  const breakEven = breakEvenHours(costs, salaryRef);
   if (status !== "enough") {
     tips.push(
-      `Um salário equivale a cerca de ${Math.round(breakEven)} h extras por mês. Passando disso com frequência, contratar costuma sair mais barato.`,
+      benefits && salaryRef !== undefined
+        ? `Uma contratação (salário, encargos e benefícios) equivale a cerca de ${Math.round(breakEven)} h extras por mês. Passando disso com frequência, contratar costuma sair mais barato.`
+        : `Um salário equivale a cerca de ${Math.round(breakEven)} h extras por mês. Passando disso com frequência, contratar costuma sair mais barato.`,
     );
     if (strategies.some((strategy) => strategy.kind === "part-time"))
       tips.push(
@@ -1443,6 +1434,15 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
     )
       tips.push(
         "Com acordo escrito, a hora extra pode virar folga em um dia calmo em até 6 meses (banco de horas, CLT, art. 59, § 5º), em vez de ser paga.",
+      );
+    if (
+      input.law?.ec141 &&
+      !input.law.agreement &&
+      k < Math.min(6, openDays.length) &&
+      k >= lawDays
+    )
+      tips.push(
+        `Pela EC 141/2026, cada pessoa trabalha até ${lawDays} dias por semana. Passar para 6×1 só com acordo ou convenção coletiva; se a sua categoria tiver, informe em Montar escala.`,
       );
   }
   if (priority.some((level) => level !== 0) && rest > 0)
@@ -1460,7 +1460,9 @@ export function adviseCoverage(input: CoverageCase): CoverageAdvice {
         : "A equipe cobre o mínimo de todos os dias"
       : status === "fixable"
         ? "Reorganizando as folgas, a equipe cobre todos os dias"
-        : `Faltam ${one(missingWeek)} ${missingWeek === 1 ? "dia" : "dias"} de trabalho por semana para ter o mínimo`;
+        : missingWeek === 1
+          ? "Falta 1 dia de trabalho por semana para ter o mínimo"
+          : `Faltam ${one(missingWeek)} dias de trabalho por semana para ter o mínimo`;
   // The detail adds up to the headline: needed − worked + surplus = missing.
   const tenth = (value: number) => Math.round(value * 10) / 10;
   const lostReasons = [

@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { seedData } from "../src/domain/seed";
+import { signup } from "./fixtures";
 import type { DemandProfile } from "../src/domain/demandProfile";
 import type { AppData } from "../src/domain/types";
 
@@ -274,9 +275,7 @@ test("S04 · guia rápido: seis passos, dúvidas comuns e atalhos para cada tela
     .getByRole("button", { name: "Dúvidas comuns", exact: true })
     .click();
   await guide.getByText("Abro aos domingos. Como fica?").click();
-  await expect(guide).toContainText(
-    "Marque o domingo em Equipe e preferências",
-  );
+  await expect(guide).toContainText("Marque o domingo em Montar escala");
   await guide.getByRole("button", { name: /Concluir/ }).click();
   await expect(guide).toHaveCount(0);
   expect(
@@ -303,25 +302,19 @@ test("S05 · primeiros passos depois do cadastro: progresso, guia e ocultar", as
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await page.getByLabel("Nome da unidade").fill("Mercadinho Central");
-  for (const [index, name] of ["Ana", "Rui", "Lia", "Téo", "Bia"].entries())
-    await page
-      .getByLabel(`Nome da pessoa ${index + 1}`, { exact: true })
-      .fill(name);
-  await page.getByRole("radio", { name: "Ainda não sei" }).check();
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page.getByLabel("Segunda-feira de início").fill("2027-01-04");
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Começar minha escala", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Escala da semana", exact: true }),
-  ).toBeVisible();
+  await signup(page, {
+    company: "Mercadinho Central",
+    segment: "Mercado ou mercearia",
+    atOnce: 2,
+    names: ["Ana", "Rui", "Lia", "Téo", "Bia"],
+    startDate: "2027-01-04",
+  });
   const steps = page.getByRole("region", { name: "Primeiros passos" });
   await expect(steps).toBeVisible();
-  await expect(steps.getByLabel("1 de 4 passos feitos")).toBeVisible();
+  // The 2.15 signup already saves the movement profile, so 2 of 4 are done!
+  await expect(steps.getByLabel("2 de 4 passos feitos")).toBeVisible();
   await expect(steps).toContainText("Criar a escala (feito)");
+  await expect(steps).toContainText("Contar como é o movimento (feito)");
   // While the checklist is on screen, the week does not repeat the invite.
   await expect(
     page.getByRole("complementary", { name: "Sugestão para esta semana" }),
@@ -331,19 +324,6 @@ test("S05 · primeiros passos depois do cadastro: progresso, guia e ocultar", as
     .getByRole("dialog", { name: "Guia rápido" })
     .getByRole("button", { name: "Fechar janela" })
     .click();
-  await expect(steps.getByLabel("2 de 4 passos feitos")).toBeVisible();
-  await steps.getByRole("button", { name: "Responder" }).click();
-  const dialog = page.getByRole("dialog", { name: "Como é o seu movimento?" });
-  for (let step = 1; step < 7; step++)
-    await dialog
-      .getByRole("button", { name: "Continuar", exact: true })
-      .click();
-  await dialog.getByRole("button", { name: /Salvar e ver sugestões/ }).click();
-  // Saving ends on Sugestões; going to the week before that races with it.
-  await expect(
-    page.getByRole("heading", { name: "Sugestões", exact: true }),
-  ).toBeVisible();
-  await page.goto("/#semana");
   await expect(steps.getByLabel("3 de 4 passos feitos")).toBeVisible();
   await steps.getByRole("button", { name: "Ocultar primeiros passos" }).click();
   await expect(steps).toHaveCount(0);

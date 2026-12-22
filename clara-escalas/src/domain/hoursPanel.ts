@@ -21,6 +21,12 @@ export interface PersonHours {
   reasons: ShortReason[];
 }
 export interface HoursSummary {
+  /**
+   * The weekly hours are a ceiling, not a debt (schedules composed from the
+   * need of each day, 2.15): working less is what the manager asked for, so
+   * nothing counts as unused.
+   */
+  ceiling: boolean;
   /** Everyone. */
   scheduledMinutes: number;
   /** Only people with a weekly limit: what compares with the contracted. */
@@ -67,11 +73,12 @@ function reasonsOf(week: Week, id: string): ShortReason[] {
   return reasons.length ? reasons : ["short-shift"];
 }
 
-function summaryOf(people: PersonHours[]): HoursSummary {
+function summaryOf(people: PersonHours[], ceiling: boolean): HoursSummary {
   const sum = (pick: (person: PersonHours) => number) =>
     people.reduce((total, person) => total + pick(person), 0);
   const limited = people.filter((person) => person.limitMinutes !== null);
   return {
+    ceiling,
     scheduledMinutes: sum((person) => person.minutes),
     comparableMinutes: sum((person) => person.comparableMinutes),
     contractedMinutes: limited.length
@@ -90,13 +97,16 @@ export function weekHoursSummary(
   only?: ReadonlySet<string>,
 ): HoursSummary {
   const people = week.employees.filter((e) => !only || only.has(e.id));
+  const ceiling = Boolean(week.restRhythm?.composed);
   return summaryOf(
     people.map((employee) => {
       const minutes = week.minutes[employee.id] ?? 0;
       const limit = week.weeklyLimits?.[employee.id];
       const limitMinutes = limit ? Math.round(limit * 60) : null;
       const unused =
-        limitMinutes === null ? 0 : Math.max(0, limitMinutes - minutes);
+        limitMinutes === null || ceiling
+          ? 0
+          : Math.max(0, limitMinutes - minutes);
       return {
         id: employee.id,
         name: employee.name,
@@ -109,6 +119,7 @@ export function weekHoursSummary(
         reasons: unused > 0 ? reasonsOf(week, employee.id) : [],
       };
     }),
+    ceiling,
   );
 }
 
@@ -159,7 +170,14 @@ export function monthHoursSummary(
       known.reasons = [...new Set([...known.reasons, ...person.reasons])];
     }
   }
-  return { weeks, total: summaryOf([...people.values()]) };
+  const counted = weeks.filter((week) => !week.projection);
+  return {
+    weeks,
+    total: summaryOf(
+      [...people.values()],
+      counted.length > 0 && counted.every((week) => week.summary.ceiling),
+    ),
+  };
 }
 
 /**
@@ -170,14 +188,20 @@ export function monthHoursSummary(
 export function idleHoursBeforeHiring(
   week: Week,
 ): { minutes: number; names: string[] } | null {
-  const idle = weekHoursSummary(week).people.filter(
-    (person) =>
-      person.unusedMinutes > 0 &&
-      person.reasons.every((r) => r === "extra-rest" || r === "short-shift"),
-  );
+  const idle: { minutes: number; name: string }[] = [];
+  for (const employee of week.employees) {
+    const limit = week.weeklyLimits?.[employee.id];
+    if (!limit) continue;
+    const limitMinutes = Math.round(limit * 60);
+    const unused = Math.max(0, limitMinutes - (week.minutes[employee.id] ?? 0));
+    if (unused <= 0) continue;
+    const reasons = reasonsOf(week, employee.id);
+    if (reasons.every((r) => r === "extra-rest" || r === "short-shift"))
+      idle.push({ minutes: unused, name: employee.name });
+  }
   return idle.length
     ? {
-        minutes: idle.reduce((sum, person) => sum + person.unusedMinutes, 0),
+        minutes: idle.reduce((sum, person) => sum + person.minutes, 0),
         names: idle.map((person) => person.name),
       }
     : null;

@@ -109,7 +109,7 @@ export default function MonthTable({
                   })}
                   <td className={total?.unusedMinutes ? "short" : ""}>
                     {total
-                      ? total.limitMinutes === null
+                      ? total.limitMinutes === null || result.total.ceiling
                         ? hours(total.minutes)
                         : `${hours(total.comparableMinutes)} de ${hours(total.limitMinutes)}`
                       : "—"}
@@ -120,7 +120,9 @@ export default function MonthTable({
           </tbody>
         </table>
       </div>
-      <p className="footnote">Células marcadas: abaixo da carga semanal.</p>
+      {!result.total.ceiling && (
+        <p className="footnote">Células marcadas: abaixo da carga semanal.</p>
+      )}
     </>
   );
 }

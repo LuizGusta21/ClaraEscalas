@@ -15,6 +15,7 @@ import type {
   SwapInput,
   SwapPreview,
 } from "../domain/types";
+import { isCoverageIssue } from "../domain/dayTurns";
 import {
   addDays,
   getWeek,
@@ -69,7 +70,7 @@ export default function AdjustmentDialog({
   const [swap, setSwap] = useState<SwapPreview | null>(null);
   const [absence, setAbsence] = useState<AbsencePreview | null>(null);
   const [prepared, setPrepared] = useState<AppData | null>(null);
-  const [compensate, setCompensate] = useState(!initialSwap);
+  const [compensate, setCompensate] = useState(true);
   const [acceptPending, setAcceptPending] = useState(false);
   const [override, setOverride] = useState("");
   const [allowRevisions, setAllowRevisions] = useState(false);
@@ -151,8 +152,10 @@ export default function AdjustmentDialog({
       setSaving(false);
     }
   }
-  const hasDeficit = preview?.issues.some(
-    (i) => i.severity === "error" && !i.authorized,
+  const hasDeficit = Boolean(
+    preview &&
+      !preview.blocked &&
+      preview.issues.some((i) => isCoverageIssue(i) && !i.authorized),
   );
   return (
     <Dialog
@@ -296,8 +299,23 @@ export default function AdjustmentDialog({
                     <div className="change-row" key={c.employeeId}>
                       <strong>{names(c.employeeId)}</strong>
                       <span>
-                        {restLabel(c.before)} <ArrowRight size={15} />{" "}
-                        <b>{restLabel(c.after)}</b>
+                        {c.before === c.after && c.beforeTurn && c.afterTurn ? (
+                          <>
+                            Turno {c.beforeTurn} <ArrowRight size={15} />{" "}
+                            <b>{c.afterTurn}</b>
+                          </>
+                        ) : (
+                          <>
+                            {restLabel(c.before)} <ArrowRight size={15} />{" "}
+                            <b>{restLabel(c.after)}</b>
+                            {c.beforeTurn && c.afterTurn && (
+                              <>
+                                {" "}
+                                ({c.beforeTurn} → {c.afterTurn})
+                              </>
+                            )}
+                          </>
+                        )}
                       </span>
                       <small>
                         {hours(c.beforeMinutes)} → {hours(c.afterMinutes)}

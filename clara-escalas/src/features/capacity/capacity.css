@@ -249,3 +249,112 @@ details.capacity-note {
   gap: 6px;
   align-items: flex-start;
 }
+
+/* CLARA 2.15 — PlanCapacity (composed schedules) -------------------------- */
+.pc-bars {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet-soft);
+}
+.pc-bars li {
+  display: grid;
+  grid-template-columns: minmax(128px, 152px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.pc-bars li > span:first-child {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+.pc-bars strong {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-align: right;
+  white-space: nowrap;
+}
+.pc-track {
+  display: block;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  overflow: hidden;
+}
+.pc-track i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  min-width: 6px;
+}
+.pc-track i.asked {
+  background: var(--ink-soft);
+}
+.pc-track i.given {
+  background: var(--ok);
+}
+.pc-track i.low {
+  background: var(--bad);
+}
+.plan-capacity p.pc-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.pc-ways {
+  display: grid;
+  gap: 10px;
+}
+.pc-ways h4,
+.pc-calls h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--ink);
+}
+.pc-calls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet-soft);
+}
+.pc-calls > svg {
+  color: var(--warn);
+  margin-top: 2px;
+}
+.pc-calls > div {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.pc-calls > div > p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+@media (max-width: 560px) {
+  .pc-bars li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  .pc-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .pc-calls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

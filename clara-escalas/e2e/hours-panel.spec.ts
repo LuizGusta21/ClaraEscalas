@@ -97,9 +97,10 @@ for (const viewport of [
     await expect(panel(page)).toContainText("de 800h contratadas");
     const table = panel(page).getByRole("table");
     await expect(table).toContainText("Davi");
+    // 2.13: the month opens inside the hours card; the week stays on screen.
     await expect(
       page.getByRole("heading", { name: "Quem trabalha e quem folga" }),
-    ).toHaveCount(0);
+    ).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -144,10 +145,13 @@ test("H04 · sem carga cadastrada não inventa máximo, e o relatório não leva
   await open(page, data);
   await expect(panel(page)).toContainText("5 pessoas sem carga semanal");
   await expect(panel(page)).not.toContainText("contratadas");
-  await panel(page).getByRole("button", { name: "Definir em Equipe" }).click();
+  await panel(page)
+    .getByRole("button", { name: "Definir em Montar escala" })
+    .click();
+  await expect(page).toHaveURL(/#escala$/);
   await expect(
-    page.getByRole("tab", { name: "Equipe e unidade" }),
-  ).toHaveAttribute("aria-selected", "true");
+    page.getByRole("button", { name: /Quem trabalha e a regra de cada um/ }),
+  ).toHaveAttribute("aria-expanded", "true");
   await page.goto("/#relatorio");
   await expect(
     page.getByRole("heading", {
