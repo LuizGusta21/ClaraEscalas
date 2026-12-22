@@ -1,0 +1,27 @@
+name: Publicar Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Criar release no GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "Release ${GITHUB_REF_NAME} já existe."
+            exit 0
+          fi
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "CLARA Escalas ${GITHUB_REF_NAME}" \
+            --generate-notes
